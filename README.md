@@ -24,6 +24,8 @@
 
 <p align="center"><img src="docs/screenshots/fuel-compare.png" width="49%" alt="Топливная карта, сравнение с эталоном"> <img src="docs/screenshots/ignition-dark.png" width="49%" alt="Тёмная тема"></p>
 
+<p align="center"><img src="docs/screenshots/quick-settings.png" width="70%" alt="Быстрые настройки: ограничитель скорости"></p>
+
 ## Как пользоваться
 
 1. Откройте [редактор](https://icelord75.github.io/p13-map-editor/) и перетащите в окно образ ROM (32 768 байт).
