@@ -37,7 +37,23 @@ async function check(browser, editor) {
   await page.waitForFunction(()=>S.name==="P13.bin");
   assert.deepEqual(await page.evaluate(()=>[199,200,245].map(x=>afterStart(x).total)),[1707,960,1936]);
   await select("KNOCK");
-  await page.fill("#rxWord","A5F0");
+  assert.equal(await page.evaluate(()=>{
+    let valid=0;
+    for(let word=0;word<65536;word+=16){
+      let a=word, even=0, odd=0;
+      for(let i=0;i<5;i++){
+        odd+=a>>>15;even+=(a>>>14)&1;a=a*4&65535;
+      }
+      const expected=(a>>>14)===3 && ((even|odd)&1)===0;
+      if((knockFrameErrors(word).length===0)!==expected)throw Error("RX "+word.toString(16));
+      valid+=Number(expected);
+    }
+    return valid;
+  }),256);
+  for(const [word,pattern] of [["0030",/прошёл/],["A5 30",/прошёл/],["0031",/тетрада/],["0000",/первая пара/],["0070",/P0IO.1/],["00B0",/P0IO.2/],["xy",/четыре/],["A5F0",/P0IO.1.*P0IO.2/]]){
+    await page.fill("#rxWord",word);
+    assert.match(await page.innerText("#rxCheck"),pattern);
+  }
   for(const [sample,match] of [["00 80 00 00 00 00",/Нулевой/],["02 0C 10 00 00 00",/Нулевой/],["02 0D 00 40 00 00",/из RX/],["02 80 00 00 02 00",/Удержание/],["02 80 10 00 02 02",/6A02/],["02 80 00 80 02 00",/6A16/]]){
     await page.fill("#rxFlags",sample);assert.match(await page.innerText("#rxSource"),match);
   }

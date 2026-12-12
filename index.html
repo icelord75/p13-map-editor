@@ -598,6 +598,17 @@ function afterStart(ect){
   }
   return {start,top,low,counts,total:counts.reduce((n,x)=>n+x,0)};
 }
+// RX in RAM[D0], routine 25F1–261A. Low nibble is outside the 12-bit frame.
+function knockFrameErrors(word){
+  const errors=[];
+  if((word&0x30)!==0x30)errors.push("первая пара должна быть 11");
+  for(const [mask,pin] of [[0x5540,1],[0xAA80,2]]){
+    let odd=false;
+    for(let bits=word&mask;bits;bits&=bits-1)odd=!odd;
+    if(odd)errors.push("нечётное число единиц на P0IO."+pin);
+  }
+  return errors;
+}
 function fuelModel(id){
   const box=document.createElement("div"),b=S.cur,w=a=>rd(b,a,2);
   box.className="panel model";
@@ -644,18 +655,25 @@ function fuelModel(id){
       return [hex(a),i?(i>2?"≥":"<")+b[0x4964]:"—",i?(i-1)%2:"—",hi>lo?y+Math.trunc((v-y)*(x-lo)/(hi-lo)):"—",v,w(0x2A0B)?Math.ceil(v/w(0x2A0B)):"—"];
     }));
   }else if(id==="KNOCK"){
-    line("Knock Board · приём RX. Введите слово RAM 0xD0 в HEX, старший байт слева. Раскладка для шести пар, без проверки достоверности кадра.");
+    line("Knock Board · приём RX. Введите слово RAM 0xD0 в HEX, старший байт слева. Пример A530. Проверяются первая пара и чётность каждой линии. Результат относится к ветке 25F1–261A, когда ЭБУ разрешил разбор RX.");
     const input=document.createElement("input");input.id="rxWord";input.placeholder="D1 D0";input.setAttribute("aria-label","Слово RX HEX");box.append(input);
+    const check=line("");check.id="rxCheck";check.setAttribute("aria-live","polite");
     const result=line("");result.id="rxResult";
     input.oninput=()=>{
       const s=input.value.replace(/\s/g,"");
-      if(!/^[0-9a-f]{4}$/i.test(s)){result.textContent="Введите четыре шестнадцатеричные цифры.";return;}
+      check.style.color="";
+      if(!/^[0-9a-f]{4}$/i.test(s)){check.textContent="Введите четыре шестнадцатеричные цифры.";result.textContent="";return;}
       const x=parseInt(s,16),r=x>>>9;
+      const errors=knockFrameErrors(x);
+      check.textContent=errors.length?"Ошибка RX · 0x238.1 = 1 · "+errors.join(", "):"Кадр прошёл проверку · 0x238.1 = 0";
+      if(x&15)check.textContent+=". Младшая тетрада ненулевая. ЭБУ игнорирует её при проверке, проверьте выравнивание слова.";
+      if(errors.length||x&15)check.style.color="var(--bad)";
       const pairs=Array.from({length:6},(_,i)=>[(x>>(4+2*i))&1,(x>>(5+2*i))&1].join("")).join(" · ");
-      result.textContent="Код RX "+r+" ≈ "+(r*60/256).toFixed(3)+"°. Флаг 0x238.2 = "+((x>>8)&1)+". Пары P0IO.1 / .2 по времени "+pairs+(x&15?". Ненулевые младшие 4 бита вне модели.":"");
+      result.textContent=(errors.length?"Только сырые поля. ":"")+"Код RX "+r+" ≈ "+(r*60/256).toFixed(3)+"°. Флаг 0x238.2 = "+((x>>8)&1)+". Пары P0IO.1 / .2 по времени "+pairs;
     };
     line("При 0x221.1=0 или RPM-байте <13 откат обнуляется. Иначе коды 3, 4, 5, 6, 8, 9, 10, 15, 16, 22 через 0x232.4 либо код 24 выбирают резерв 6A02 / 6A16. Вне резерва 0x238.0 или .1 удерживают предыдущее значение. Код 23 сам по себе резерв не выбирает. PID 27 не доказывает детонацию.");
-    line("Источник отката · вставьте шесть байтов RAM в HEX в порядке 221, 289, 232, 212, 238, 21D. Данные нужны для одного момента времени.");
+    line("Допуск RX · при 0x221.1=1 нужны PID 36 ≥ "+b[0x25D7]+", PID 39 ≥ "+b[0x25DD]+" и 0x21A.7=0. Оба счётчика относятся к CYL. Откат по PID 27 может удерживаться ещё до фиксации кода 9.");
+    line("Источник отката по отдельному снимку, независимо от введённого слова RX · вставьте шесть байтов RAM в HEX в порядке 221, 289, 232, 212, 238, 21D. Данные нужны для одного момента времени.");
     const sample=document.createElement("input");sample.id="rxFlags";sample.placeholder="02 80 00 00 00 00";sample.setAttribute("aria-label","Снимок RAM HEX");box.append(sample);
     const source=line("");source.id="rxSource";
     sample.oninput=()=>{
@@ -666,6 +684,7 @@ function fuelModel(id){
         "Резервная таблица "+(cam&2?"6A02":"6A16"):(status&3)?"Удержание предыдущего отката":"Обновление из RX";
     };
     line("Код 24 · при разрешённой проверке для перезарядки таймера 2FD требуется смена P0IO.3 и при RPM-байте ≥"+b[0x38E6]+" также сброшенный 238.1. Перезарядка на "+b[0x38EF]+" отсчётов. Таймер не обнуляет откат напрямую.");
+    line("Подтверждение · запросы кодов 23 и 24 занимают один таймер 0x2D9 по очереди. Начальный отсчёт "+b[0x5761]+" для 23 и "+b[0x5762]+" для 24, затем ещё "+b[0x1DA5]+" при сохранении запроса и свободном 0xF1. Отсчёты 0x2FD и 0x2D9 имеют разную частоту.");
   }else return null;
   return box;
 }
