@@ -31,6 +31,36 @@ async function check(browser, editor) {
       await select(id);
       assert(await page.locator("#pane .model").count(),id);
     }
+    await select("KNOCK");
+    const alternate=["P13ORG50751.bin","P13SKU85005.BIN","P13_xs.bin","P13-J51-E6.bin"].includes(name);
+    await page.evaluate(alt=>{
+      const branch=txBranch(S.cur);
+      if(branch!==(alt?"70E0":"20D5"))throw Error("Unexpected variant "+branch);
+      for(let i=0;i<1024;i++){
+        const g=i&255;
+        const flag=txBit9(S.cur,i>>9,(i>>7)&2,g);
+        if(flag!==(i>=256 || (alt?g>0&&g<244:g>244)))throw Error("TX.9 "+i);
+        let a=1,b=1;
+        for(let k=0;k<10;k+=2){a^=i>>k&1;b^=i>>(k+1)&1;}
+        const word=i|(a<<10)|(b<<11);
+        if(txParity(i)!==word)throw Error("TX parity "+i);
+      }
+      const copy=S.cur.slice();copy[0x20d5]=0;
+      if(txBit9(copy,0,0,1)!==null)throw Error("Unknown variant");
+    },alternate);
+    assert.deepEqual(await page.evaluate(()=>[0,1,9,10,11,15].map(n=>txLoadRange(S.cur,n))),
+      ["0","1…47","240…254","255","вне штатной шкалы","резервный код при 0x232.4"]);
+    await page.fill("#txWord","0C A5");
+    assert.match(await page.innerText("#txCheck"),/прошёл/);
+    assert.match(await page.innerText("#txDetails"),/144…175/);
+    await page.fill("#txFlags","00 00 A0");
+    assert.match(await page.innerText("#txSource"),alternate?/бит 9 = 1/:/бит 9 = 0/);
+    await page.fill("#txFlags","00 00 F4");
+    assert.match(await page.innerText("#txSource"),/бит 9 = 0/);
+    for(const [word,re] of [["A5",/три/],["FFFF",/12 бит/],["8A5",/C000.0/],["4A5",/C000.1/],["CA5",/прошёл/]]){
+      await page.fill("#txWord",word);assert.match(await page.innerText("#txCheck"),re);
+    }
+    assert(await page.evaluate(()=>!S.undo.length && S.cur.every((v,i)=>v===S.orig[i])));
     assert(await page.evaluate(()=>afterStart(52).total===174));
   }
   await page.setInputFiles("#fileIn",path.join(romDir,"P13.bin"));
