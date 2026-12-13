@@ -1,11 +1,13 @@
 // Run with node tests/catalog.cjs /path/to/ROM [editor.html ...]. ROMs stay local.
-// Two-threshold tables read by interp2_r67 (format x2) and the merged DTC threshold table 574E.
+// Two-threshold tables read by interp2_r67 (format x2: ignition 507E/5800, warm-up enrichment 51B9-51BE)
+// and the merged DTC threshold table 574E.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
 const {chromium} = require("playwright-core");
 const [romDir, ...editors] = process.argv.slice(2);
+const X2 = [0x507E, 0x5800, 0x51B9, 0x51BA, 0x51BD, 0x51BE];
 if (!editors.length) editors.push(path.join(__dirname, "../index.html"));
 
 async function check(browser, editor) {
@@ -22,7 +24,8 @@ async function check(browser, editor) {
   const at = a => cat.find(t => t.a === a);
   assert.equal(at(0x574E).n, 49);
   assert(!at(0x576F) && !at(0x5775));
-  for (const a of [0x507E, 0x5800]) {
+  assert(!at(0x51BB) && !at(0x51BC));
+  for (const a of X2) {
     assert.equal(at(a).f, "x2");
     assert.deepEqual(at(a).bytes, [a, a + 2]);
   }
@@ -32,7 +35,7 @@ async function check(browser, editor) {
   for (const name of files) {
     await page.setInputFiles("#fileIn", path.join(romDir, name));
     await page.waitForFunction(n => S.name === n, name);
-    for (const a of [0x507E, 0x5800]) {
+    for (const a of X2) {
       const id = a.toString(16).toUpperCase();
       await select(id);
       const rows = page.locator("table.pts tbody tr");
