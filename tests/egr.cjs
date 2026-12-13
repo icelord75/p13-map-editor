@@ -24,6 +24,7 @@ async function check(browser, editor) {
     const panel=page.locator(".egrSim");
     assert.equal(await panel.locator("td button").count(),110);
     const bad=await page.evaluate(()=>{
+      const cams=boardInfo(S.cur).vtec?[true,false]:[false];
       const b=S.cur, input={cmd:true,lift:3,tcs:false,code:false,hi:false,at:false,rpm:3000,map:128};
       for(let x=0;x<256;x++){
         const on=egrDelay(b,0x5372,x),off=egrDelay(b,0x5376,x);
@@ -35,7 +36,7 @@ async function check(browser, editor) {
         if(!step(2).request)return "hold";
         for(let i=0;i<=off;i++)if(step(1).request!==(i<off))return "fall";
       }
-      for(const hi of [true,false])for(const at of [true,false])for(const code of [true,false]){
+      for(const hi of cams)for(const at of [true,false])for(const code of [true,false]){
         for(const row of [3,4,13,14]){
           const rpm=rpmAxis(b,hi)[row]+20;
           const pick=egrChoice(b,{...input,hi,at,code,rpm},{request:false});
@@ -59,11 +60,13 @@ async function check(browser, editor) {
     assert.match(await status(),/652E/);
     await panel.locator('[name=hi]').selectOption({index:1});
     await panel.locator('[name=at]').selectOption({index:1});
-    assert.match(await status(),/6664/);
-    await panel.locator('[name=rpm]').fill("6500");
-    assert.match(await status(),/659C/);
-    await panel.locator('[data-k="37"]').click();
-    assert.deepEqual(await page.evaluate(()=>[S.sel,S.cell.r,S.cell.c,S.undo.length]),["6664",3,7,0]);
+    if(await page.evaluate(()=>boardInfo(S.cur).vtec)){
+      assert.match(await status(),/6664/);
+      await panel.locator('[name=rpm]').fill("6500");
+      assert.match(await status(),/659C/);
+      await panel.locator('[data-k="37"]').click();
+      assert.deepEqual(await page.evaluate(()=>[S.sel,S.cell.r,S.cell.c,S.undo.length]),["6664",3,7,0]);
+    } else assert.match(await status(),/без VTEC/,name);
     for(const id of ["5372","5376"]){
       await select(id);
       const cell=page.locator("table.pts td.ed").nth(1);

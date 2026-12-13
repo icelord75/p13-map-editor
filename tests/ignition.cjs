@@ -20,9 +20,12 @@ async function check(browser, editor) {
   for(const name of files){
     await page.setInputFiles("#fileIn",path.join(romDir,name));
     await page.waitForFunction(n=>S.name===n,name);
+    const vtec=await page.evaluate(()=>boardInfo(S.cur).vtec);
     for(const id of ["63F8","64C0","652E","659C","6664","66D2"]){
       await select(id);
       const panel=page.locator(".spark");
+      // board without VTEC: high-cam maps get the note and no angle preview
+      if(!vtec && id>="659C"){ assert.equal(await panel.count(),0,id); assert.equal(await page.locator(".unusedNote").count(),1,id); continue; }
       assert.equal(await panel.count(),1,id);
       await page.locator('#gridTable td[data-r="3"][data-c="2"]').click();
       await page.keyboard.press("ArrowRight");

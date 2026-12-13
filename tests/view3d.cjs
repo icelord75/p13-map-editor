@@ -87,9 +87,13 @@ async function check(browser, editor, colorScheme) {
   for (const name of files) {
     await page.setInputFiles("#fileIn", path.join(romDir, name));
     await page.waitForFunction(n => S.name === n, name);
+    const vtec = await page.evaluate(() => boardInfo(S.cur).vtec);
     for (const id of grids) {
       await select(id); await settle();
-      assert(await shown(), name + " " + id);
+      const unused = !vtec && await page.evaluate(id => HICAM.has(id), id);
+      // high-cam maps of a board without VTEC: no view (the RPM axis is 0xFFFF), a note instead
+      if (unused) assert(await view.count() === 0 && await page.locator(".unusedNote").count() === 1, name + " " + id);
+      else assert(await shown(), name + " " + id);
       assert.deepEqual(errors, [], name + " " + id);
     }
   }

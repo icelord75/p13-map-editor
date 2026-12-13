@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>P13 Map Editor</title>
-<meta name="description" content="Браузерный редактор карт топлива и зажигания для ЭБУ Honda Prelude P13 (OKI M66911): открыть .bin, изменить, скачать с исправленной контрольной суммой.">
+<title>Honda P13/P14/P39 Map Editor</title>
+<meta name="description" content="Браузерный редактор карт топлива и зажигания для ЭБУ Honda P13 (Prelude H22A), P14 и P39 на том же коде (OKI M66911): открыть .bin, изменить, скачать с исправленной контрольной суммой.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a7286'/%3E%3Cpath d='M6 24 L12 14 L17 19 L26 8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,10 +39,12 @@ header.bar{flex:0 0 auto;z-index:5;background:var(--surface);border-bottom:1px s
   padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 .brand{display:flex;align-items:baseline;gap:8px}
-.brand b{font-family:var(--f-display);font-weight:700;font-size:22px;letter-spacing:.02em}
+.brand b{font-family:var(--f-display);font-weight:700;font-size:22px;letter-spacing:.02em;white-space:nowrap}
 .brand span{font-family:var(--f-data);font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .file{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 260px}
 .file .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* phones: the name keeps one line, the version drops under it, the file name gets its own line above the pills */
+@media (max-width:560px){.brand{flex-wrap:wrap;row-gap:2px}.file{flex-wrap:wrap}.file .name{flex:1 0 100%}}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pill{font-family:var(--f-data);font-size:11.5px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--sunken);white-space:nowrap}
 .pill.ok{border-color:color-mix(in srgb,var(--good) 55%,transparent);color:var(--good)}
@@ -82,6 +84,8 @@ button.grp.const{color:var(--accent)}
 .item .ad{font-family:var(--f-data);font-size:11.5px;color:var(--muted)}
 .item .nm{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .mk{font-size:11px;font-family:var(--f-data);display:flex;gap:4px;align-items:center}
+.item.unused .ad,.item.unused .nm{opacity:.5}
+.item .tag{font-size:10px;padding:0 5px;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap}
 .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .dot.chg{background:var(--changed)} .dot.ref{background:var(--ref)}
 .conf{color:var(--muted)}
@@ -198,7 +202,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><b>P13 Map Editor</b><span>v1.2.5 · OKI M66911 · 32K</span></div>
+  <div class="brand"><b>P13/P14/P39 Map Editor</b><span>v1.2.6 · OKI M66911 · 32K</span></div>
   <div class="file"><span class="name" id="fname">Файл не загружен</span><div class="pills" id="pills"></div></div>
   <div class="actions">
     <label class="btn" for="fileIn">Открыть .bin<input type="file" id="fileIn" accept=".bin,.BIN,application/octet-stream"></label>
@@ -301,6 +305,24 @@ function cfgVariants(buf,bit){
   let on=0, off=0; for(const x of vs){ if(buf[SPD.cfg+4*x+2]&bit) on++; else off++; }
   return {on, off};
 }
+// Board model and hardware from the variants the board coding allows: byte 0 of a variant = ECU model (2 P13, 3 P14, 4 P39),
+// byte 3 bit 0 -> 0x221.0 VTEC (and codes 21/22), bit 1 -> knock control. 0x7FF1 = 0 -> fixed variant from 0x7FF2 (code 0x0F7C).
+const BOARD_MODEL = {2:"P13", 3:"P14", 4:"P39"};
+const CFG_VARIANTS = (SPD.idx-SPD.cfg)>>2;
+function boardInfo(buf){
+  const vs=[];
+  if(buf[CKSUM_FLAG]===0) vs.push(buf[0x7FF2]);
+  else for(let i=0;i<SPD.idxN;i++){ const x=buf[SPD.idx+i]; if(x!==0xFF && !vs.includes(x)) vs.push(x); }
+  const e=vs.filter(v=>v<CFG_VARIANTS).map(v=>buf.slice(SPD.cfg+4*v,SPD.cfg+4*v+4));
+  const b0=new Set(e.map(x=>x[0]));
+  // unknown coding -> assume the hardware is there, so nothing gets hidden by mistake
+  return { variants:vs, models:b0.size, model: b0.size===1 ? BOARD_MODEL[[...b0][0]]||null : null,
+    vtec: !e.length || e.some(x=>x[3]&1), knock: !e.length || e.some(x=>x[3]&2) };
+}
+// tables the code reads only with VTEC on (high-cam row, VTEC thresholds); a board without VTEC never reaches them
+const HICAM = new Set(["35CA","510A","511E","517B","53DB","53F3","540B","540F","563C","56B6","5722","5827","6028","6082","6096",
+  "6172","6316","6384","659C","6664","66D2","681C","688A","6923","6974","6988","6A02","6A63","6A8B"]);
+const unusedNoVtec = t => !!S.cur && HICAM.has(t.id) && !boardInfo(S.cur).vtec;
 const eldState = buf => cfgBitState(buf, ELD.bit);
 const eldCfg = buf => cfgVariants(buf, ELD.bit);
 CATALOG.push({a:CFGM.a, n:1, f:"feat", x:"", g:G_FEAT, t:"ELD: отключение", c:"✔", u:"", hi:false, id:"ELD", feat:true,
@@ -374,7 +396,7 @@ function o2Pane(preview){
   const form=document.createElement("form");
   form.className="panel o2";
   form.innerHTML='<h1>Лямбда-зонд и самообучение</h1><p class="note">Ввод в десятичных единицах ROM. 32768 = 100 % смеси. K задаёт долю ошибки за обновление. Пределы проверки памяти и текущей коррекции независимы. Пороги кода 43 не меняются.</p>';
-  if(preview){form.append("Откройте образ P13 для просмотра параметров.");return form;}
+  if(preview){form.append("Откройте образ ROM для просмотра параметров.");return form;}
   const valid=o2Fields.every(([a,w,n,u,p])=>!p || p.match(/../g).every((b,i)=>S.cur[a-p.length/2+i]===parseInt(b,16)));
   if(!valid){form.append("Неизвестный код регулятора. Редактирование O₂ заблокировано.");return form;}
   const inputs=new Map(), status=document.createElement("p"), error=document.createElement("p");
@@ -469,7 +491,7 @@ function bytePanel(id,title,fields,note,validate,preview){
   const form=document.createElement("form");
   form.className="panel o2";
   form.innerHTML='<h1>'+title+'</h1><p class="note">'+note+'</p>';
-  if(preview){form.append("Откройте образ P13 для просмотра значений.");return form;}
+  if(preview){form.append("Откройте образ ROM для просмотра значений.");return form;}
   if(id==="INTAKE" && !intakeCode.every((v,i)=>v===null||S.cur[0x1B95+i]===v)){
     form.append("Код управления впуском отличается от штатного. Правка заблокирована.");
     return form;
@@ -928,9 +950,9 @@ function redo(){ const u=S.redo.pop(); if(!u) return; for(const [a,,n] of u.rec)
 /* ---------- file loading ---------- */
 function readFile(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(new Uint8Array(r.result)); r.onerror=()=>rej(r.error); r.readAsArrayBuffer(file); }); }
 function checkRom(buf){
-  if(buf.length!==ROMSIZE) return `Размер файла ${buf.length} байт, а прошивка P13 — ровно 32768 байт (32 КБ).`;
+  if(buf.length!==ROMSIZE) return `Размер файла ${buf.length} байт, а прошивка P13/P14/P39 — ровно 32768 байт (32 КБ).`;
   for(const [a,b] of SIG) for(let i=0;i<b.length;i++) if(buf[a+i]!==b[i])
-    return `По адресу 0x${hex(a+i)} ожидался байт ${hex(b[i],2)}, а в файле ${hex(buf[a+i],2)}. Это не прошивка P13 этой версии кода — адреса карт к ней не подходят.`;
+    return `По адресу 0x${hex(a+i)} ожидался байт ${hex(b[i],2)}, а в файле ${hex(buf[a+i],2)}. Это не прошивка P13/P14/P39 этой версии кода — адреса карт к ней не подходят.`;
   return null;
 }
 async function loadMain(file){
@@ -958,6 +980,9 @@ function renderHeader(){
     const ck=sum(S.cur), flag=S.cur[CKSUM_FLAG];
     if(ck===0) pill("сумма OK","ok","Сумма всех байт по модулю 256 равна 0");
     else pill(`сумма ${hex(ck,2)}`, S.fixCk?"chg":"bad", S.fixCk?"Будет исправлена при скачивании через байт 0x3A":"ECU с включённой проверкой не запустится (код 4B)");
+    const bi=boardInfo(S.cur);
+    if(bi.model || bi.models>1 || !bi.vtec || !bi.knock) pill([bi.model||(bi.models>1?"плата: несколько моделей":"плата"), !bi.vtec&&"без VTEC", !bi.knock&&"без контроля детонации"].filter(Boolean).join(" · "),"",
+      `Допустимые варианты платы (0x6CFF): ${bi.variants.join(", ")||"—"}. Модель — байт 0 варианта, VTEC и контроль детонации — биты 0 и 1 байта 3`);
     const cs=crcState(S.cur); pill(cs.allOff?"проверка суммы ECU выкл.":cs.anyOff?"проверка суммы ECU: частично":"проверка суммы ECU вкл.", cs.anyOff&&!cs.allOff?"bad":"", cs.flagOff?"Байт 0x7FF1 = 00 — ECU не проверяет контрольную сумму":"Проверки суммы в коде: при старте 0x09DB и во время работы 0x0D22 (см. «Быстрые настройки»)");
     let changed=0; for(let i=0;i<ROMSIZE;i++) if(S.cur[i]!==S.orig[i]) changed++;
     if(changed) pill(`изменено байт: ${changed}`,"chg");
@@ -970,6 +995,7 @@ function renderHeader(){
 /* ---------- index ---------- */
 function renderList(){
   const L=$("#list"); L.innerHTML="";
+  const novtec = !!S.cur && !boardInfo(S.cur).vtec;
   const q=S.q.trim().toLowerCase().replace(/^0x/,"");
   const groups=new Map();
   for(const t of CATALOG){
@@ -1002,6 +1028,7 @@ function renderList(){
       it.innerHTML=`<span class="ad"></span><span class="nm"></span><span class="mk"></span>`;
       it.children[0].textContent=t.id; it.children[1].textContent=t.t; it.title=t.t;
       const mk=it.children[2];
+      if(novtec && HICAM.has(t.id)){ it.classList.add("unused"); it.title=t.t+" — не используется: плата без VTEC"; const u=document.createElement("span"); u.className="tag"; u.textContent="нет VTEC"; mk.append(u); }
       if(chg){ const d=document.createElement("span"); d.className="dot chg"; d.title=`изменено байт: ${chg}`; mk.append(d); }
       if(rdf){ const d=document.createElement("span"); d.className="dot ref"; d.title=`отличий от эталона: ${rdf}`; mk.append(d); }
       const c=document.createElement("span"); c.className="conf"; c.textContent=t.c; c.title=CONF[t.c]; mk.append(c);
@@ -1016,8 +1043,8 @@ function renderList(){
 /* ---------- empty state ---------- */
 function emptyState(){
   const d=document.createElement("div"); d.className="drop"; d.id="drop";
-  d.innerHTML=`<h1>Откройте прошивку P13</h1>
-  <p>Редактор работает с 32-килобайтным образом ROM Honda P13 (OKI M66911). Файл никуда не отправляется: он читается и изменяется прямо в браузере.</p>
+  d.innerHTML=`<h1>Откройте прошивку P13, P14 или P39</h1>
+  <p>Редактор работает с 32-килобайтным образом ROM Honda P13 (OKI M66911), а также P14 и P39 на том же коде — у них нет VTEC. Файл никуда не отправляется: он читается и изменяется прямо в браузере.</p>
   <ul><li>${CATALOG.filter(t=>!t.feat).length} таблиц с установленным назначением: основные карты топлива и зажигания, оси RPM и нагрузки, VTEC, ограничитель оборотов, коррекции</li>
   <li>быстрые настройки: ограничитель скорости (включение, выключение, лимит), отключение EGR, ELD, TCS, кода 43 и проверки контрольной суммы, выбор кодов, зажигающих лампу CEL, сброс кодов циклами зажигания (3–10)</li>
   <li>отмена и повтор, сравнение с эталонной прошивкой, вставка из Excel</li>
@@ -1395,6 +1422,8 @@ function renderPane(){
   const model=fuelModel(t.id);
   if(t.feat){ p.append(t.pane(false)); if(model)p.append(model); p.append(sidePanels(t)); return; }
   p.append(infoBlock(t,false));
+  if(unusedNoVtec(t)){ const m=document.createElement("div"); m.className="msg warn unusedNote";
+    m.textContent="В этой прошивке VTEC выключен во всех допустимых вариантах платы (байт 3 варианта 0x6CFF, бит 0 → 0x221.0), поэтому код эту таблицу не читает. Значения показаны как есть; 3D-вид не строится."; p.append(m); }
   if(model)p.append(model);
   if(t.a===0x5000||t.a===0x502C) p.append(dwellPreview());
   const L=layout(t);
@@ -1482,6 +1511,7 @@ function egrChoice(b,input,s){
   const {hi,at,rpm,map,code}=input;
   const base=hi?0x659C:0x63F8, alt=hi?(at?0x6664:0x66D2):(at?0x64C0:0x652E);
   const axis=Array.from({length:20},(_,i)=>rd(b,(hi?0x6028:0x6000)+2*i,2));
+  if(hi && !boardInfo(b).vtec) return {base,alt,why:"Плата без VTEC — высокие кулачки не включаются"};
   const loads=Array.from(b.slice(0x6050,0x605a)),period=Math.round(1875000/rpm);
   const row=axis.findIndex((p,i)=>period<p&&period>=axis[i+1]);
   if(axis.some((v,i)=>!v||(i&&axis[i-1]<=v))||loads.some((v,i)=>i&&v<=loads[i-1]))
@@ -1719,10 +1749,11 @@ function gridEditor(t,L){
     rows.forEach((row,i)=>row.forEach((v,j)=>{ const r=a0+i,c=b0+j; if(r<R&&c<C&&!isNaN(v)) list.push({a:at(r,c),w:1,v:toRaw(t,v)}); }));
     if(applyEdits(list,`${t.id}: вставка`)) toast(`Вставлено значений: ${list.length}`);
   });
-  if([0x63F8,0x64C0,0x652E,0x659C,0x6664,0x66D2].includes(t.a))wrap.prepend(ignitionPreview(t,L,tb),egrPreview(t));
+  const unused=unusedNoVtec(t);
+  if(!unused && [0x63F8,0x64C0,0x652E,0x659C,0x6664,0x66D2].includes(t.a))wrap.prepend(ignitionPreview(t,L,tb),egrPreview(t));
   sc.append(tb);
   const row=document.createElement("div"); row.className="gridRow"; row.append(sc);
-  grid3d(t,L,tb,sc,row,axis,loadAx,sel);
+  if(!unused) grid3d(t,L,tb,sc,row,axis,loadAx,sel);
   wrap.append(row);
   const lg=document.createElement("div"); lg.className="legend";
   lg.innerHTML=`<span class="mono">${disp(t,lo)}</span><span class="ramp" style="background:linear-gradient(90deg,${[0,.25,.5,.75,1].map(f=>heat(lo+(hi-lo)*f,lo,hi)).join(",")})"></span><span class="mono">${disp(t,hi)}</span>

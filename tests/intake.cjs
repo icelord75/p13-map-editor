@@ -24,10 +24,13 @@ async function check(browser, editor) {
     await page.fill("#q","ICV");
     await page.locator(".item").filter({hasText:"IAB"}).click();
     const txt=await page.locator("#pane").innerText();
-    for(const rpm of [3972,3811,4630,4433]) assert(txt.includes(String(rpm)),txt);
+    const rom=fs.readFileSync(path.join(romDir,name));
+    // stock P13 thresholds; P14/P39 have their own IAB pair, so there only the four conversions are checked
+    if(await page.evaluate(()=>boardInfo(S.cur).model==="P13")) for(const rpm of [3972,3811,4630,4433]) assert(txt.includes(String(rpm)),txt);
+    else assert.equal((txt.match(/≈ \d+ об\/мин/g)||[]).length,4,txt);
     await submit();
     assert(await page.evaluate(()=>!S.undo.length));
-    for(const [id,bad,good] of [["1BA3",191,185],["1B96",203,198]]){
+    for(const [id,bad,good] of [["1BA3",rom[0x1ba8],185],["1B96",rom[0x1b9b],198]]){
       await page.fill("#INTAKE-"+id,String(bad));await submit();
       assert(await page.evaluate(()=>!S.undo.length));
       await page.fill("#INTAKE-"+id,String(good));

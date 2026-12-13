@@ -61,7 +61,7 @@ async function check(browser, editor) {
       await page.fill("#txWord",word);assert.match(await page.innerText("#txCheck"),re);
     }
     assert(await page.evaluate(()=>!S.undo.length && S.cur.every((v,i)=>v===S.orig[i])));
-    assert(await page.evaluate(()=>afterStart(52).total===174));
+    if(await page.evaluate(()=>boardInfo(S.cur).model==="P13")) assert(await page.evaluate(()=>afterStart(52).total===174));
   }
   await page.setInputFiles("#fileIn",path.join(romDir,"P13.bin"));
   await page.waitForFunction(()=>S.name==="P13.bin");
