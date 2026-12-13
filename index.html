@@ -223,6 +223,27 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 #romTools .sparkFields .channelSwitch{align-items:center}
 #romTools h2{overflow-wrap:anywhere;min-width:0}
 #romTools .sparkHint{font-size:14px}
+#romTools:has(.dtc){width:min(910px,95vw)}
+.dtc h3{margin:12px 0 4px}
+.dtc details,.dtc h4{margin:12px 0}
+#romTools .dtc .sparkFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+#romTools .dtc .sparkFields label{min-width:0}
+.dtcGrid,.dtcStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(228px,100%),1fr));gap:6px}
+.dtcGrid{margin-top:10px;max-height:245px;overflow:auto}
+.dtcGrid label,.dtcStats>div,.dtcFrame{padding:9px;background:var(--sunken);border-radius:6px}
+.dtcGrid label{cursor:pointer}
+.dtcGrid label:has(:checked){box-shadow:inset 3px 0 var(--accent)}
+.dtcGrid input{accent-color:var(--accent)}
+.dtcRequests progress{width:100%;height:6px;accent-color:var(--accent)}
+.dtcStats strong{display:block;font:600 17px var(--f-data);margin-top:4px}
+.dtcActions,.dtcPresets,.dtcRequests>div{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.dtcRequests>div{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:6px}
+.dtcRequests span,.dtc ol span{color:var(--accent)}
+.dtcFrame p{margin:4px 0}
+.dtc ol{padding:0;list-style:none;max-height:180px;overflow:auto}
+.dtc li{margin:6px 0;line-height:1.45}
+.dtc ol li{border-left:2px solid var(--line);padding-left:10px}
+.dtc ol span{display:inline-block;min-width:150px;margin-right:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -234,6 +255,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
     <label class="btn" for="refIn" id="refLbl">Эталон для сравнения<input type="file" id="refIn" accept=".bin,.BIN,application/octet-stream"></label>
     <button class="btn" id="undoBtn" disabled title="Ctrl+Z">Отменить</button>
     <button class="btn" id="redoBtn" disabled title="Ctrl+Shift+Z">Повторить</button>
+    <button class="btn" id="faults" disabled>Неисправности</button>
     <button class="btn" id="passport" disabled>Паспорт и расчёты</button>
     <button class="btn primary" id="saveBtn" disabled>Скачать прошивку</button>
   </div>
@@ -1023,7 +1045,7 @@ function renderHeader(){
     if(changed) pill(`изменено байт: ${changed}`,"chg");
     if(S.ref) pill(`эталон: ${S.refName}`,"","Отличия от эталона отмечены фиолетовым");
   }
-  $("#passport").disabled=$("#saveBtn").disabled=!S.cur; $("#undoBtn").disabled=!S.undo.length; $("#redoBtn").disabled=!S.redo.length;
+  $("#faults").disabled=$("#passport").disabled=$("#saveBtn").disabled=!S.cur; $("#undoBtn").disabled=!S.undo.length; $("#redoBtn").disabled=!S.redo.length;
   $("#refLbl").style.opacity = S.cur ? "" : ".5";
 }
 
@@ -1364,6 +1386,8 @@ function celPane(preview){
   if(!celOk(S.cur)){ const m=document.createElement("div"); m.className="msg err";
     m.textContent=`Код в 0x1E6C/0x1E73 изменён: ожидались команды AND (D6), найдено ${hex(S.cur[CELM.op[0]],2)} и ${hex(S.cur[CELM.op[1]],2)}. Настройка недоступна.`;
     pn.append(m); wrap.append(pn); return wrap; }
+  const sim=document.createElement("button");sim.className="btn";sim.textContent="Симулятор неисправностей";
+  sim.onclick=()=>showTools("Неисправности");d.append(sim);
   const m=celMask(S.cur), mo=celMask(S.orig);
   const status=document.createElement("p"); status.style.margin="0 0 10px";
   const on=CEL_CODES.filter(c=>m>>>(c[0]-1)&1).length;
@@ -2332,17 +2356,340 @@ function boardReport(b){
     <tbody>${rows.map(r=>"<tr>"+r.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")}</tbody></table></div>
     <p class="sparkHint">«Да» означает, что прошивка разрешает функцию. Наличие оборудования нужно проверить на машине. Для ограничения скорости важны также пороги скорости и оборотов.</p>`;
 }
+// Read-only DTC scenario. Inputs are requests at 0x98..0x9D, not voltages.
+const DTC_DEFAULTS={rpm:2500,ect:85,map:125,tps:32,vss:45,ict:30,batt:14,at:0,hi:0,secondary:1,tag:0};
+const DTC_SOURCE={
+  1:"MAP · сигнал",2:"ECT · температура двигателя",3:"TPS · дроссель",4:"MAP · нет изменения давления",
+  5:"Лямбда-зонд",6:"Вход стартера при вращении",7:"IAT · температура воздуха",
+  9:"EGR · сигнал подъёма",10:"EGR · расхождение с целью",11:"BARO · атмосферное давление",
+  12:"EACV · холостой ход",13:"VSS · скорость",16:"ELD · нагрузка генератора",
+  17:"VTEC · соленоид",18:"VTEC · давление масла",19:"Датчик детонации",20:"Нет импульсов P0IO.3",
+  21:"АКПП · FI A",22:"АКПП · FI B",25:"TCS · рассогласование",26:"TCS · диапазон сигнала",
+  27:"Подогрев лямбда-зонда",33:"CKP · основной",34:"TDC · основной",35:"CYL · основной",
+  36:"Выход зажигания",37:"АКПП · FI A, повторения",38:"АКПП · FI B, повторения",
+  39:"Цепь форсунок",41:"CKP · второй признак",42:"TDC · второй признак",43:"CYL · второй признак",
+  48:"Коррекция топлива по O₂"
+};
+const dtcCode=(b,i)=>b[0x577F+i];
+const dtcNumber=c=>CEL_CODES.find(row=>row[0]===c)?.[1]??c;
+const dtcVariants=b=>boardVariants(b).filter(v=>b[SPD.cfg+4*v]===2).sort((a,b)=>a-b);
+function dtcSupported(b){
+  // FNV-1a for invariant code only. Thresholds, CEL masks and calibrations remain editable.
+  return dtcVariants(b).length>0 && celOk(b) && cfgMaskOk(b) &&
+    [[0x1CED,0x1E04,0x63533889],[0x456D,0x4650,0xc7df7cba],[0x4B17,0x4B80,0x8598d4dc],
+     [0x6CAF,0x6CEF,0xef43ade0],[0x577F,0x57B0,0x73638134],[0x4311,0x433C,0x5521b0e9],
+     [0x4D10,0x4D29,0x4b594c8a]].every(([a,z,hash])=>{
+       let h=2166136261;
+       for(let i=a;i<z;i++)h=Math.imul(h^b[i],16777619);
+       return (h>>>0)===hash;
+     });
+}
+function dtcBoard(b,v){
+  const a=SPD.cfg+4*v,p=b[a+1]&b[0x1011],q=b[a+2]&b[CFGM.a],r=b[a+3]&b[0x102A];
+  return {special43:!!(p&1),inj:!!(p&12),eld:!!(q&4),baro:!!(q&8),tcs:!!(q&16),
+    vtec:!!(r&1),knock:!!(r&2)};
+}
+function dtcStart(b){
+  return {time:0,scans:0,fuel:0,recovery:0,slot:0,left:0,pending:0,now:[],saved:[],frame:null,cel:false,
+    counter:Array.from({length:49},(_,i)=>i===48?rd(b,0x4D25,2):b[0x574E+i]),
+    special:false,log:[],crankLeft:b[0x115A]};
+}
+function dtcLog(s,text){
+  s.log.unshift({time:s.time,scan:s.scans,text});
+  if(s.log.length>80)s.log.pop();
+}
+function dtcBlock(b,s,i,x,ids){
+  const c=dtcBoard(b,x.v);
+  if(s.now.includes(dtcCode(b,i)) || (i===48&&s.special))return i===48&&s.special?"обработано без записи":"код записан";
+  if((i===9||i===10)&&egrState(b)!=="on")return "проверка EGR отключена или изменена";
+  if([21,22,37,38].includes(i)){
+    if(!x.at)return "только АКПП";
+    if(s.now.includes(30)||s.now.includes(31)||x.rpm<250||Math.round(x.batt*12)<b[0x3895])return "проверка АКПП заблокирована";
+  }
+  if(i>=41&&i<=43&&!x.secondary)return "нет разрешения 0x21B.6";
+  if(i===16&&Math.round(x.batt*12)<=b[0x1876])return "низкое напряжение";
+  if(i===27&&(s.now.includes(6)||ids.includes(2)||ectRaw(x.ect)>=b[0x1E8D]||Math.round(x.batt*12)>=b[0x1E93]))return "подогрев не разрешён";
+  if(i===48&&(x.rpm<250||s.now.includes(4)))return "нет условий проверки смеси";
+  if(i===48&&x.vss>b[0x6DD4]){
+    const base=x.hi?0x53DB:0x53CF,r=rpmToB(x.rpm);
+    let a=base;
+    while(a<base+8&&r<b[a+2])a+=2;
+    const gate=dtcCurve(b,a,r);
+    if(gate===null)return "изменена ось нагрузки";
+    if(x.map<=Math.min(255,gate+b[0x6DE7]))return "нагрузка ниже порога проверки смеси";
+  }
+  if(i===48&&c29State(b)!=="on")return "проверка 43 отключена или изменена";
+  if(i===11&&!c.baro || i===16&&!c.eld || i===39&&!c.inj ||
+    (i===17||i===18)&&!c.vtec || (i===19||i===20)&&!c.knock ||
+    (i===25||i===26)&&!c.tcs)return "опция выключена";
+  if(i===18&&(b[0x11C6]===3||s.now.includes(21)))return "проверка давления пропущена";
+  if(i===19&&dtcReserve(s))return "резерв блокирует запрос 23";
+  if(i===25&&(ids.includes(26)||s.now.includes(26)))return "приоритет ошибки 36";
+  if((i===25||i===26)&&Math.round(x.batt*12)<=b[i===25?0x1A5F:0x1A7C])return "низкое напряжение";
+  if(x.rpm<250&&i<=27&&!((b[0x113C+4*((i-1)>>3)]>>((i-1)%8))&1))return "сброс при прокрутке";
+  return "";
+}
+function dtcReserve(s){
+  return s.now.some(c=>c===22||(c<=16&&(0xC3BC>>(c-1)&1)));
+}
+function dtcRecord(b,s,i,x){
+  const code=dtcCode(b,i),n=dtcNumber(code);
+  if(i===48&&dtcBoard(b,x.v).special43){
+    s.special=true;
+    dtcLog(s,"Вместо записи 43 установлен флаг 0xA0.0.");
+    return;
+  }
+  s.now.push(code);
+  if(!s.saved.includes(code))s.saved.push(code);
+  if(celMask(b)>>> (code-1)&1)s.cel=true;
+  // Dispatch 0x460E clears r1 for code 24. 0x4B17 skips an occupied or zero frame.
+  const capture=!s.frame&&code!==24;
+  if(capture)s.frame={...x,code:n,firstByte:n|(x.tag<<7),time:s.time,scan:s.scans,index:i,period:Math.round(1875000/x.rpm)};
+  dtcLog(s,"Записан код "+n+(capture?" · сохранён первый снимок":code===24?" · без снимка":""));
+}
+// One pass of 1CED. Slow-task ticks, request scans and fuel calculations have separate clocks.
+function dtcStep(b,s,ids,x,slow=0,fuel=0){
+  s.scans++;
+  s.fuel+=fuel;
+  s.counter[48]=Math.max(0,s.counter[48]-fuel);
+  if(x.rpm>=250)s.crankLeft=b[0x115A];
+  if(slow){
+    s.time++;
+    if(s.left)s.left--;
+    if(x.rpm<250&&s.crankLeft)s.crankLeft--;
+    if(++s.recovery%100===0)for(let i=39;i<=43;i++){
+      s.counter[i]=Math.min(b[0x574E+i],s.counter[i]+1);
+      if(s.pending===i){s.pending=0;dtcLog(s,"Счётчик восстановлен · снято ожидание №"+i);}
+    }
+  }
+  const active=i=>ids.includes(i)&&!dtcBlock(b,s,i,x,ids);
+  function confirm(i){
+    const n=dtcNumber(dtcCode(b,i));
+    if(i<=27)s.left=b[0x1DA5];else s.counter[i]=b[0x1DA5];
+    if(!s.pending){s.pending=i;dtcLog(s,"Код "+n+" · первое подтверждение");}
+    else if(s.pending===i){
+      s.pending=0;
+      if(i===48)s.counter[i]=rd(b,0x1DC0,2);
+      dtcRecord(b,s,i,x);
+    }
+  }
+  // 1D04: the first active request occupies the shared timer. A lower index cannot preempt it.
+  for(let i=1;i<=27;i++){
+    if(!active(i)){
+      if(s.slot===i){
+        if(!s.now.includes(dtcCode(b,i)))dtcLog(s,"Запрос №"+i+" снят до записи");
+        s.slot=s.left=0;
+      }
+      if(s.pending===i)s.pending=0;
+    }else if(!s.slot){
+      s.slot=i;s.left=b[0x574E+i];
+      dtcLog(s,"Код "+dtcNumber(dtcCode(b,i))+" · таймер на "+s.left+" шагов");
+      break;
+    }else if(s.slot===i){
+      if(!s.left)return confirm(i);
+      break;
+    }
+  }
+  // 1D50 tests zero BEFORE decrement. 1D95 ends this pass, even if F1 belongs to another index.
+  for(let i=33;i<=43;i++){
+    if(active(i)){
+      if(!s.counter[i])return confirm(i);
+      s.counter[i]--;
+    }else{
+      // Scenario convention: a removed primary request also restores the corresponding healthy signal.
+      if(i<=38)s.counter[i]=b[[0x21A,0x289,0x2E3,0x6E0,0x38C0,0x38C4][i-33]];
+      if(s.pending===i&&s.counter[i]===b[0x574E+i])s.pending=0;
+    }
+  }
+  if(!active(48)){
+    s.counter[48]=rd(b,0x1D87,2);
+    if(s.pending===48)s.pending=0;
+  }else if(!s.counter[48])confirm(48);
+}
+function dtcCurve(b,a,x){
+  const [hi,y,lo,z]=b.subarray(a,a+4);
+  if(hi<=lo)return null;
+  return z+Math.trunc((Math.max(lo,Math.min(x,hi))-lo)*(y-z)/(hi-lo));
+}
+function dtcEffects(b,s,ids,x){
+  const cfg=dtcBoard(b,x.v),has=(...cs)=>cs.some(c=>s.now.includes(c)),out=[];
+  const req=i=>ids.includes(i)&&!dtcBlock(b,s,i,x,ids);
+  const tps=has(7)?b[0x1EF7]:x.tps;
+  if(has(6)||req(2)){
+    const raw=has(6)&&x.rpm<250?b[0x573A+Math.floor(s.crankLeft/b[0x128C])]:b[0x129D];
+    out.push("ECT · вместо показания датчика ЭБУ принимает примерно "+Math.round(ectC(raw))+" °C (байт "+raw+")."+(has(6)?" Часть поправок зажигания, включая TCS, отключена.":" Замена действует сразу, ещё до записи кода."));
+  }
+  if(has(7)||req(3))out.push("TPS · дополнительный впрыск при открытии дросселя заблокирован."+(has(7)?" Подставлен байт "+tps+", изменение TPS обнулено.":""));
+  if(req(1)&&!has(5))out.push("MAP · до подтверждения сохраняется прошлое давление.");
+  if(has(3,5)){
+    const map=dtcCurve(b,0x5736,tps);
+    out.push("MAP · по TPS получаем "+(map??"неизвестное значение")+". Для оси нагрузки берётся BARO, разрежение заменено на 160.");
+  }
+  if(has(13))out.push("BARO · подставлено "+b[0x1590]+", разрежение заменено на 160.");
+  if(has(10))out.push("IAT · около "+Math.round(ectC(b[0x15DE]))+" °C. Таблица поправки 0x5803 пропущена.");
+  if((has(14)||req(12))&&b[0x2E4E]===3)out.push("В этой ROM проверка аварийного порога EACV обойдена.");
+  else if(has(14)||req(12)){
+    const p=has(7)||req(3)?b[0x2E73]:tps<b[0x2E67]?dtcCurve(b,0x574B,tps):null;
+    out.push(p===null?"EACV · аварийный порог по таблице не используется.":"EACV · порог ≈ "+rpmB(p)+" об/мин. "+(rpmToB(x.rpm)>p?"Возможен запрос отсечки.":"Порог не превышен."));
+  }
+  if(has(4,16))out.push("Дополнительный порог отсечки ≈ "+per2rpm(rd(b,0x2E93,2))+" об/мин, возврат ≈ "+per2rpm(rd(b,0x2E8D,2))+".");
+  if(b[0x2EC1]!==0xA3)out.push("Общая ветка отсечки 0x2EC1 изменена. Действие ограничителей не подтверждено.");
+  if(has(17))out.push("VSS · вместо сигнала скорости используется период 0x"+hex(rd(b,0x3774,2))+" (около 6 км/ч в штатной ROM). Ограничитель берёт первую пару LOW.");
+  if(has(20))out.push("ELD · вместо показания нагрузки генератора установлен байт "+b[0x186E]+".");
+  if(has(12)){
+    const m=egrChoice(b,{...x,code:true},{});
+    out.push("EGR · "+m.why+(m.addr?" · зажигание 0x"+hex(m.addr):"")+".");
+  }
+  if(has(9))out.push("CYL · обработчик синхронизации может запретить впрыск через 0x11A.0.");
+  if(has(15))out.push("Зажигание · на выходе топливного расчёта выставляется запрет впрыска 0x11A.0.");
+  if(has(30,31))out.push("АКПП · после регистрации 30 или 31 совместная проверка обеих линий FI прекращается.");
+  if(has(26))out.push("TCS · в расчёте уровня выбирается резервная ветка. Результат зависит от дискретного входа и блокировок.");
+  if(has(6,27)||req(2))out.push("ЭБУ снимает разрешение на подогрев лямбда-зонда.");
+  const masked=(addr,first,n)=>s.now.some(c=>c>=first&&c<first+n&&(b[addr+((c-first)>>3)]&(1<<((c-first)%8))));
+  if(masked(0x1E53,1,16)||masked(0x1E5A,25,8))out.push("Смесь · вместо коррекции по лямбда-зонду ЭБУ может применить постоянный множитель ×"+(rd(b,0x3094,2)/32768).toFixed(3)+".");
+  if(req(2)||has(6,17)||masked(0x3ECB,1,16))out.push("Холостой ход · ЭБУ возвращает исходную поправку и прекращает регулировать обороты.");
+  if(egrState(b)==="on"&&masked(0x34E3,1,16))out.push("EGR · ЭБУ задаёт нулевой подъём клапана.");
+  if(cfg.vtec&&(masked(0x35DE,1,16)||masked(0x35E5,17,8)))out.push("VTEC · ЭБУ отключает соленоид.");
+  if(has(22))out.push("VTEC · TX.7 = 0, ограничитель использует LOW. "+(rpmToB(x.rpm)>205?"При разрешённом VTEC выбираются карты HIGH со снятой командой соленоида.":"Выбор карт зависит от флагов переключения."));
+  if(cfg.knock&&(dtcReserve(s)||has(24)))out.push("Детонация · "+(dtcReserve(s)?"Плате передаётся резервный индекс нагрузки 15. ":"")+(rpmToB(x.rpm)>=13?"Угол корректируется по резервной таблице.":"Ниже порога расчёта отката."));
+  else if(has(23))out.push("Код 23 сам по себе не выбирает резервную таблицу детонации.");
+  if(cfg.tcs&&has(3,4,5,6,8,9,22,25,26))out.push("TCS · прекращается переключение сигнала разрешения."+(has(4,8)?" Пересчёт уровня ограничен ступенью 2.":""));
+  if(s.special)out.push("Вариант платы обрабатывает отклонение смеси через 0xA0.0 без записи кода 43.");
+  if(has(25))out.push("TCS · при коде 35 проверяется задержка блокировки. Для её расчёта нужны состояния линии и нагрузки.");
+  return out;
+}
+function setupDtc(box){
+  const b=S.cur;
+  if(!dtcSupported(b)){
+    box.innerHTML='<h3>Симулятор неисправностей</h3><p>Нужна прошивка P13 с распознанным кодом диагностики. Проверьте модель платы и изменения в ROM.</p>';
+    return;
+  }
+  const variants=dtcVariants(b),codes=ids=>ids.map(dtcNumber).join(", ")||"—";
+  let s=dtcStart(b);
+  const field=(k,title,min,max,step=1)=>`<label>${title}<input type="number" name="${k}" min="${min}" max="${max}" step="${step}" required value="${DTC_DEFAULTS[k]}"></label>`;
+  const sources=Object.keys(DTC_SOURCE).map(Number);
+  box.innerHTML=`<div class="dtc">
+    <h3>Симулятор неисправностей</h3>
+    <p>Задайте условия и выберите один или несколько запросов. «До события» покажет, как ЭБУ проверяет отказ и записывает код. Прошивка не меняется.</p>
+    <div class="sparkFields">
+      <label>Вариант платы<select name="v">${variants.map(v=>`<option value="${v}">P13 · ${v}${dtcBoard(b,v).tcs?" · TCS":""}</option>`).join("")}</select></label>
+      ${field("rpm","Обороты, об/мин",100,9000)}${field("ect","ОЖ, °C",-40,135)}
+      ${field("map","Нагрузка MAP, байт",0,255)}${field("tps","Дроссель TPS, байт",0,255)}
+    </div>
+    <details><summary>Скорость, питание, коробка и флаги ЭБУ</summary>
+      <div class="sparkFields">${field("vss","Скорость, км/ч",0,255)}${field("ict","Воздух, °C",-40,135)}${field("batt","Питание, В",0,20,0.1)}
+      <label>Коробка<select name="at"><option value="0">МКПП</option><option value="1">АКПП</option></select></label>
+      <label>Карты для расчёта<select name="hi"><option value="0">LOW</option><option value="1">HIGH</option></select></label>
+      <label>Вторые признаки CKP, TDC, CYL<select name="secondary"><option value="1">0x21B.6 = 1</option><option value="0">0x21B.6 = 0</option></select></label>
+      <label>Старший бит снимка<select name="tag"><option value="0">0x21B.0 = 0</option><option value="1">0x21B.0 = 1</option></select></label></div>
+    </details>
+    <div class="dtcPresets">${[[2,"ECT"],["1,3","MAP + TPS"],["12,3","EACV + TPS"],[18,"VTEC"],[48,"Смесь"],["","Снять все"]].map(([ids,t])=>`<button class="btn small" data-pick="${ids}">${t}</button>`).join("")}</div>
+    <details class="dtcList"><summary>Все неисправности · ${sources.length} источников</summary>
+      <div class="dtcGrid">${sources.map(i=>`<label><input type="checkbox" value="${i}" ${i===2?"checked":""}> <b>${dtcNumber(dtcCode(b,i))}</b> ${DTC_SOURCE[i]}</label>`).join("")}</div>
+    </details>
+    <div class="dtcRequests"></div>
+    <div class="dtcActions">
+      <button class="btn primary" data-act="next">До события</button>
+      <button class="btn" data-act="slow">+1 медленный шаг</button>
+      <button class="btn" data-act="scan">Один опрос</button>
+      <button class="btn" data-act="fuel">+1 расчёт топлива</button>
+    </div>
+    <div class="dtcResult" aria-live="polite"></div>
+    <div class="dtcActions"><button class="btn small" data-act="key">Выключить и включить зажигание</button>
+      <button class="btn small" data-act="clear">Стереть коды в модели</button>
+      <button class="btn small" data-act="reset">Сначала</button></div>
+    <details><summary>Как читать результаты</summary>
+      <p>Модель начинается с запросов, которые датчики и проверки уже сформировали. Можно задать отказ даже при нормальном показании. После записи кода модель снимает его запрос. После снятия запроса нажмите «Один опрос». Уже записанные коды останутся в памяти. Для независимого опыта нажмите «Сначала».</p>
+      <p>Один опрос проверяет очередь без продвижения времени. Медленный шаг даёт 10 тиков и один опрос. При расчёте топлива продвигается счётчик 43 и выполняется опрос. «До события» выбирает эти действия по очереди обработки. Время указано только для медленных шагов при условных 10 мс на тик.</p>
+      <p>MAP и TPS вводятся байтами из 0x288 и 0xAB. Выбор LOW/HIGH нужен для проверок EGR и смеси. Для прокрутки задайте меньше 250 об/мин. Промежуток 250–399 считаем рабочим режимом. Модель предполагает разрешённый опрос, наличие импульсов и отсутствие перезапуска. Условия внутри внешних блоков и полный цикл двигателя здесь не воспроизводятся.</p>
+      <p>Приведены только прослеженные реакции. Показана лампа от кодов в обычном режиме, без проверки при включении и сервисной перемычки. Смена варианта платы и выход из вкладки начинают новый опыт.</p>
+    </details></div>`;
+  const el=q=>box.querySelector(q);
+  const checks=[...box.querySelectorAll(".dtcGrid input")];
+  const fields=[...box.querySelectorAll(".sparkFields input,.sparkFields select")];
+  const read=()=>Object.fromEntries(fields.map(f=>[f.name,Number(f.value)]));
+  const chosen=()=>checks.filter(c=>c.checked).map(c=>Number(c.value));
+  function draw(){
+    const valid=fields.every(f=>f.validity.valid);
+    for(const btn of box.querySelectorAll("[data-act]"))btn.disabled=!valid&&btn.dataset.act!=="reset";
+    if(!valid){
+      el(".dtcRequests").textContent="Проверьте выделенные поля.";
+      el(".dtcResult").replaceChildren();return;
+    }
+    const ids=chosen(),x=read(),f=s.frame;
+    const unit=i=>i<=27?"медл. шагов":i===48?"расчётов топлива":"опросов до нуля";
+    el(".dtcRequests").innerHTML=ids.map(i=>{
+      const reason=dtcBlock(b,s,i,x,ids);
+      const n=i<=27?(s.slot===i?s.left:b[0x574E+i]):s.counter[i];
+      const waiting=s.slot&&s.slot!==i&&i<=27;
+      const state=reason||(waiting?"ждёт очереди":(s.pending===i?"повторная проверка · ":"")+n+" "+unit(i));
+      const max=s.pending===i?b[0x1DA5]:i===48?rd(b,0x4D25,2):b[0x574E+i];
+      return `<div><b>${dtcNumber(dtcCode(b,i))} · ${DTC_SOURCE[i]}</b><span>${state}</span>${reason||waiting||!max?"":`<progress aria-label="Ход проверки ${i}" max="${max}" value="${Math.max(0,max-n)}"></progress>`}</div>`;
+    }).join("")||"Запросов нет. Опрос снимет незавершённые проверки общего таймера.";
+    const ram=Array(4).fill(0);
+    for(const c of s.saved)ram[(c-1)>>3]|=1<<((c-1)%8);
+    const sum=ram.reduce((a,v)=>(a+v)&255,0),xor=ram.reduce((a,v)=>a^v,0);
+    const effects=dtcEffects(b,s,ids,x),frame=f?`Код ${f.code} · 0x338 = 0x${hex(f.firstByte,2)} · опрос ${f.scan} · ${f.rpm} об/мин · ${f.vss} км/ч · ECT ${f.ect} °C · IAT ${f.ict} °C · MAP ${f.map} · TPS ${f.tps} · ${f.batt} В`:"Пока нет снимка.";
+    el(".dtcResult").innerHTML=`
+      <div class="dtcStats"><div>Check Engine<strong style="color:var(--${s.cel?"changed":"muted"})">${s.cel?"Горит":"Не горит"}</strong></div><div>Текущие коды<strong>${codes(s.now)}</strong></div><div>В памяти<strong>${codes(s.saved)}</strong></div></div>
+      <div class="sparkHint">Медленных шагов · ${s.time} (≈ ${(s.time/10).toFixed(1)} с) · Опросов · ${s.scans} · Расчётов топлива · ${s.fuel}</div>
+      ${effects.length?`<ul>${effects.map(m=>"<li>"+m+"</li>").join("")}</ul>`:""}
+      <div class="dtcFrame"><b>Первый снимок · Freeze Frame</b><p>${frame}</p>${f?"<small>Показаны условия сценария в момент записи. Сырые сигналы при отказе могут отличаться.</small>":""}</div>
+      <details><summary>Очередь и адреса в памяти</summary>
+        <p>Общий запрос 0x2BF — ${s.slot||"свободен"} · осталось 0x2D9 — ${s.left} · ждёт подтверждения 0xF1 — ${s.pending||"нет"}</p>
+        <p>${ids.map(i=>`№${i} · 0x${hex(0x98+((i-1)>>3),2)}.${(i-1)%8} → код ${dtcNumber(dtcCode(b,i))} · ${i===48?"слово 0x172":i<=27?"таймер 0x2D9":"счётчик 0x"+hex(0x1A0+i-33)}`).join("<br>")}</p>
+        <p>Память 0x330–333 · <code>${ram.map(v=>hex(v,2)).join(" ")}</code> · сумма и XOR 0x334–335 · <code>${hex(sum,2)} ${hex(xor,2)}</code></p>
+        <p>Запись в память и лампа проверяются отдельно. Маска CEL этой прошивки — 0x${hex(celMask(b),8)}.</p>
+      </details>
+      <h4>Ход проверки · новые события сверху</h4>
+      <ol>${s.log.map(e=>`<li><span>Шаг ${e.time} · опрос ${e.scan}</span>${e.text}</li>`).join("")||"<li>Проверка ещё не началась.</li>"}</ol>`;
+  }
+  box.oninput=e=>{if(e.target.name==="v")s=dtcStart(b);draw();};
+  el(".dtc").onkeydown=e=>e.stopPropagation();
+  el(".dtc").onclick=e=>{
+    const btn=e.target.closest("button");if(!btn)return;
+    if(btn.hasAttribute("data-pick")){
+      for(const c of checks)c.checked=btn.dataset.pick.split(",").includes(c.value);
+      draw();return;
+    }
+    const x=read(),ids=chosen(),a=btn.dataset.act;
+    if(a==="reset"){s=dtcStart(b);for(const f of fields)if(!f.validity.valid)f.value=DTC_DEFAULTS[f.name];}
+    else if(a==="key"||a==="clear"){
+      const old=s;s=dtcStart(b);
+      Object.assign(s,{log:old.log,time:old.time,scans:old.scans,fuel:old.fuel});
+      if(a==="key"){s.saved=old.saved.filter(c=>c!==24);s.frame=old.frame;}
+      dtcLog(s,a==="key"?"Новое включение зажигания · текущие коды сняты":"Коды и снимок стёрты в симуляторе");
+    }else if(a==="next"){
+      const last=s.log[0];
+      for(let j=0;j<4096;j++){
+        const live=ids.filter(i=>!dtcBlock(b,s,i,x,ids));
+        const recovery=s.pending>=39&&s.pending<=43&&!live.includes(s.pending);
+        const slow=recovery||(live.includes(s.slot)&&s.left)?1:0;
+        const fuel=live.includes(48)?1:0;
+        dtcStep(b,s,ids,x,slow,fuel);
+        if(s.log[0]!==last)break;
+        if(!live.length&&!recovery){dtcLog(s,"Нет новых активных запросов.");break;}
+        if(j===4095)dtcLog(s,"Пауза после 4096 опросов. Проверьте ожидающие запросы.");
+      }
+    }else dtcStep(b,s,ids,x,a==="slow"?1:0,a==="fuel"?1:0);
+    draw();
+  };
+  draw();
+}
+
 function showTools(tab="Паспорт",warnings=null){
   const d=$("#romTools"),body=d.querySelector("section"),nav=d.querySelector("nav");
   d.querySelector("h2").textContent=S.name;
   nav.replaceChildren();
-  const tabs=warnings?["Проверка"]:["Паспорт","Проверка","Холостой ход","Впрыск"];
+  const tabs=warnings?["Проверка"]:["Паспорт","Проверка","Холостой ход","Впрыск","Неисправности"];
   for(const name of tabs){
     const btn=document.createElement("button");btn.textContent=name;btn.className="btn"+(tab===name?" primary":"");
     btn.onclick=()=>showTools(name);nav.append(btn);
   }
-  body.replaceChildren();
-  if(tab==="Паспорт")body.innerHTML=boardReport(S.cur);
+  body.oninput=null;body.replaceChildren();
+  d.scrollTop=0;
+  if(tab==="Неисправности")setupDtc(body);
+  else if(tab==="Паспорт")body.innerHTML=boardReport(S.cur);
   else if(tab==="Проверка"){
     const found=warnings||inspectRom(S.cur);
     const title=document.createElement("h3");title.textContent=found.length?"Предупреждений · "+found.length:"Проверка пройдена";body.append(title);
@@ -2412,6 +2759,7 @@ function setupCalc(box,fuel){
   box.oninput=update;update();
 }
 
+$("#faults").onclick=()=>showTools("Неисправности");
 $("#passport").onclick=()=>showTools();
 async function save(approved=false){
   if(document.querySelector("form.o2[data-pending]")){
