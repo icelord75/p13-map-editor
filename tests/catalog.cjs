@@ -1,6 +1,7 @@
 // Run with node tests/catalog.cjs /path/to/ROM [editor.html ...]. ROMs stay local.
 // Two-threshold tables read by interp2_r67 (format x2: ignition 507E/5800, warm-up enrichment 51B9-51BE)
-// and the merged DTC threshold table 574E.
+// and the merged DTC threshold table 574E; idle PID gain sets 5547-5550 (3 bytes each) and other 1.2.4 formats;
+// every catalogue entry opens without a page error on every ROM.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -29,6 +30,16 @@ async function check(browser, editor) {
     assert.equal(at(a).f, "x2");
     assert.deepEqual(at(a).bytes, [a, a + 2]);
   }
+  for (const [a, f, n] of [[0x5547, "raw", 3], [0x554A, "raw", 3], [0x554D, "raw", 3], [0x5550, "raw", 3],
+                            [0x5554, "w", 4], [0x5247, "raw", 2]]) {
+    assert.equal(at(a).f, f, a.toString(16));
+    assert.equal(at(a).n, n, a.toString(16));
+  }
+  // "?" entries are hidden; since 1.2.4 only 69D2/69DC (no code references) stay hidden;
+  // 52DF is edited in the channel-multiplier panel (same id), so it has no catalogue entry
+  assert(!at(0x69D2) && !at(0x69DC));
+  assert.equal(await page.evaluate(() => CATALOG.filter(t => t.id === "52DF").length), 1);
+  assert.equal(await page.evaluate(() => CATALOG.filter(t => !t.feat).length), 205);
 
   const files = fs.readdirSync(romDir).filter(n => /\.bin$/i.test(n));
   assert(files.includes("P13.bin"));
@@ -60,6 +71,10 @@ async function check(browser, editor) {
       await cell.locator("input").fill(String(hi));
       await page.keyboard.press("Enter");
       assert(await page.evaluate(() => S.cur.every((x, i) => x === S.orig[i])));
+    }
+    for (const t of cat) {
+      await select(t.a.toString(16).toUpperCase());
+      assert.deepEqual(errors, [], name + " " + t.a.toString(16));
     }
   }
   assert.deepEqual(errors, []);
