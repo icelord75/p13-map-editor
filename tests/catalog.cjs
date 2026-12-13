@@ -1,0 +1,70 @@
+// Run with node tests/catalog.cjs /path/to/ROM [editor.html ...]. ROMs stay local.
+// Two-threshold tables read by interp2_r67 (format x2) and the merged DTC threshold table 574E.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {pathToFileURL} = require("node:url");
+const {chromium} = require("playwright-core");
+const [romDir, ...editors] = process.argv.slice(2);
+if (!editors.length) editors.push(path.join(__dirname, "../index.html"));
+
+async function check(browser, editor) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.setDefaultTimeout(5000);
+  await page.route(/^https?:/, r => r.abort());
+  await page.goto(pathToFileURL(editor).href);
+  const select = id => page.evaluate(id => { S.sel = id; refresh(); }, id);
+
+  // catalogue: 576F/5775 are part of 574E (49 bytes, indices 0-48)
+  const cat = await page.evaluate(() => CATALOG.map(t => ({a: t.a, n: t.n, f: t.f, bytes: t.bytes || null})));
+  const at = a => cat.find(t => t.a === a);
+  assert.equal(at(0x574E).n, 49);
+  assert(!at(0x576F) && !at(0x5775));
+  for (const a of [0x507E, 0x5800]) {
+    assert.equal(at(a).f, "x2");
+    assert.deepEqual(at(a).bytes, [a, a + 2]);
+  }
+
+  const files = fs.readdirSync(romDir).filter(n => /\.bin$/i.test(n));
+  assert(files.includes("P13.bin"));
+  for (const name of files) {
+    await page.setInputFiles("#fileIn", path.join(romDir, name));
+    await page.waitForFunction(n => S.name === n, name);
+    for (const a of [0x507E, 0x5800]) {
+      const id = a.toString(16).toUpperCase();
+      await select(id);
+      const rows = page.locator("table.pts tbody tr");
+      assert.equal(await rows.count(), 2);
+      assert.equal(await rows.nth(0).locator("td").nth(2).textContent(), "0x" + id);
+      assert.equal(await rows.nth(1).locator("td").nth(2).textContent(), "0x" + (a + 2).toString(16).toUpperCase());
+      const [hi, lo] = await page.evaluate(a => [S.cur[a], S.cur[a + 2]], a);
+      assert(hi > lo, name + " " + id + ": upper threshold above lower");
+
+      // edit the lower threshold: only byte a+2 changes
+      const cell = rows.nth(1).locator("td.ed");
+      await cell.click();
+      await cell.locator("input").fill(String(lo - 1));
+      await page.keyboard.press("Enter");
+      const d = await page.evaluate(() => S.cur.reduce((r, x, i) => x !== S.orig[i] ? r.concat(i) : r, []));
+      assert.deepEqual(d, [a + 2]);
+      assert.equal(await page.evaluate(a => diffCount(S.cur, S.orig, CATALOG.find(t => t.a === a)), a), 1);
+      await page.evaluate(() => undo());
+
+      // lower equal to upper is refused: the ECU would divide by 0
+      await cell.click();
+      await cell.locator("input").fill(String(hi));
+      await page.keyboard.press("Enter");
+      assert(await page.evaluate(() => S.cur.every((x, i) => x === S.orig[i])));
+    }
+  }
+  assert.deepEqual(errors, []);
+  console.log("PASS", editor, files.length, "ROMs");
+  await page.close();
+}
+(async () => {
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM});
+  try { for (const editor of editors) await check(browser, editor); }
+  finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });
