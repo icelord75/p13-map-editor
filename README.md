@@ -5,6 +5,10 @@
 
 **▶ [Открыть редактор](https://icelord75.github.io/p13-map-editor/)** — ничего не нужно устанавливать, файл прошивки никуда не отправляется и обрабатывается прямо в браузере.
 
+**Язык интерфейса: русский или английский.** Переключатель стоит на верхней панели перед кнопкой «Открыть .bin». Выбор запоминается. При первом запуске язык берётся из настроек браузера: для русского, украинского, белорусского и казахского открывается русский, для остальных английский. При переключении открытая прошивка, эталон и история правок сохраняются.
+
+> **English.** A browser map editor for the Honda Prelude **P13** ECU (H22A, OKI M66911, 32 KB ROM) and the P14/P39 boards that run the same code. Open a `.bin`, edit fuel and ignition maps, VTEC and limiters, and download the ROM with the checksum already fixed. The interface is available in English: pick **English** in the language selector on the top bar (it follows your browser language on first start). Nothing is uploaded; the file is processed in your browser. For offline use, download [index.html](index.html). The research notes in `docs/` are in Russian.
+
 ## С чего начать
 
 1. Откройте файл `.bin` размером 32 768 байт или перетащите его в окно редактора. Сохраните копию оригинала.

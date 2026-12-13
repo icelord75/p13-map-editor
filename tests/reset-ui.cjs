@@ -2,7 +2,7 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
  try{
-  const p=await browser.newPage(),errors=[];
+  const p=await browser.newPage({locale:"ru-RU"}),errors=[];
   p.on("pageerror",e=>errors.push(e.message));
   p.setDefaultTimeout(4500);
   await p.route(/^https?:/,r=>r.abort());

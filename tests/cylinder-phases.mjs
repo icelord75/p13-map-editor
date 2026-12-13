@@ -12,7 +12,7 @@ function block(start,end){
  return html.slice(a,z);
 }
 const {cycle,defaults}=vm.runInNewContext(block("function dtcCurve(","function dtcEffects(")+
- block("// ISR experiment.","function setupCylinders(")+";({cycle:cylCycle,defaults:CYL_DEFAULT})");
+ block("// ISR experiment.","function setupCylinders(")+";({cycle:cylCycle,defaults:CYL_DEFAULT})",{_t:(s,...a)=>s.replace(/\{(\d+)\}/g,(m,i)=>String(a[i]))});
 const dir=process.argv[2];
 const files=fs.readdirSync(dir).filter(f=>/13.*\.bin$/i.test(f));
 assert.equal(files.length,12);

@@ -3,7 +3,7 @@ const {chromium}=require("playwright-core");
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
  try{
-  const p=await browser.newPage(),errors=[];
+  const p=await browser.newPage({locale:"ru-RU"}),errors=[];
   p.on("pageerror",e=>errors.push(e.message));
   await p.route(/^https?:/,r=>r.abort());
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);

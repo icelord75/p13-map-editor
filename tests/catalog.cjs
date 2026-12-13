@@ -12,7 +12,7 @@ const X2 = [0x507E, 0x5800, 0x51B9, 0x51BA, 0x51BD, 0x51BE];
 if (!editors.length) editors.push(path.join(__dirname, "../index.html"));
 
 async function check(browser, editor) {
-  const page = await browser.newPage();
+  const page = await browser.newPage({locale:"ru-RU"});
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(5000);

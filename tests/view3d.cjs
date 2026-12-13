@@ -11,7 +11,7 @@ const [romDir, ...editors] = process.argv.slice(2);
 if (!editors.length) editors.push(path.join(__dirname, "../index.html"));
 
 async function check(browser, editor, colorScheme) {
-  const page = await browser.newPage({viewport: {width: 1920, height: 1080}, colorScheme});
+  const page = await browser.newPage({locale:"ru-RU",viewport: {width: 1920, height: 1080}, colorScheme});
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(5000);

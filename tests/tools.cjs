@@ -6,7 +6,7 @@ const rom=process.argv[2];
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
   try {
-    const page=await browser.newPage({viewport:{width:1920,height:1080}});
+    const page=await browser.newPage({locale:"ru-RU",viewport:{width:1920,height:1080}});
     page.setDefaultTimeout(5000);
     const errors=[];
     page.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});

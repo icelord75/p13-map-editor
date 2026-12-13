@@ -19,7 +19,7 @@ const BOARDS = {
 };
 
 async function check(browser, editor) {
-  const page = await browser.newPage({viewport: {width: 1920, height: 1080}});
+  const page = await browser.newPage({locale:"ru-RU",viewport: {width: 1920, height: 1080}});
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(5000);

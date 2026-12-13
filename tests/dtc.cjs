@@ -5,7 +5,7 @@ const dir=process.argv[2];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
  try{
-  const page=await browser.newPage(),errors=[];
+  const page=await browser.newPage({locale:"ru-RU"}),errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.route(/^https?:/,r=>r.abort());
   await page.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);

@@ -1,6 +1,6 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const html=fs.readFileSync(__dirname+"/../index.html","utf8");
-const boot=vm.runInNewContext(html.slice(html.indexOf("function resetLab("),html.indexOf("function setupResetLab("))+"\nresetLab");
+const boot=vm.runInNewContext(html.slice(html.indexOf("function resetLab("),html.indexOf("function setupResetLab("))+"\nresetLab",{_t:(s,...a)=>s.replace(/\{(\d+)\}/g,(m,i)=>String(a[i]))});
 let n=0;
 for(const f of fs.readdirSync(process.argv[2]).filter(f=>/13.*\.bin$/i.test(f))){
  const b=fs.readFileSync(process.argv[2]+"/"+f), c=boot(b),m=c.m;
