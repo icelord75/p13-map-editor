@@ -4815,6 +4815,236 @@ function preludeDial(tach){
 function preludeArc(id,label,left,right){
   return '<svg viewBox="0 0 160 90"><path d="M14 51 Q80 -10 146 51" fill="none" stroke="#133744" stroke-width="12"/><path data-arc="'+id+'" d="M14 51 Q80 -10 146 51" fill="none" stroke="#3fe7ff" stroke-width="11" pathLength="100"/><text x="15" y="72">'+left+'</text><text x="145" y="72">'+right+'</text><text x="80" y="60" data-val="'+id+'" font-size="19"></text><text x="80" y="80" font-size="11">'+label+'</text></svg>';
 }
+// Byte-addressed cold-start experiment. Never alias the car's word-per-field RAM.
+function resetLab(b,adc=Array(16).fill(128)){
+  if(adc.length!==16||!Array.from(adc).every(x=>Number.isInteger(x)&&x>=0&&x<=255))throw Error("Нужны 16 кодов АЦП");
+  if(b.length!==32768||![0xc9,0xcb].includes(b[0x9db]))throw Error("Неизвестный вариант старта");
+  let hash=2166136261;
+  for(const [start,end] of [[0x783,0xa05],[0x4a98,0x4aca],[0x4513,0x4523],[0x4d30,0x4d46],[0x4a0c,0x4a1d],[0x16c,0x181],[0x3695,0x369c],[0x36b7,0x36c8],
+      [0x36d9,0x36f1],[0x39b8,0x39da],[0x41cb,0x41db],[0x42e0,0x42f0],[0x49a9,0x49b7]])
+    for(let i=start;i<end;i++)hash=Math.imul(hash^(i===0x9db?0xc9:b[i]),16777619);
+  if((hash>>>0)!==0x53ccb493)throw Error("Код запуска или таймеров отличается от проверенного P13");
+  const m=new Uint8Array(65536),read=i=>m[i]|m[i+1]<<8;
+  function put(i,v){m[i]=v;m[i+1]=v>>8}
+  const rom=i=>b[i]|b[i+1]<<8;
+  for(const [v,p] of [[0,0x783],[2,0x78d],[16,0x170],[28,0x16c]])
+    if(rom(v)!==p)throw Error("Неизвестный вектор "+v.toString(16));
+  const s={m,read,pc:rom(0),steps:0,checked:0,words:0,samples:0,returns:0,ticks:0,ten:0,slow:0,pending:0,mask:3,advance,service,run,enable};
+  let a=0,z=false,c=false,wide=false,page=0,frame=null;
+  const r=new Uint8Array(8),calls=[];
+  const next=()=>b[s.pc++],word=()=>next()|next()<<8;
+  function load(v,w=false){wide=w;a=v&(w?65535:255);z=!a}
+  function cmp(x,y){z=x===y;c=x<y}
+  function branch(t){const d=next()<<24>>24;if(t)s.pc+=d}
+  function bit(i,k){
+    const mask=1<<(k&7),old=!!(m[i]&mask);
+    if(k>=40&&k<48)c=old;
+    else if(k>=56&&k<64)m[i]=c?m[i]|mask:m[i]&~mask;
+    else if((k&248)===8||(k&248)===24){
+      z=!old;m[i]=k&16?m[i]|mask:m[i]&~mask;
+    }else fault();
+  }
+  function fault(){throw Error("Остановка OKI около "+(s.pc-1).toString(16).toUpperCase())}
+  function exec(start,...stops){
+    s.pc=start;
+    for(let left=150000;left;left--){
+      if(stops.includes(s.pc)&&(!calls.length||s.pc===0x758))return;
+      const at=s.pc,op=next(),dp=read(0x84);
+      if(at===0x9db)s.sum=a;
+      // A completed conversion is supplied at each polling call.
+      if(at===0x4a98){
+        const i=m[0xbb];
+        if(i>7||s.samples>=8)fault();
+        m[0x69]=adc[i];m[0x6b]=adc[8+i];m[0x66]|=32;s.samples++;
+      }
+      s.steps++;
+      switch(op){
+        case 0xff:if(at!==0x78c)fault();s.pc=rom(2);break;
+        case 3:s.pc=word();break;
+        case 0x32:calls.push(s.pc+2);s.pc=word();break;
+        case 1:if(!calls.length)fault();s.pc=calls.pop();break;
+        case 2:
+          if(!frame||calls.length)fault();
+          [s.pc,z,c,wide,m[5]]=frame;frame=null;s.returns++;return;
+        case 0xcf:branch(c||z);break;
+        case 0xc8:branch(!c&&!z);break;
+        case 0xcd:branch(!c);break;
+        case 0xca:branch(c);break;
+        case 0xce:branch(!z);break;
+        case 0xc9:branch(z);break;
+        case 0xcb:branch(true);break;
+        case 0xdc:case 0xde:case 0xdf:case 0xe8:case 0xea:case 0xef:{
+          const set=!!(m[page+next()]&(1<<(op&7)));branch(set===(op>=0xe0));break;
+        }
+        case 0x95:c=false;break;
+        case 0x57:put(2,word());break;
+        case 0x60:case 0x62:put(0x80+(op-0x60)*2,word());break;
+        case 0x50:case 0x51:case 0x52:put(0x80+(op-0x50)*2,a);break;
+        case 0x40:case 0x41:load(read(0x80+(op-0x40)*2),true);break;
+        case 0x72:put(0x84,dp+1);break;
+        case 0x82:put(0x84,dp-1);break;
+        case 0x30:m[0x84]--;branch(m[0x84]!==0);break;
+        case 0x90:case 0x91:case 0x92:case 0xa0:case 0xa1:case 0xa4:case 0xb5:case 0xb2:{
+          const i=op===0xb2?dp:op===0xb5?next():op<0xa0?0x80+(op-0x90)*2:op===0xa0?0:op===0xa1?0x86:2;
+          const k=next();
+          if(k===0x98)put(i,word());
+          else if(k===0xc0)cmp(read(i),word());
+          else if(k===0xc2)cmp(a,read(i));
+          else if(k===0xc3)cmp(read(i),read(page+next()));
+          else if(k===0x15)put(i,0);
+          else if(k===0x8a)put(i,a);
+          else if(k===0x78||k===0x79)put(0x80+2*(k-0x78),read(i));
+          else if(op===0x92&&k===0xa8){load(rom(dp),true);s.words++}
+          else if(op===0x90&&k===0x9d)load(b[word()]);
+          else fault();
+          break;
+        }
+        case 0xc5:case 0xc4:case 0xc2:case 0xa2:case 0xa3:{
+          const i=op===0xc2?dp:op===0xa2?5:op===0xa3?4:next()+(op===0xc4?page:0),k=next();
+          if(k===0x98)m[i]=next();
+          else if(k===0x15)m[i]=0;
+          else if(k===0x16)z=!(++m[i]&255);
+          else if(k===0x17)z=!(--m[i]&255);
+          else if(k===0xc0)cmp(m[i],next());
+          else if(k===0x4a||k===0x4b)r[k-0x48]=m[i];
+          else if(k===0x82&&i===7)load(a+(a>>8));
+          else if(k===0x36&&op===0xa2){
+            if(!r[0])fault();r[1]=a%r[0];load(Math.floor(a/r[0]),true);
+          }else bit(i,k);
+          break;
+        }
+        case 0xf9:load(0,true);break;
+        case 0xfa:load(0);break;
+        case 0x67:load(word(),true);break;
+        case 0x77:load(next());break;
+        case 0xf5:case 0xf4:load(m[next()+(op===0xf4?page:0)]);break;
+        case 0xf2:load(m[dp]);break;
+        case 0xe2:load(read(dp),true);break;
+        case 0xd5:case 0xd4:case 0xd2:{
+          const i=op===0xd2?dp:next()+(op===0xd4?page:0);
+          if(wide)put(i,a);else m[i]=a;
+          if(at===0x8ac)s.checked++;
+          break;
+        }
+        case 0xf8:load(a&255,true);break;
+        case 0xd0:m[(word()+read(0x80))&65535]=a;break;
+        case 0x68:load(a|r[0]);break;
+        case 0xf6:load(a^next());break;
+        case 0x86:{const v=a+next();c=v>255;load(v);break}
+        case 0xd6:load(a&next());break;
+        case 0xc6:cmp(a,next());break;
+        case 0x53:c=!!(a&32768);load(a<<1,true);break;
+        case 0x33:{const carry=c;c=!!(a&128);load(a*2+Number(carry));break}
+        case 0x63:c=!!(a&1);load(a>>1);break;
+        case 0x78:case 0x79:case 0x7b:load(r[op-0x78]);break;
+        case 0x88:case 0x89:r[op-0x88]=a;break;
+        case 0x98:case 0x9a:r[op-0x98]=next();break;
+        case 0x22:if(next()!==0x7c)fault();m[page+next()]=r[2];break;
+        case 0x20:{const k=next();if(k===0x15)r[0]=0;else if(k===0x81)r[0]+=a;else if(k===0x38)r[0]=(r[0]&254)|Number(c);else fault();break}
+        case 0x08:load(a+r[0]);break;
+        case 0xb8:z=!(--r[0]&255);break;
+        default:fault();
+      }
+      if(wide)m[5]|=16;else m[5]&=239;
+    }
+    fault();
+  }
+  m[0x2c]=16; // P4.4 high, cold start
+  exec(s.pc,0xa05,0x758,0x75c);
+  s.bootSteps=s.steps;
+  return s;
+
+  // Isolated inputs to the two overflow handlers; no assumed oscillator frequency.
+  function ready(){
+    if(s.pc!==0xa05)throw Error("Запуск остановлен");
+    if(!s.active){s.active=true;page=0x200;m[0x2f9]=200;m[0x22e]|=4;m[5]|=1}
+  }
+  function irq(v){
+    frame=[s.pc,z,c,wide,m[5]];m[5]&=254;
+    exec(rom(v));
+  }
+  // The two mask bits are bench controls, not a proposed mapping of IE.
+  function enable(mask){
+    ready();s.mask=mask&3;
+    for(const [flag,v] of [[1,16],[2,28]])if(s.pending&s.mask&flag){
+      s.pending&=~flag;irq(v);
+    }
+  }
+  function advance(clocks,channels=3){
+    ready();
+    if(!Number.isInteger(clocks)||clocks<0||clocks>65536)throw RangeError("Такт");
+    let count=0;
+    for(const [i,flag] of [[0x30,1],[0x3c,2]]){
+      if(!(channels&flag))continue;
+      const value=read(i)+clocks;put(i,value);
+      if(value>=65536){s.pending|=flag;count++}
+    }
+    enable(s.mask);return count;
+  }
+  function service(){
+    ready();
+    const resume=s.pc;
+    exec(0x3695,0x369c,0x36c8);
+    const tick=s.pc===0x36c8;
+    if(tick){
+      s.ticks++;
+      exec(0x36d9,0x36f1);
+      exec(0x39b8,0x39da,0x39c0);
+      for(let i=0;i<2;i++){
+        exec(0x36b7,0x36c7,0x41cb,0x42e0);
+        if(s.pc===0x36c7)break;
+        if(s.pc===0x41cb){s.ten++;exec(s.pc,0x41db)}
+        else{s.slow++;exec(s.pc,0x42f0)}
+      }
+    }
+    s.pc=resume;return tick;
+  }
+  function run(n){
+    if(!Number.isInteger(n)||n<1||n>200)throw RangeError("Число событий");
+    for(let i=0;i<n;i++){advance(65536);service()}
+  }
+}
+
+function setupResetLab(box,b){
+  const root=box.querySelector("#resetLab"),out=root.querySelector("pre");
+  const mask=root.querySelector("input[type=checkbox]"),sample=root.querySelector("#adcBoot");
+  let cpu;
+  function show(action){
+    try{
+      if(action==="start"){cpu=null;mask.checked=false;const adc=Array(16).fill(128);
+        adc[11]=Number(sample.value);cpu=resetLab(b.slice(),adc)}
+      if(!cpu)return;
+      if(action==="mask")cpu.enable(mask.checked?0:3);
+      if(action==="t0"||action==="t3")cpu.advance(65536,action==="t0"?1:2);
+      if(action==="service")cpu.service();
+      if(action==="run")cpu.run(200);
+      const t=cpu,m=t.m,ok=t.pc===0xa05;
+      const sum=b[0x9db]===0xcb||!b[0x7ff1]?"проверка отключена":t.sum?"ошибка суммы":"сумма верна";
+      out.textContent=[
+        "RESET 0000 → 0783 · BRK 0002 → 078D · остановка "+hex(t.pc),
+        "Проверено слов RAM "+t.checked+" · прочитано слов ROM "+t.words+" · инструкций старта "+t.bootSteps,
+        "Сумма ROM "+hex(t.sum??0,2)+" · "+sum,
+        "Опросов АЦП "+t.samples+" · 03DB = "+m[0x3db],
+        ...(ok?[
+          "T0 0010 → 0170 · F7 / F6 = "+m[0xf7]+" / "+m[0xf6],
+          "T3 001C → 016C · запрос 009E.3 "+(m[0x9e]&8?"установлен":"снят"),
+          "Ожидают прерывания · "+(["нет","T0","T3","T0 и T3"][t.pending])+" · возвратов RTI "+t.returns,
+          "Задачи 1 / 10 / 200 · "+t.ticks+" / "+t.ten+" / "+t.slow+" · фаза "+(t.active?m[0x2f9]:"ещё не задана")
+        ]:["Старт прерван · код "+hex(m[0xd4],2)+" в 00D4. "+(m[0xd4]===76?"Проверьте код АЦП в 03DB.":"Проверьте сумму текущей копии ROM.")])
+      ].join("\n");
+    }catch(e){cpu=null;out.textContent=e.message}
+    finally{
+      const blocked=cpu?.pc!==0xa05;
+      mask.disabled=blocked;
+      for(const el of root.querySelectorAll("[data-event]"))el.disabled=blocked||(el.dataset.event==="run"&&mask.checked);
+    }
+  }
+  root.querySelector("#cpuReset").onclick=()=>show("start");
+  sample.onchange=()=>show("start");
+  mask.onchange=()=>show("mask");
+  for(const el of root.querySelectorAll("[data-event]"))el.onclick=()=>show(el.dataset.event);
+  root.ontoggle=()=>{if(root.open&&!cpu)show("start")};
+}
 function setupPrelude(box){
   const b=S.cur;
   if(!ecuSupported(b)){box.textContent="Проверьте ROM. Для стенда нужны P13 с известным кодом ХХ, диагностики, VTEC и впуска и исправные оси карт.";return}
@@ -4875,6 +5105,18 @@ function setupPrelude(box){
     <details id="ecuDiff"><summary>Сравнение двух прошивок</summary>
       <p>A · текущие правки. Только A управляет машиной. Обе ROM получают одни и те же сигналы датчиков.</p>
       <p id="ecuSource"></p><label>Плата B · выбор перезапускает опыт <select id="peerBoard"></select></label><div class="ecuBody"></div></details>
+    <details id="resetLab"><summary>Процессор · RESET, таймеры и прерывания</summary>
+      <p>Отдельный опыт с прошивкой A. Холодный старт останавливается перед 0A05. Дальше можно подавать переполнения вручную. Состояние автомобиля не меняется.</p>
+      <label>Код АЦП для 03DB · смена перезапускает опыт <select id="adcBoot"><option value="128">128 · в диапазоне</option><option value="101">101 · ниже границы</option><option value="154">154 · выше границы</option></select></label>
+      <div class="driveRow"><button class="btn" id="cpuReset">RESET</button>
+      <button class="btn" data-event="t0">Переполнение T0</button>
+      <button class="btn" data-event="t3">Переполнение T3</button>
+      <button class="btn" data-event="service">Обработать запрос</button>
+      <button class="btn" data-event="run">200 пар T0 + T3</button></div>
+      <label><input type="checkbox"> Задержать оба прерывания</label>
+      <pre class="ecuBody" style="white-space:pre-wrap"></pre>
+      <p>Нажмите T3 дважды, затем обработайте запрос. Обработчик вернётся дважды, задача выполнится один раз. Серия подаёт по одному переполнению каждого таймера за шаг. Реальная частота не задана.</p>
+    </details>
     <details id="ecuRam"><summary>Монитор RAM</summary>
       <p>Расчётные значения известных переменных. Разница в десятичном виде от первого шага или вашего снимка.</p>
       <button class="btn" id="ramPin">Запомнить текущие значения</button><div class="ecuBody"></div></details>
@@ -4887,6 +5129,7 @@ function setupPrelude(box){
     <details><summary>Управление и точность модели</summary><p>W — газ, S — тормоз, C — сцепление, A и D — руль. Клавиши действуют, пока вы их держите. Ползунки сохраняют положение. Цифры 1–5 переключают передачи, N включает нейтраль. Для смены направления остановитесь.</p>
     <p>Движение, прогрев, расход, давление и напряжение рассчитаны приближённо. Показаны базовые карты LOW или HIGH. Изменения относительно открытого файла влияют на условный момент. Коэффициент 100 % соответствует исходной карте. Это демонстрация чувствительности, точная зависимость момента от смеси и угла неизвестна. VTEC показывает команду, HIGH — выбор карт. IAB и ICV загораются выше порога, когда бит выхода сброшен. Итоговый угол и время впрыска могут отличаться. Нагрузка и клапан ХХ используют модель P13 с общей RAM. ELD зависит от платы, вход 3D5 принят равным нулю. При выходе со стенда опыт и запись сбрасываются. Скачайте CSV заранее.</p></details></div>`;
   const q=sel=>box.querySelector(sel),all=sel=>[...box.querySelectorAll(sel)];
+  setupResetLab(box,b);
   const panel=q(".prelude"),keys=new Set(),controls=Object.fromEntries(all("input[name]").map(el=>[el.name,el]));
   let s=carStart(),gear="N",autoRange=false,pause=false,last=performance.now(),elapsed=0,frame;
   const other=S.ref||S.orig,compatible=ecuSupported(other)?dtcVariants(other):[];
@@ -5044,7 +5287,7 @@ function setupPrelude(box){
         ". Порог по MAP для сброса газа "+s.decelGate+", текущий байт "+s.readings.map+". Ограничитель ≈ "+per2rpm(s.ram[0x16a])+" об/мин, возврат ≈ "+per2rpm(s.ram[0x16c])+". Воздух ≈ "+Math.round(s.airMg)+" мг/цилиндр. Прогрев "+a.warm+", ХХ "+a.idle+", IAT и открытие газа "+a.air+", TCS "+a.tcs+", множитель АКПП "+(s.shiftMul||256)+"/256, детонация "+a.knock+", прочие "+a.other+" кодов. Минимум "+s.ram[0x2b6]+", после задержки "+s.ram[0x2b8]+" кодов. Обучение "+(s.lt/32768*100).toFixed(2)+" %.";
       q("#benchMode").textContent+=(q("#forcedMap").value!==""?(q("#forcedMap").validity.valid?" · MAP задан вручную":" · MAP вне диапазона, взят датчик"):"")+" · "+(s.closedLoop?"O₂ замкнут":"O₂ разомкнут")+(s.cut?" · отсечка — "+s.cutReason:s.limitUnknown?" · отсечка неизвестна, адрес "+hex(s.limitUnknown):"");
     }
-    if(replay)for(const el of all("button,input,select"))if(!el.closest(".obdBar")&&!["freeze","benchPick"].includes(el.id))el.disabled=true;
+    if(replay)for(const el of all("button,input,select"))if(!el.closest(".obdBar,#resetLab")&&!["freeze","benchPick"].includes(el.id))el.disabled=true;
   }
   function replayFrame(i){
     idx=i;benchFrame(b,s,replay[i]);
@@ -5097,7 +5340,7 @@ function setupPrelude(box){
   seek.oninput=()=>{pause=true;jumpTo(+seek.value)};
   q("#obdExit").onclick=()=>{
     replay=null;pause=false;s=carStart();gear="N";autoRange=false;msg.textContent="";
-    for(const el of all("button,input,select"))el.disabled=false;
+    for(const el of all("button,input,select"))if(!el.closest("#resetLab"))el.disabled=false;
     release();
   };
   const values=Object.fromEntries(all("[data-val]").map(el=>[el.dataset.val,el]));
