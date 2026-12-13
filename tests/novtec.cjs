@@ -62,6 +62,8 @@ async function check(browser, editor) {
       await select("56B6");
       assert.equal(await page.locator(".unusedNote").count(), 1, name);
     }
+    await select("KNOCK");
+    assert.equal(await page.locator(".knockNote").count(),want.knock?0:1,name);
     if (want.vtec) { await select("659C"); await settle(); assert.equal(await page.locator(".unusedNote").count(), 0, name); }
   }
 
@@ -71,9 +73,18 @@ async function check(browser, editor) {
   const r = await page.evaluate(() => {
     const out = [];
     for (const v of [5, 7]) { const b = S.cur.slice(); b[0x7FF1] = 0; b[0x7FF2] = v; out.push([boardInfo(b), b[0x6CFF + 4 * v + 3] & 1, b[0x6CFF + 4 * v]]); }
+    const b=S.cur.slice();
+    b[0x7FF1]=0;b[0x7FF2]=0xC5;
+    b[0x6CFF+4*5+1]=1;b[0x6CFF+4*5+2]=16;
+    const fixed=[boardInfo(b).variants,spdCfg(b),eldCfg(b),cfgVariants(b,16)];
+    b[0x7FF1]=255;b.fill(255,0x6D56,0x6D56+25);
+    b[0x6D56]=0x45;b[0x6D57]=5;b[0x6D56+25]=7;
+    const indexed=boardInfo(b).variants;
     const none = S.cur.slice(); none.fill(0xFF, 0x6D56, 0x6D56 + 26);
-    return {fixed: out, none: boardInfo(none)};
+    return {masked:fixed,indexed,fixed: out, none: boardInfo(none)};
   });
+  assert.deepEqual(r.masked,[[5],{on:1,off:0},{on:0,off:1},{on:1,off:0}]);
+  assert.deepEqual(r.indexed,[5]);
   for (const [bi, vbit, b0] of r.fixed) {
     assert.equal(bi.variants.length, 1);
     assert.equal(bi.vtec, !!vbit);

@@ -46,6 +46,16 @@ async function check(browser, editor, colorScheme) {
   assert.deepEqual(cur, [6, 4]);
   assert(await page.evaluate(() => S.cur.every((x, i) => x === S.orig[i])), "click does not edit");
 
+  // Two consecutive selections must both stop on mouseup, including after a canvas click.
+  const td=c=>page.locator('#gridTable td[data-r="2"][data-c="'+c+'"]');
+  await td(1).click();
+  await td(2).hover();
+  await page.mouse.down();
+  await td(4).hover();
+  await page.mouse.up();
+  await td(5).hover();
+  assert.deepEqual(await page.evaluate(()=>[S.cell.c,S.cell.c2]),[2,4]);
+
   // drag rotates, double click returns to the home view
   const yaw0 = await page.evaluate(() => V3.yaw);
   await page.mouse.move(cv.x + 40, cv.y + 40); await page.mouse.down();

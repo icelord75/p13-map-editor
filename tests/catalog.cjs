@@ -21,8 +21,9 @@ async function check(browser, editor) {
   const select = id => page.evaluate(id => { S.sel = id; refresh(); }, id);
 
   // catalogue: 576F/5775 are part of 574E (49 bytes, indices 0-48)
-  const cat = await page.evaluate(() => CATALOG.map(t => ({a: t.a, n: t.n, f: t.f, bytes: t.bytes || null})));
+  const cat = await page.evaluate(() => CATALOG.map(t => ({id:t.id, a: t.a, n: t.n, f: t.f, bytes: t.bytes || null})));
   const at = a => cat.find(t => t.a === a);
+  assert.equal(at(0x6D56).n, 25);
   assert.equal(at(0x574E).n, 49);
   assert(!at(0x576F) && !at(0x5775));
   assert(!at(0x51BB) && !at(0x51BC));
@@ -72,9 +73,15 @@ async function check(browser, editor) {
       await page.keyboard.press("Enter");
       assert(await page.evaluate(() => S.cur.every((x, i) => x === S.orig[i])));
     }
-    for (const t of cat) {
-      await select(t.a.toString(16).toUpperCase());
-      assert.deepEqual(errors, [], name + " " + t.a.toString(16));
+    // Feature IDs such as KNOCK are not ROM addresses.
+    for (const {id} of cat) {
+      const opened=await page.evaluate(id=>{
+        S.sel=id;
+        renderPane();
+        return document.querySelector("#pane").childElementCount>0;
+      },id);
+      assert(opened,name+" "+id);
+      assert.deepEqual(errors, [], name+" "+id);
     }
   }
   assert.deepEqual(errors, []);
