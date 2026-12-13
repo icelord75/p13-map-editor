@@ -189,7 +189,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><b>P13 Map Editor</b><span>v1.2.2 · OKI M66911 · 32K</span></div>
+  <div class="brand"><b>P13 Map Editor</b><span>v1.2.3 · OKI M66911 · 32K</span></div>
   <div class="file"><span class="name" id="fname">Файл не загружен</span><div class="pills" id="pills"></div></div>
   <div class="actions">
     <label class="btn" for="fileIn">Открыть .bin<input type="file" id="fileIn" accept=".bin,.BIN,application/octet-stream"></label>
@@ -1739,8 +1739,10 @@ function editableCell(td,get,set,label){
   show();
   const start=()=>{ if(td.querySelector("input")) return; const inp=document.createElement("input"); inp.type="text"; inp.inputMode="numeric"; inp.value=get(); inp.setAttribute("aria-label",label);
     td.innerHTML=""; td.append(inp); inp.focus(); inp.select(); let done=false;
-    const fin=ok=>{ if(done) return; done=true; const v=parseFloat(inp.value.replace(",",".")); if(ok && !isNaN(v)) { if(!set(v)) show(); } else show(); };
-    inp.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); fin(true);} if(e.key==="Escape"){ e.preventDefault(); fin(false);} };
+    // a cell already replaced by refresh() (e.g. another ROM loaded) must not write its old value
+    const fin=ok=>{ if(done) return; done=true; if(!td.isConnected) return; const v=parseFloat(inp.value.replace(",",".")); if(ok && !isNaN(v)) { if(!set(v)) show(); } else show(); };
+    // stopPropagation: otherwise td.onkeydown gets the same Enter and reopens the editor
+    inp.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); fin(true);} if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); fin(false);} };
     inp.onblur=()=>fin(true); };
   td.onclick=start; td.onkeydown=e=>{ if(e.key==="Enter"||/^[0-9.]$/.test(e.key)){ e.preventDefault(); start(); if(/^[0-9.]$/.test(e.key)){ const i=td.querySelector("input"); i.value=e.key; } } };
 }
