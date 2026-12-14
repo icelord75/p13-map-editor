@@ -3732,6 +3732,10 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
   const cmp=(l,h)=>{c=+(l<h);z=l===h};
   const load=v=>{if(word)ah=a>>>8;a=v&255;word=false;z=!a};
   const wide=v=>{a=v&65535;word=true;z=!a};
+  // LC/LCB read ROM without touching DD, as in resetLab: LC with DD = 0 fills ACCL and ACCH (ah),
+  // LCB with DD = 1 replaces only ACCL.
+  const lc=v=>{v&=65535;if(word)a=v;else{a=v&255;ah=v>>>8}z=!v};
+  const lcb=v=>{a=word?(a&0xff00)|v:v;z=!v};
   const usp=()=>(entry.usp??0x180)+((next()<<24)>>24);
   const er=i=>r[i*2]|r[i*2+1]<<8;
   const put=(i,v)=>{r[i*2]=v;r[i*2+1]=v>>>8};
@@ -3821,7 +3825,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       case 0xe3:wide(m[usp()]);break;
       case 0xd3:m[usp()]=a;break;
       case 0x61:x2=imm();break;
-      case 0x91:{const k=next();if(k===0x81)x2+=a;else if(k===0xa8)wide(rd(b,x2,2));else if(k===0x48)put(0,x2);else if(k===0x78)x1=x2;else if(k===0x4b)put(3,x2);else fail();break}
+      case 0x91:{const k=next();if(k===0x81)x2+=a;else if(k===0xa8)lc(rd(b,x2,2));else if(k===0x48)put(0,x2);else if(k===0x78)x1=x2;else if(k===0x4b)put(3,x2);else fail();break}
       case 0x51:x2=a;break;
       case 0x62:dp=imm();break;
       case 0x72:dp++;break;
@@ -3829,11 +3833,11 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         const k=next();
         if(k===0x49)put(1,dp);else if(k===0x81)dp+=a;
         else if(k===0x80)dp+=imm();
-        else if(k===0xa8||k===0xa9)wide(rd(b,(dp+(k===0xa9?imm():0))&65535,2));
+        else if(k===0xa8||k===0xa9)lc(rd(b,(dp+(k===0xa9?imm():0))&65535,2));
         else if(k===0xac)cmp(a,rd(b,dp,2));
         else if(k===0xae)cmp(a,b[dp]);
         else if(k===0xc0)cmp(dp,imm());
-        else if(k===0xaa||k===0xab)load(b[dp+(k===0xab?imm():0)]);
+        else if(k===0xaa||k===0xab)lcb(b[dp+(k===0xab?imm():0)]);
         else fail();
         break;
       }
@@ -4009,11 +4013,11 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         if(k===0x35){const product=(word?a:a|(ah<<8))*er(0);put(1,product>>>16);wide(product);break}
         if(k===0x9c){wide(rd(b,imm(),2));break}
         if(k===0xac){cmp(a,rd(b,x1,2));break}
-        if(k===0xa8||k===0xa9){wide(rd(b,x1+(k===0xa9?imm():0),2));break}
+        if(k===0xa8||k===0xa9){lc(rd(b,x1+(k===0xa9?imm():0),2));break}
         const ptr=x1+(k===0xaa||k===0xae?0:imm());
         if(ptr>=b.length)fail();
         if(k===0xaf||k===0xae)cmp(a,b[ptr]);
-        else if(k===0xab||k===0xaa)load(b[ptr]);
+        else if(k===0xab||k===0xaa)lcb(b[ptr]);
         else fail();
         break;
       }
@@ -4948,7 +4952,7 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
   if(engine)s.crank={teeth:[],interrupts:[],commands:[],feedback:[],toothPeriod};
   if(outputs)s.crank.outputs=outputs.trace;
   let foregroundT3=false;
-  let timerArmed=false,lastOverflow=null,serialElapsed=-1;
+  let timerArmed=false,armedStep=null,lastOverflow=null,serialElapsed=-1;
   let a=0,z=false,c=false,wide=false,page=0,frame=null;
   const r=new Uint8Array(8),calls=[];
   function pushStack(value){
@@ -5409,8 +5413,11 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           serialElapsed=-1;
         }
       }
-      if(runFirstTask&&s.firstT3&&(engine||!frame)){
-        if((s.steps-s.firstT3.returnStep)%4===0){
+      // FRT: one count per 4 instructions. Engine benches start it with the timers at 0C5B: the main loop
+      // checks that FRT moves (0CBA…0CE9, code 53) before the first 10.24 ms T3 overflow.
+      const frtFrom=engine?armedStep:s.firstT3?.returnStep;
+      if(runFirstTask&&frtFrom!=null&&(engine||!frame)){
+        if((s.steps-frtFrom)%4===0){
           const elapsed=read(0x56)+1;
           put(0x56,elapsed);
           if(engine?.verifyRevolutions&&elapsed===0x10000)
@@ -5503,10 +5510,11 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
         if(engine.verifyRevolutions&&crank.teeth.length>=(engine.edges??96)&&!crankEdge)return;
       }
       if(ticksPerInstruction&&!frame){
-        if(at===0xc5b)timerArmed=true;
+        if(at===0xc5b){timerArmed=true;armedStep??=s.steps;}
         if(timerArmed&&(!cycle||cycle.overflows<t3Limit)){
           const before=read(0x3c),tick=advanceTimer16(before,ticksPerInstruction);
-          put(0x3c,tick.counter);
+          // Engine benches: a 40960-count period (romT3), so the counter restarts at 6000h after FFFF.
+          put(0x3c,tick.overflow&&engine?.t3Period?(tick.counter+65536-engine.t3Period)&65535:tick.counter);
           if(tick.overflow){
             if(cycle){
               if(foregroundT3){
@@ -5644,15 +5652,21 @@ function resetToSlowTasks(b,ticksPerInstruction=20,t3Limit=0,timer2Divider=1){
   return resetLab(b,resetInputCodes(b),{irq:true,status:5},"normal",true,[0xc2,0x30],"none",ticksPerInstruction,true,true,t3Limit,null,timer2Divider);
 }
 
+// Timer 3 period of the engine benches, 10.24 ms: 40960 counts of 0.25 µs (4 counts per 1 µs instruction).
+// Not measured. The code treats TMR3 = A000h - EGR duty with A000h as 100 %, so TMR3 looks like the EGR
+// PWM compare of a constant 40960-count period, not a reload value. Two outside numbers agree: the fuel
+// pump prime of 200 ticks (0BF5, 2 s in the Prelude manual) and the short CEL flash period of 70 ticks
+// (0.72 s on video). A 4 MHz count clock also gives the 4 µs FRT tick as 1/16.
+const romT3={clocks:4,period:40960};
 function resetCrankEngine(b,engine={rpm:300}){
   // A healthy knock board answers every engine bench (code 24 at 38F8 otherwise); knockWord:null removes it.
-  engine={...engine,knockWord:engine.knockWord===undefined?0x0030:engine.knockWord};
+  engine={...engine,knockWord:engine.knockWord===undefined?0x0030:engine.knockWord,t3Period:romT3.period};
   const adc=resetInputCodes(b);
   if(engine.injectorDiagnosticProfile&&b[0x6d56]!==255){adc[1]=0;adc[9]=0;}
   const edges=engine.edges??96;
   if(!Number.isInteger(edges)||edges<1)throw RangeError(_t("Неверное число фронтов CKP"));
-  const t3Limit=Math.max(200,Math.ceil(edges*4*Math.round(1250000/engine.rpm)*20/65536)+8);
-  return resetLab(b,adc,{irq:true,status:5},"normal",true,[0xc2,0x30],"none",20,true,true,t3Limit,engine);
+  const t3Limit=Math.max(200,Math.ceil(edges*4*Math.round(1250000/engine.rpm)*romT3.clocks/romT3.period)+8);
+  return resetLab(b,adc,{irq:true,status:5},"normal",true,[0xc2,0x30],"none",romT3.clocks,true,true,t3Limit,engine);
 }
 
 // ROM run engine: H22A 2157 cm³, petrol 43 MJ/kg, indicated efficiency at MBT below.

@@ -40,9 +40,10 @@ function checkSynchronizedRun(run,label){
   // Sparks follow every 6 edges; a gap of 5 is the advance crossing a tooth while RPM rises.
   // The same LC bug made r_load jump and moved one spark to edge 101 in five images.
   const gaps=sparks.slice(1).map((e,i)=>e.commandEdge-sparks[i].commandEdge);
-  // One gap of 8 is the switch between the cranking angle and the slow-cranking spark on tooth 5
-  // (068B…06B1), as in reset-crank.
-  assert.ok(gaps.every(gap=>gap>=5&&gap<=8)&&gaps.filter(gap=>gap===8).length<=1,label+" "+gaps);
+  // Longer gaps come where the spark tooth changes: tooth 0 before the tooth handler copied the cranking
+  // angle (048D; with a 10.24 ms T3 the first copy can come before 038E is filled, gap 9), and the switch
+  // between the cranking angle and the spark on tooth 5 (068B…06B1, gap 8), as in reset-crank.
+  assert.ok(gaps.every(gap=>gap>=5&&gap<=9)&&gaps.filter(gap=>gap>6).length<=2,label+" "+gaps);
   assert.equal(run.crank.rom.request,0,label);
   assert.equal(run.crank.rom.now,0,label);
   assert.equal(run.crank.rom.codes,0,label); // 0210…0213, with codes 24 (knock circuit) and 41 (O2 heater)
@@ -52,7 +53,7 @@ function checkSynchronizedRun(run,label){
 // 1. Warm engine (88 °C) on neutral: the ROM reads the bench sensors and computes the pulses itself.
 const cpu=run(rom),crank=cpu.crank;
 const {teeth,locked}=checkSynchronizedRun(cpu,"P13");
-assert.equal(cpu.firstT3.resume,0x1ed2);
+assert.equal(cpu.firstT3.vector,0x16c); // the first 10.24 ms T3 interrupts the running background loop
 assert.ok(teeth.slice(1).every((t,i)=>t.rpm>0&&t.step>teeth[i].step&&!t.late));
 assert.ok(teeth.at(-1).rpm-teeth[0].rpm>=150);
 const avg=samples=>samples.reduce((s,t)=>s+t.period,0)/samples.length;
@@ -85,17 +86,19 @@ const openFrames=Array.from(open.crank.torqueFrames).filter(frame=>frame.rom);
 assert.ok(mean(openFrames.map(f=>f.rom.map))>mean(frames.map(f=>f.rom.map))+25);
 const openPulse=mean(fullPulses(open).map(e=>e.width));
 assert.ok(openPulse>warmPulse*1.25);
-assert.ok(open.crank.teeth.at(-1).rpm>teeth.at(-1).rpm+150);
+// The advance after start ramps per T3 tick; in 1.6 s the open plate gains about 95 rpm over the closed one.
+assert.ok(open.crank.teeth.at(-1).rpm>teeth.at(-1).rpm+75,"open "+open.crank.teeth.at(-1).rpm);
 console.log("PASS throttle 40 % and 20 °C coolant: mean full pulse",Math.round(openPulse),"and",Math.round(coldPulse),
   "vs",Math.round(warmPulse),"ticks with a closed plate at 88 °C");
 
-// 3. Sensor faults reach the ROM diagnostics. In 1.6 s of model time the request in 0098 is
-// already confirmed: the request clears and the code bit stays in 0210.
+// 3. Sensor faults reach the ROM diagnostics. The ROM confirms the request in 0098 about 2.1 s later
+// (15 + 5 slow steps of 10 T3 ticks of 10.24 ms), so these runs take 500 edges (3.5…4.5 s): the request
+// clears and the code bit stays in 0210.
 for(const [label,tamper,bit] of [
   ["ECT code 2 → code 6",codes=>{codes.mux[10]=2},0x20],
   ["MAP 5 V → code 3",codes=>{codes.map=0xff00},0x04],
   ["IAT code 0 → code 10",codes=>{codes.mux[2]=0},0x200]]){
-  const faulty=run(rom,{tamper});
+  const faulty=run(rom,{tamper,edges:500});
   assert.equal(faulty.crank.rom.now,bit,label);
   assert.equal(faulty.crank.rom.request,0,label);
 }

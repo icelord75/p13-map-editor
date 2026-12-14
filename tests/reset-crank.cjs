@@ -8,7 +8,8 @@ const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
 for(const scenario of [{rpm:300},{rpm:600},{rpm:300,omitCyp:true}]){
   const cpu=boot(rom,scenario),crank=cpu.crank;
   const teeth=Array.from(crank.teeth);
-  assert.equal(cpu.firstT3.resume,0x1ed2);
+  // With a 10.24 ms T3 the first overflow interrupts the running background loop (not the wait at 1ED2).
+  assert.equal(cpu.firstT3.vector,0x16c);
   assert.ok(cpu.slowTasks.task200.completed);
   assert.equal(cpu.pc,0x1ed5);
   assert.equal(cpu.m[0xd4],0x63);
@@ -117,13 +118,17 @@ for(const rpm of [200,300]){
       assert.equal(e.value,Math.max(0,e.delay-elapsed));
     }
   }
-  // Two sparks use the cranking angle. Without IGF, code 15 (index 24h) waits for its second confirmation
-  // in 00F1; 0682 then sets 0132.0 and 069F -> 06B1 selects the slow cranking spark on tooth 5 with
-  // fraction 0, so the delay is 0 (r_tdc_timeout 01A1 stays at 2Dh on this path).
-  assert.ok(sparks.slice(0,2).every(e=>e.value>0));
-  assert.ok(sparks.slice(2).every(e=>e.delay===0&&e.value===0));
-  assert.ok(select("armSpark").slice(2).every(e=>e.setting===5&&e.fraction===0));
-  assert.ok(sparks.slice(1).every((e,i)=>e.edge-sparks[i].edge===(i===1?8:6)));
+  // Then the ROM switches to the slow cranking spark on tooth 5 with fraction 0, so the delay is 0: without
+  // IGF, code 15 (index 24h) waits for its second confirmation in 00F1; 0682 sets 0132.0 and 069F -> 06B1
+  // (r_tdc_timeout 01A1 stays at 2Dh on this path). Sparks before the switch use r_spark_tooth as the
+  // tooth handler copied it on tooth 5 (048D, only while P2.3 = 0); how many of them carry the cranking
+  // angle of 038E depends on the T3 tick phase before synchronization.
+  const arms=select("armSpark"),switchAt=arms.findIndex(e=>e.setting===5&&e.fraction===0);
+  assert.ok(switchAt>=1&&switchAt<=4,"slow spark from arm "+switchAt);
+  assert.ok(arms.slice(switchAt).every(e=>e.setting===5&&e.fraction===0));
+  assert.ok(sparks.slice(switchAt).every(e=>e.delay===0&&e.value===0));
+  const gaps=sparks.slice(1).map((e,i)=>e.edge-sparks[i].edge);
+  assert.ok(gaps.every((gap,i)=>i+1===switchAt?gap>=5&&gap<=8:gap===6),"spark gaps "+gaps);
   console.log("PASS synchronized ROM commands",rpm,"RPM, inject",injections.length,
     "spark",sparks.length,"dwell",dwell.length);
 }
