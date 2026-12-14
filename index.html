@@ -5674,7 +5674,9 @@ function resetCrankEngine(b,engine={rpm:300}){
 // open-loop idle of the stock P13.bin (the JS bench keeps 345). The ROM sets O2 ready (0218.0) only after the
 // sensor reads lean (00DA <= 19h, 1750), so a rich model never closes the O2 loop.
 // Efficiency 0.24 with 1.2 bar of idle friction balances a warm idle at 680 rpm near 35 kPa.
-const romEngine={displacement:2.157e-3,heating:43e6,efficiency:.24,mbt:30,injectorFlow:310};
+// acTorque: A/C compressor, N·m, fitted to the ROM A/C share of the EACV command (0244 = 55D0 x 0242, 600h at
+// idle): with it the idle loop integral 0254 stays about where it was before the compressor came on. Not measured.
+const romEngine={displacement:2.157e-3,heating:43e6,efficiency:.24,mbt:30,injectorFlow:310,acTorque:6};
 function romInjectedFuel(width,deadtime){return Math.max(0,width-deadtime)*.004*romEngine.injectorFlow*.745/60;}
 // Work of one combustion event, J: burned fuel is limited by the cylinder air (stoichiometric 14.7).
 // Advance away from MBT loses torque quadratically: 16° of retard costs about 13 %.
@@ -5753,7 +5755,7 @@ function resetDriveEngine(b,{igf=true,driveInput=null,ect=88,iat=25,tamper=null,
   // Accessory torque, N·m: A/C compressor while the ROM closes its clutch relay (0225.0),
   // power steering at full lock, alternator load per lamp or heater step.
   function accessoryTorque(u){
-    const ac=cpu&&(cpu.m[0x225]&1)?15:0;
+    const ac=cpu&&(cpu.m[0x225]&1)?romEngine.acTorque:0;
     return ac+Number(Math.abs(u.steer)>.55)*8+(Number(!!u.lights)+2*Number(!!u.heat))*2.5;
   }
   function rpmAt(step){
