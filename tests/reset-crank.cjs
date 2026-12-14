@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
 const source=html.slice(html.indexOf("function resetInputCodes("),html.indexOf("function setupResetLab("));
 const boot=vm.runInNewContext(source+"\nresetCrankEngine",{_t:s=>s});
-const rom=fs.readFileSync(path.join(process.argv[2],"Ab0VE_P13.bin"));
+const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
 
 for(const scenario of [{rpm:300},{rpm:600},{rpm:300,omitCyp:true}]){
   const cpu=boot(rom,scenario),crank=cpu.crank;
@@ -24,7 +24,7 @@ for(const scenario of [{rpm:300},{rpm:600},{rpm:300,omitCyp:true}]){
   for(let i=1;i<teeth.length;i++){
     const t=teeth[i],captureDelta=(t.capture-teeth[i-1].capture)&65535;
     assert.equal(t.period,captureDelta);
-    assert.ok(Math.abs(t.period-crank.toothPeriod)<=3,"Unexpected virtual tooth period");
+    assert.ok(Math.abs(t.period-crank.toothPeriod)<=6,"Unexpected virtual tooth period"); // interrupt latency: up to 6 FRT ticks
   }
   assert.equal(crank.interrupts.length,14);
   for(let i=0;i<14;i++){
@@ -57,7 +57,7 @@ for(const rpm of [200,300]){
     assert.equal(t.tooth,t.index%6);
     assert.equal(t.cycle,(t.index+21)%24);
     assert.equal(t.period,(t.capture-teeth[t.index-1].capture)&65535);
-    assert.ok(Math.abs(t.period-crank.toothPeriod)<=4); // capture latency: ±4 of 6250 FRT ticks at 200 RPM
+    assert.ok(Math.abs(t.period-crank.toothPeriod)<=6); // interrupt latency: up to 6 of 6250 FRT ticks at 200 RPM
   }
   assert.ok(teeth.slice(locked+1).some(t=>t.capture<teeth[t.index-1].capture));
   const overflowIRQs=Array.from(crank.interrupts).filter(irq=>irq.vector===0x10);
@@ -117,8 +117,9 @@ for(const rpm of [200,300]){
       assert.equal(e.value,Math.max(0,e.delay-elapsed));
     }
   }
-  // Two sparks use the cranking angle; then r_tdc_timeout <= 28h (068B -> 06AE/06B1) selects the slow
-  // cranking spark on tooth 5 with fraction 0, so the delay is 0.
+  // Two sparks use the cranking angle. Without IGF, code 15 (index 24h) waits for its second confirmation
+  // in 00F1; 0682 then sets 0132.0 and 069F -> 06B1 selects the slow cranking spark on tooth 5 with
+  // fraction 0, so the delay is 0 (r_tdc_timeout 01A1 stays at 2Dh on this path).
   assert.ok(sparks.slice(0,2).every(e=>e.value>0));
   assert.ok(sparks.slice(2).every(e=>e.delay===0&&e.value===0));
   assert.ok(select("armSpark").slice(2).every(e=>e.setting===5&&e.fraction===0));
@@ -127,7 +128,21 @@ for(const rpm of [200,300]){
     "spark",sparks.length,"dwell",dwell.length);
 }
 
-const feedbackRun=(rpm,feedback)=>boot(rom,{
+// The injector circuit check (code 16, 0622…062B) runs only in variants with r_cfg_var1 bit 2 or 3 (6CFF:
+// 2 and 3, 49 states / California). Stock JDM P13.bin maps its configuration index only to variants 5 and 6
+// (6D56: ff ff ff 06 05 ff …), so it never reads injector feedback. Ab0VE maps index 0 to variant 2; the
+// feedback runs below use it to check that ROM path.
+{
+  const stock=boot(rom,{rpm:300,verifyRevolutions:true,edges:144,injectorDiagnosticProfile:true,
+    feedback:{injector:true,igf:true}});
+  assert.equal(rom[0x6d56],0xff);
+  assert.ok(!stock.crank.feedback.some(r=>r.mask===8));
+  assert.ok(stock.crank.feedback.some(r=>r.mask===16));
+  assert.equal(stock.m[0x11f]&4,0);
+  console.log("PASS stock P13: no injector circuit check (JDM variants 5/6)");
+}
+const tuned=fs.readFileSync(path.join(process.argv[2],"Ab0VE_P13.bin"));
+const feedbackRun=(rpm,feedback)=>boot(tuned,{
   rpm,verifyRevolutions:true,edges:144,injectorDiagnosticProfile:true,feedback
 });
 const injectionsOf=cpu=>Array.from(cpu.crank.commands).filter(e=>e.kind==="inject");
@@ -173,7 +188,7 @@ assert.ok(noInjector.crank.teeth.some(t=>t.feedbackRequests&0x40));
 assert.ok(!noInjector.crank.teeth.some(t=>t.dtc&0x40));
 console.log("PASS independent missing IGF and injector feedback controls");
 
-const peripheral=boot(rom,{rpm:300,verifyRevolutions:true,edges:144,
+const peripheral=boot(tuned,{rpm:300,verifyRevolutions:true,edges:144,
   injectorDiagnosticProfile:true,feedback:{injector:true,igf:true},outputs:true});
 const transitions=Array.from(peripheral.crank.outputs);
 const commands=Array.from(peripheral.crank.commands);

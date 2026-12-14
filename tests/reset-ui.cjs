@@ -34,20 +34,20 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
   await p.selectOption("#bootInputs","high");assert.match(await out(),/3D \/ CF · TMR3 = 9FF6/);
   assert.ok(await p.isEnabled("#cpuDrive"));
   await p.keyboard.press("Escape");
-  await p.setInputFiles("#fileIn",path.join(process.argv[2],"Ab0VE_P13.bin"));
-  await p.waitForFunction(()=>document.querySelector("#fname").textContent==="Ab0VE_P13.bin");
+  await p.setInputFiles("#fileIn",path.join(process.argv[2],"P13.bin"));
+  await p.waitForFunction(()=>document.querySelector("#fname").textContent==="P13.bin");
   await p.click("#bench");
   await p.click("#resetLab summary");
   // 600 CKP edges (about 4 s of model time) take a few seconds in the browser.
   p.setDefaultTimeout(60000);
   await p.click("#cpuDrive");
-  assert.match(await p.innerText("#cpuDriveReport"),/300 → 9\d\d об\/мин · фронтов CKP: 600 · фаза сохранена · впрыск 9\d · искра \d+ · ROM видит MAP \d+, ECT 39, TPS 120 · средний импульс \d+ тиков · 0098\/0099 = 0000 · 0210 = 0000 · холостой ход ROM: цель 680 об\/мин, регулятор замкнут, EACV \d+, угол [\d.]+°/);
+  assert.match(await p.innerText("#cpuDriveReport"),/300 → 9\d\d об\/мин · фронтов CKP: 600 · фаза сохранена · впрыск 9\d · искра \d+ · ROM видит MAP \d+, ECT 39, TPS 120 · средний импульс \d+ тиков · 0098\/0099 = 0000 · 0210\/0212 = 0000\/0000 · холостой ход ROM: цель 680 об\/мин, регулятор замкнут, EACV \d+, угол [\d.]+° · O2 [\d.]+ В, λ [\d.]+, петля O2 разомкнута, 0160 = 8000, 030E = 0600/);
   await p.click("#cpuDriveControls");
   assert.match(await p.innerText("#cpuDriveReport"),/· N · 0\.0 км\/ч · ROM видит MAP \d+, ECT 39, TPS 120 .*0098\/0099 = 0000/);
   await p.check("#cpuDriveNoIgf");
   await p.click("#cpuDrive");
   // Without IGF the ROM sets code 15 (0210.14), cuts fuel and the engine stops.
-  assert.match(await p.innerText("#cpuDriveReport"),/Двигатель остановился · фронтов CKP 124 · .*0210 = 4000/);
+  assert.match(await p.innerText("#cpuDriveReport"),/Двигатель остановился · фронтов CKP 122 · .*0210\/0212 = 4000\/0000/);
   assert.deepEqual(errors,[]);console.log("PASS reset UI");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

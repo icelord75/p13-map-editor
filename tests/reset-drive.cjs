@@ -9,7 +9,7 @@ const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\
 const slice=html.slice(html.indexOf("function okiSlice("),html.indexOf("function okiOxygen("));
 const [run,okiSlice]=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+helper("rd")+physics+cpuCode+slice+
   "\n[resetDriveEngine,okiSlice]",{_t:s=>s});
-const rom=fs.readFileSync(path.join(process.argv[2],"Ab0VE_P13.bin"));
+const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
 const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
 const pulsesOf=run=>Array.from(run.crank.outputs).filter(e=>e.kind==="injectEnd");
 const sparksOf=run=>Array.from(run.crank.outputs).filter(e=>e.kind==="spark");
@@ -41,16 +41,17 @@ function checkSynchronizedRun(run,label){
   // The same LC bug made r_load jump and moved one spark to edge 101 in five images.
   const gaps=sparks.slice(1).map((e,i)=>e.commandEdge-sparks[i].commandEdge);
   // One gap of 8 is the switch between the cranking angle and the slow-cranking spark on tooth 5
-  // (r_tdc_timeout, 068B -> 06B1), as in reset-crank.
+  // (068B…06B1), as in reset-crank.
   assert.ok(gaps.every(gap=>gap>=5&&gap<=8)&&gaps.filter(gap=>gap===8).length<=1,label+" "+gaps);
   assert.equal(run.crank.rom.request,0,label);
   assert.equal(run.crank.rom.now,0,label);
+  assert.equal(run.crank.rom.codes,0,label); // 0210…0213, with codes 24 (knock circuit) and 41 (O2 heater)
   return {teeth,locked,pulses,sparks};
 }
 
 // 1. Warm engine (88 °C) on neutral: the ROM reads the bench sensors and computes the pulses itself.
 const cpu=run(rom),crank=cpu.crank;
-const {teeth,locked}=checkSynchronizedRun(cpu,"Ab0VE");
+const {teeth,locked}=checkSynchronizedRun(cpu,"P13");
 assert.equal(cpu.firstT3.resume,0x1ed2);
 assert.ok(teeth.slice(1).every((t,i)=>t.rpm>0&&t.step>teeth[i].step&&!t.late));
 assert.ok(teeth.at(-1).rpm-teeth[0].rpm>=150);
@@ -155,7 +156,7 @@ assert.equal(images.length,12);
 const angles=[];
 for(const file of images){
   const image=fs.readFileSync(path.join(process.argv[2],file));
-  const imageRun=file==="Ab0VE_P13.bin"?cpu:run(image);
+  const imageRun=file==="P13.bin"?cpu:run(image);
   checkSynchronizedRun(imageRun,file);
   // The ignition angle 02B8 = base 02AA + signed corrections (EXTND), clamped to 0…FFh.
   // The separate okiSlice interpreter runs 26CD–27A0 on the same RAM and must agree.

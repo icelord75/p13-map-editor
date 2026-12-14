@@ -8,7 +8,7 @@ const cpuCode=html.slice(html.indexOf("function resetInputCodes("),html.indexOf(
 const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\n",i);
   return html.slice(i,html[e-1]==="}"?e+1:html.indexOf("\n}\n",i)+3);};
 const run=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",{_t:s=>s});
-const rom=fs.readFileSync(path.join(process.argv[2],"Ab0VE_P13.bin"));
+const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
 const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
 const framesOf=cpu=>Array.from(cpu.crank.torqueFrames).filter(frame=>frame.rom&&frame.started);
 // 20 frames of 50 ms = 1 s.
@@ -31,10 +31,33 @@ assert.ok(flare>warmIdle+100);
 assert.ok(warmTail.at(-1).rom.eacv<warmFrames[40].rom.eacv);
 // The ROM speed byte agrees with the shaft model: rpm = 1875000 / r_period (00AE).
 assert.ok(warmTail.every(frame=>Math.abs(1875000/frame.rom.period-frame.after)<=25));
-assert.equal(warm.crank.rom.now,0);
+assert.equal(warm.crank.rom.codes,0); // 0210…0213: no code, 24 (knock circuit) and 41 (O2 heater) included
 console.log("PASS warm idle: flare",Math.round(flare),"→",Math.round(warmIdle),"RPM over the last 3 s (ROM target",
   Math.round(target)+"), spread",Math.round(Math.min(...warmRpm)),"…",Math.round(Math.max(...warmRpm)),
   ", EACV",warmTail.at(-1).rom.eacv,", advance",(warmTail.at(-1).rom.advance*60/256).toFixed(1),"°");
+
+// O2 feedback on the stock image. The model sensor is hot from the start and switches around λ = 1.
+// The ROM sets O2 ready (0218.0) after a lean reading (00DA <= 19h, 1750), closes the loop (011B.1)
+// and trims the pulse with the multiplier 0160 around 8000h. With the loop closed and the idle loop
+// on, step 4084…40FD moves the learned EACV base 030E up from its reset value 0600h.
+const closedAt=warmFrames.findIndex(frame=>frame.rom.o2Loop);
+assert.ok(closedAt>0&&warmFrames[closedAt].step<12e6,"O2 loop closes at "+warmFrames[closedAt]?.step);
+const loopTail=warmFrames.slice(closedAt+40),o2Tail=lastSeconds(warmFrames,10);
+assert.ok(loopTail.every(frame=>frame.rom.o2Loop&&frame.rom.o2Ready));
+const mults=loopTail.map(frame=>frame.rom.o2Mult/0x8000);
+assert.ok(mults.every(k=>Math.abs(k-1)<=.05),"O2 multiplier "+Math.min(...mults)+" … "+Math.max(...mults));
+// 50 ms frames see the sensor cross the ROM rich/lean threshold 1Fh (3043) two or three times a second.
+const crossings=o2Tail.slice(1).filter((frame,i)=>(frame.rom.o2>0x1f)!==(o2Tail[i].rom.o2>0x1f)).length;
+assert.ok(crossings>=10&&crossings<=60,"O2 crossings "+crossings);
+const lambdas=o2Tail.map(frame=>frame.lambda).filter(Number.isFinite),lambda=mean(lambdas);
+assert.ok(Math.abs(lambda-1)<=.03,"lambda "+lambda);
+const learned=warmTail.at(-1).rom.eacvLearn;
+assert.equal(warmFrames[closedAt].rom.eacvLearn,0x600);
+assert.ok(learned>=0x800,"030E "+learned.toString(16));
+assert.ok(loopTail.every((frame,i)=>!i||frame.rom.eacvLearn>=loopTail[i-1].rom.eacvLearn));
+console.log("PASS O2 loop on stock P13: closed at",(warmFrames[closedAt].step/1e6).toFixed(1),"s, multiplier",
+  Math.min(...mults).toFixed(3),"…",Math.max(...mults).toFixed(3),", λ",lambda.toFixed(3),",",crossings,
+  "crossings of 1Fh in 10 s, 030E 0600 →",learned.toString(16).toUpperCase());
 
 // 2. Cold 20 °C: the ROM keeps the idle loop open and holds the fast idle with a wider EACV
 // and longer pulses, so the idle is higher than warm.
@@ -51,8 +74,8 @@ console.log("PASS cold idle",Math.round(coldIdle),"RPM vs warm",Math.round(warmI
 
 // 3. A/C switched on at 8 s: the ROM closes the compressor clutch (0225.0), adds the A/C
 // share to the EACV command and the engine keeps running under the compressor torque.
-// The integral reloads to base + learned value 030E; the bench has no O2 feedback, so 030E
-// stays at its default and the idle sags before the loop pulls it back.
+// The integral reloads to base + learned value 030E. At 8 s the O2 loop has only just closed and 030E
+// is still near its reset value, so the idle sags before the loop pulls it back.
 const acOn=8e6;
 const ac=run(rom,{edges:3000,driveInput:step=>({gear:"N",gas:0,brake:0,clutch:1,ac:step>=acOn})});
 const acFrames=framesOf(ac),before=acFrames.filter(frame=>frame.step<acOn),after=acFrames.filter(frame=>frame.step>=acOn+1e6);
@@ -64,9 +87,25 @@ assert.ok(ac.m[0x244]|ac.m[0x245]);
 const sag=Math.min(...after.map(frame=>frame.after));
 assert.ok(sag>300,"A/C sag "+sag);
 assert.ok(after.at(-1).after>sag+50);
-// The reload drops the command below the pre-A/C value; then the loop opens the valve again.
+// The reload drops the command below the pre-A/C value (5002 -> 4750 on P13.bin: the integral is already
+// near base + 030E; 6619 -> 4818 on Ab0VE, which never learns 030E). Then the loop opens the valve again;
+// the sag comes from the compressor torque while the command climbs.
 const reloaded=Math.min(...acFrames.filter(frame=>frame.step>=acOn&&frame.step<acOn+1e6).map(frame=>frame.rom.eacv));
-assert.ok(reloaded<before.at(-1).rom.eacv-1000);
+assert.ok(reloaded<before.at(-1).rom.eacv-150,"reload "+before.at(-1).rom.eacv+" -> "+reloaded);
 assert.ok(after.at(-1).rom.eacv>after[0].rom.eacv+500);
 console.log("PASS A/C at idle: clutch on, EACV",before.at(-1).rom.eacv,"→ reload",reloaded,"→",after.at(-1).rom.eacv,
-  ", lowest",Math.round(sag),"RPM, then",Math.round(after.at(-1).after),"RPM (030E unlearned: no O2 on the bench)");
+  ", lowest",Math.round(sag),"RPM, then",Math.round(after.at(-1).after),"RPM, 030E",after.at(-1).rom.eacvLearn.toString(16).toUpperCase());
+
+// 4. Tuned images for comparison: Ab0VE and FAST-TRACK zero the ECT thresholds of the O2 loop admission
+// table 523F…5246 (ba 00 a9 00 ba 00 a9 00; stock ba 28 a9 4f ba 2e a9 5a), so the loop never closes, the multiplier stays at 8000h and 030E keeps its reset value 0600h.
+for(const file of ["Ab0VE_P13.bin","H22A_P13_FAST-TRACK_TUNE_RACING.bin"]){
+  const image=fs.readFileSync(path.join(process.argv[2],file));
+  assert.ok([0x5240,0x5242,0x5244,0x5246].every(a=>image[a]===0),file);
+  const tuned=run(image,{edges:2500}),frames=framesOf(tuned);
+  assert.ok(!tuned.crank.stopped,file);
+  assert.equal(tuned.crank.teeth.length,2500,file);
+  assert.ok(frames.every(frame=>!frame.rom.o2Loop),file);
+  assert.ok(frames.slice(40).every(frame=>frame.rom.o2Mult===0x8000&&frame.rom.eacvLearn===0x600),file);
+  assert.equal(tuned.crank.rom.codes,0,file);
+  console.log("PASS",file,"O2 loop stays open (523F thresholds 0), 030E 0600, idle",Math.round(frames.at(-1).after),"RPM");
+}
