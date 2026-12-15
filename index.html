@@ -4998,6 +4998,8 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
       }
       if(stops.includes(s.pc)&&(!calls.length||s.pc===0x758))return;
       const at=s.pc,op=next(),dp=read(0x84);
+      // ACC is also SFR 06/07: remember the bytes, so a write through the data address can reach A below.
+      const acc6=m[6],acc7=m[7];
       // C and Z live in PSWH.7/.6. Code also moves them as memory bits (38D4 MB PSWH.6,C; 38DE XORB PSWH,#40h;
       // 3050 MB C,PSWH.6), so the byte carries the current flags and a write to it sets the flags.
       const pswBefore=(m[5]&0x3f)|(c?128:0)|(z?64:0);m[5]=pswBefore;
@@ -5397,6 +5399,10 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
         if(at===0x01d9||at===0x0618)command("spark",0x62,{delay:at===0x01d9?read(0xbe):er(1),timerRead:crankEdge.timerRead});
         if(at===0x01c7)command("dwell",0x64,{delay:read(0xc0),timerRead:crankEdge.timerRead});
       }
+      // The ROM wrote ACC through its data address (3FF1 MOVB ACCH,#25h before MUL, idle limits 3FED…403A;
+      // SLL ACC, CLRB ACC): take the written bytes into A before A is copied back to 06/07.
+      if(m[6]!==acc6)a=wide?(a&0xff00)|m[6]:m[6];
+      if(wide&&m[7]!==acc7)a=(a&0xff)|m[7]<<8;
       if(wide)m[7]=a>>8;
       m[6]=a&255;
       if(wide)m[5]|=16;else m[5]&=239;
