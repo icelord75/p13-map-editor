@@ -93,18 +93,20 @@ function embedded({addr, bits = 8, rows, cols, stride = 0}) {
 }
 const math = (eq, ind) => `${ind}<MATH equation="${esc(eq)}">\n${ind}  <VAR id="X" />\n${ind}</MATH>\n`;
 
-// Ось с данными из ROM (x — столбцы, y — строки)
+// Ось с данными из ROM (x — столбцы, y — строки). Целые подписи TunerPro не округляет, а отбрасывает
+// дробную часть (видно на экране: 2802 вместо 2803 об/мин), поэтому к формуле прибавляется 0,5.
 function dataAxis(id, {addr, bits = 8, count, stride = 0}, conv) {
   const counts = id === "x" ? {cols: count} : {rows: count};
+  const eq = conv.d === 0 ? `${conv.eq}+0.5` : conv.eq;
   return `    <XDFAXIS id="${id}" uniqueid="0x0">\n` +
     `      ${embedded({addr, bits, ...counts, stride})}\n` +
     `      <units>${esc(conv.unit)}</units>\n` +
     `      <indexcount>${count}</indexcount>\n` +
     `      <decimalpl>${conv.d}</decimalpl>\n` +
-    `      <outputtype>2</outputtype>\n` +
+    `      <outputtype>${conv.d === 0 ? 2 : OUT_FLOAT}</outputtype>\n` +
     `      <embedinfo type="1" />\n` +
     `      <datatype>0</datatype>\n      <unittype>0</unittype>\n      <DALINK index="0" />\n` +
-    math(conv.eq, "      ") +
+    math(eq, "      ") +
     `    </XDFAXIS>\n`;
 }
 // Ось из подписей (нет данных в ROM)

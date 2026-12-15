@@ -27,10 +27,11 @@ function readAxis(x) {
   const eq = unesc(/<MATH equation="([^"]*)"/.exec(x)[1]);
   const labels = [...x.matchAll(/<LABEL index="(\d+)" value="([^"]*)"/g)].map(m => unesc(m[2]));
   const count = num((/<indexcount>(\d+)<\/indexcount>/.exec(x) || [])[1]);
+  const dec = num((/<decimalpl>(\d+)<\/decimalpl>/.exec(x) || [])[1]);
   return {
     addr: ed.mmedaddress === undefined ? null : Number(ed.mmedaddress),
     bits: num(ed.mmedelementsizebits), rows: num(ed.mmedrowcount), cols: num(ed.mmedcolcount),
-    stride: num(ed.mmedmajorstridebits) || 0, lsb: ed.mmedtypeflags === "0x02", eq, labels, count,
+    stride: num(ed.mmedmajorstridebits) || 0, lsb: ed.mmedtypeflags === "0x02", eq, labels, count, dec,
   };
 }
 function readXdf(xml) {
@@ -170,10 +171,14 @@ const close = (got, want, rounded) => (rounded ? Math.abs(got - want) <= 0.5 + 1
       for (const [want, ax] of [[ex.x, it.x], [ex.y, it.y]]) {
         if (!want) continue;
         want.forEach((p, i) => {
-          const got = evalEq(ax.eq, readVal(buf, p.a, 8 * p.w));
+          const raw = evalEq(ax.eq, readVal(buf, p.a, 8 * p.w));
           const w = p.v(buf);
-          // the editor rounds rpm, load % and kPa on screen; the XDF keeps decimals
-          assert(close(got, w, true), `${f} ${t.id} axis ${i}: XDF ${got} vs editor ${w}`);
+          if (ax.dec === 0) {
+            // integer labels: TunerPro truncates (seen on screen), the editor rounds — they must be equal
+            assert.equal(Math.floor(raw), Math.round(w), `${f} ${t.id} axis ${i}: TunerPro shows ${Math.floor(raw)}, editor ${Math.round(w)}`);
+          } else {
+            assert(close(raw, w, true), `${f} ${t.id} axis ${i}: XDF ${raw} vs editor ${w}`);
+          }
           axisPts++;
         });
       }
