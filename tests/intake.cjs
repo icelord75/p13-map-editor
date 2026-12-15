@@ -1,5 +1,6 @@
 // Run with node tests/knock.cjs /path/to/ROM [editor.html ...]. ROMs stay local.
 const assert = require("node:assert/strict");
+const {downloaded}=require("./download.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
@@ -48,7 +49,7 @@ async function check(browser, editor) {
     const download=page.waitForEvent("download");
     await page.click("#saveBtn");
     expected[0x3a]=(expected[0x3a]-expected.reduce((s,x)=>s+x,0))&255;
-    assert(fs.readFileSync(await (await download).path()).equals(expected),name);
+    assert((await downloaded(page,await download)).equals(expected),name);
   }
   await page.evaluate(()=>{S.cur[0x1bac]=0;S.sel="INTAKE";refresh()});
   assert.equal(await page.locator("form input").count(),0);

@@ -1,4 +1,5 @@
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const {downloaded}=require("./download.cjs");
 const {chromium}=require("playwright-core");
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
@@ -64,7 +65,7 @@ const {chromium}=require("playwright-core");
   await p.waitForFunction(()=>document.querySelector("#carStatus").textContent.includes("работает"));
   await p.click("#obdRec");
   const [dl]=await Promise.all([p.waitForEvent("download"),p.click("#obdSave")]);
-  const csv=fs.readFileSync(await dl.path(),"utf8");
+  const csv=(await downloaded(p,dl)).toString("utf8");
   assert(csv.startsWith("t_s,time,rpm [об/мин],inj [мс ≈]"));
   assert(csv.split("\n")[0].endsWith("p3B"));
   const upload=async text=>p.setInputFiles("#obdFile",{name:"obd1.csv",mimeType:"text/csv",buffer:Buffer.from(text)});

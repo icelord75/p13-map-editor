@@ -1,5 +1,6 @@
 // Run with node tests/knock.cjs /path/to/ROM [editor.html ...]. ROMs stay local.
 const assert = require("node:assert/strict");
+const {downloaded}=require("./download.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
@@ -82,7 +83,7 @@ async function check(browser, editor) {
   await edit("5340",1,"345");
   const download=page.waitForEvent("download");
   await page.click("#saveBtn");
-  const actual=fs.readFileSync(await (await download).path());
+  const actual=(await downloaded(page,await download));
   const expected=fs.readFileSync(path.join(romDir,"P13.bin"));
   expected[0x545b]=76;expected[0x57b0]=162;expected[0x2d77]=8;expected[0x51a3]=7;expected[0x6a9b]=144;
   expected.writeUInt16LE(345,0x5341);

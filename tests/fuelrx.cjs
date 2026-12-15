@@ -1,5 +1,6 @@
 // Run with node tests/fuelrx.cjs /path/to/ROM [editor.html ...]. ROMs stay local.
 const assert = require("node:assert/strict");
+const {downloaded}=require("./download.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
@@ -102,7 +103,7 @@ async function check(browser, editor) {
   expected.writeUInt16LE(1000,0x2b3a);expected[0x29ca]=160;expected[0x52df]=144;
   expected[0x3a]=(expected[0x3a]-expected.reduce((s,x)=>s+x,0))&255;
   const download=page.waitForEvent("download");await page.click("#saveBtn");
-  assert(fs.readFileSync(await (await download).path()).equals(expected));
+  assert((await downloaded(page,await download)).equals(expected));
   await page.evaluate(()=>{S.cur[0x2b39]=0;S.sel="AFTER";refresh()});
   assert.equal(await page.locator("form input").count(),0);
   assert.deepEqual(errors,[]);

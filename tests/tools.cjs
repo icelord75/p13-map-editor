@@ -1,5 +1,6 @@
 // Run with node tests/tools.cjs /path/to/ROM
 const assert=require("node:assert/strict");
+const {downloaded}=require("./download.cjs");
 const fs=require("node:fs"),path=require("node:path");
 const {chromium}=require("playwright-core");
 const rom=process.argv[2];
@@ -54,7 +55,7 @@ const rom=process.argv[2];
     await page.click("#saveBtn");
     const download=page.waitForEvent("download");
     await click("Скачать с предупреждениями");
-    const out=fs.readFileSync(await (await download).path());
+    const out=await downloaded(page,await download);
     assert.equal(out[0x6051],0);
     assert.equal(out.reduce((a,b)=>a+b,0)%256,0);
     assert.deepEqual(errors,[]);

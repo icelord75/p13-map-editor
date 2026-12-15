@@ -1,5 +1,6 @@
 // Run with node tests/o2.cjs /path/to/ROM [editor.html ...]. ROMs stay local.
 const assert = require("node:assert/strict");
+const {downloaded}=require("./download.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
@@ -53,7 +54,7 @@ async function check(browser, editor) {
   await page.click("#redoBtn");
   const download=page.waitForEvent("download");
   await page.click("#saveBtn");
-  const buf=fs.readFileSync(await (await download).path());
+  const buf=(await downloaded(page,await download));
   const expected=fs.readFileSync(path.join(romDir,"Ab0VE_P13.bin"));
   expected.writeUInt16LE(513,0x47ba);
   expected.set([186,40,169,79,186,46,169,90],0x523f);
