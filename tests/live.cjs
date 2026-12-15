@@ -182,6 +182,37 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
       const shown = await page.evaluate(d => LIVE.decodeEcu(Uint8Array.from(d)), d);
       assert.ok(Math.abs(shown.rpm - ref.rpm) < 1e-9 && Math.abs(shown.map - ref.map) < 1e-9, "ECU values as OBD1MON"); checks++;
       assert.match(await page.locator("#lvVals").innerText(), /Обороты \d+ об\/мин/); checks++;
+      // operating point from ECU data: the outlined cells = an independent calculation from the same frame and the ROM axes
+      const snap = await page.evaluate(() => {
+        liveHighlight();
+        const t = CATALOG.find(x => x.id === "60AA");
+        return {d: Array.from(LV.ecu.last.d), rom: Array.from(S.cur.slice(0x6000, 0x6060)), base: t.a,
+          cells: [...document.querySelectorAll("#gridTable td.lvp")].map(td => +td.dataset.ra).sort((a, b) => a - b),
+          cap: document.querySelector(".lvpInfo").textContent};
+      });
+      {
+        const rd16 = a => snap.rom[a - 0x6000] | snap.rom[a - 0x6000 + 1] << 8;
+        const per = snap.d[0] << 8 | snap.d[1];
+        const ax = Array.from({length: 20}, (_, i) => rd16(0x6000 + 2 * i));
+        const load = Math.max(0, Math.min(255, (snap.d[0x12] - 24) * 2));
+        const la = snap.rom.slice(0x50, 0x5A);
+        let r; if (per >= ax[0]) r = 0; else if (per <= ax[19]) r = 19; else { const i = ax.findIndex((p, k) => k < 19 && p >= per && per > ax[k + 1]); r = i + (ax[i] - per) / (ax[i] - ax[i + 1]); }
+        let c; if (load <= la[0]) c = 0; else if (load >= la[9]) c = 9; else { const j = la.findIndex((x, k) => k < 9 && x <= load && load < la[k + 1]); c = j + (load - la[j]) / (la[j + 1] - la[j]); }
+        const want = new Set();
+        for (const rr of [Math.floor(r), Math.ceil(r)]) for (const cc of [Math.floor(c), Math.ceil(c)]) want.add(snap.base + rr * 10 + cc);
+        assert.deepEqual(snap.cells, [...want].sort((a, b) => a - b), `operating point cells (period ${per}, load ${load})`); checks++;
+        assert.match(snap.cap, /^По данным ЭБУ: \d+ об\/мин, MAP -?\d+ кПа → нагрузка ≈\d+%; VTEC (вкл|выкл)/); checks++;
+      }
+      // 3D: trace dots = outlined cells, the ring is drawn; nothing live after the ECU port and trace stop
+      await page.locator('#liveBar input[data-lv="trace"]').check();
+      await page.waitForFunction(() => document.querySelectorAll("#gridTable td.trc1").length > 0);
+      const v3 = await page.evaluate(() => {
+        const box = document.querySelector(".view3d"); if (!box || box.hidden) return null;
+        liveHighlight(); box._draw();
+        const lit = [...document.querySelectorAll("#gridTable td.trc1, #gridTable td.trc2")].length;
+        return {lit, dots: box._liveDots, op: box._liveOp};
+      });
+      assert.ok(v3, "3D view shown"); assert.equal(v3.dots, v3.lit, "3D trace dots = outlined cells"); assert.ok(v3.op, "3D operating point"); checks++;
       if (process.env.SHOT) {   // README screenshot: trace and ECU data together
         await page.locator('#liveBar input[data-lv="trace"]').check();
         await page.waitForFunction(() => document.querySelectorAll("#gridTable td.trc1").length > 0);
@@ -200,6 +231,10 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
       const hz = await page.evaluate(() => LV.ecu.hz);
       console.log(`ECU port: ${csv.length - 1} CSV rows in 1.2 s, ${hz.toFixed(1)} Hz`);
       await page.click('#liveBar button[data-lv="ecu"]');
+      await page.locator('#liveBar input[data-lv="trace"]').uncheck();
+      await page.waitForFunction(() => !document.querySelector("#gridTable td.lvp") && !document.querySelector(".lvpInfo").textContent);
+      await sleep(400);
+      assert.equal(await page.evaluate(() => document.querySelector(".view3d")._liveDrawn), false, "3D cleared after stop"); checks++;
     }
 
     // ---------------------------------------------------------- disconnect; independent read
