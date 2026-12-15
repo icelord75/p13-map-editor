@@ -1,6 +1,6 @@
 // Определения редактора без браузера: CATALOG, переводы, данные быстрых настроек
 // и чистые функции пересчёта, вырезанные из index.html по именам и выполненные в vm.
-// Используется генератором XDF (tools/xdf.mjs) и его проверкой (tests/xdf.cjs).
+// Используется генератором XDF (tools/xdf.mjs), его проверкой (tests/xdf.cjs) и тестами Live (tests/live-*.cjs).
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -20,7 +20,7 @@ function grab(src, name) {
   } else {
     i = src.indexOf("=", i) + 1;
     while (/\s/.test(src[i])) i++;
-    if (src[i] !== "{" && src[i] !== "[") {  // стрелочная функция или выражение — до конца строки
+    if (src[i] !== "{" && src[i] !== "[" && src[i] !== "(") {  // стрелочная функция или выражение — до конца строки
       const end = src.indexOf("\n", i);
       return src.slice(start, end);
     }
@@ -39,6 +39,7 @@ function grab(src, name) {
       depth--;
       if (depth === 0) {
         let end = i + 1;
+        if (src.startsWith("()", end)) end += 2;  // const X=(()=>{…})();
         if (src[end] === ";") end++;
         return src.slice(start, end);
       }
@@ -54,9 +55,11 @@ function loadEditor(file = EDITOR) {
     "ROMSIZE", "SIG", "CATALOG", "CEL_CODES", "SPD", "CRC", "EGR", "C29", "CELM", "CCL", "CFGM", "ELD", "TCS",
     // пересчёт
     "ECT_NOTE", "ectC", "ectRaw", "mapKpa", "rpmB", "rpmToB", "per2rpm", "rd", "sum", "layout", "UNITS",
+    // Live: протокол Ostrich, синхронизация с эмулятором, пересчёт данных ЭБУ
+    "LIVE",
   ];
   const ctx = {
-    Math, console,
+    Math, console, setTimeout, clearTimeout,
     _t: (s, ...a) => String(s).replace(/\{(\d+)\}/g, (_, k) => a[+k]),
   };
   vm.createContext(ctx);
@@ -68,7 +71,7 @@ function loadEditor(file = EDITOR) {
     code += grab(src, n).replace(/^(const|let)\s/, "var ") + "\n";
   }
   code += "var __out = {ROMSIZE, CKSUM_FIX, CKSUM_FLAG, SIG, CATALOG, CEL_CODES, SPD, CRC, EGR, C29, CELM, CCL, CFGM, ELD, TCS," +
-          " ectC, ectRaw, mapKpa, rpmB, rpmToB, per2rpm, rd, sum, layout, UNITS};";
+          " ectC, ectRaw, mapKpa, rpmB, rpmToB, per2rpm, rd, sum, layout, UNITS, LIVE};";
   vm.runInContext(code, ctx);
   const out = ctx.__out;
   out.CATALOG.forEach(t => { t.id = t.a.toString(16).toUpperCase().padStart(4, "0"); });

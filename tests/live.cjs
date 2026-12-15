@@ -1,0 +1,272 @@
+// Run with: node tests/live.cjs [romDir]   (needs playwright-core and CHROMIUM, like the other browser tests,
+// ../p13live (simulator, built here if missing) and ../../OBD1MON (ECU simulator) next to this project)
+// Live mode in the browser. navigator.serial is replaced by ports that lead to pseudo-terminals:
+// port 0 — p13live_sim (P13Live firmware core), port 1 — its ECU port bridged to obd1mon serve-pty --echo.
+//  - Live button: finds the Ostrich port among granted ports, reads the image, «Live» when equal;
+//  - cell edit by keyboard, 40 edits + undo/redo reach the device; after disconnect p13live.py reads the same;
+//  - trace: the simulator reads chosen cells of 60AA, exactly those are outlined, the caption names rpm and load;
+//  - another file: sync stops, differences are listed, «Write the file» uploads it (ignition off);
+//  - ignition on: a file with other code is refused, tables still go;
+//  - ECU port: values equal OBD1MON decoding of the same frame, CSV log downloads with rows.
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const url = require("node:url");
+const {spawn, execFileSync} = require("node:child_process");
+const {chromium} = require("playwright-core");
+const {loadEditor} = require("../tools/editor-defs.cjs");
+
+const E = loadEditor();
+const L = E.LIVE;
+const romDir = process.argv[2] || path.join(__dirname, "..", "..", "ROM");
+const P13LIVE = path.join(__dirname, "..", "..", "p13live");
+const SIM = path.join(P13LIVE, "firmware", "test", "p13live_sim");
+const TOOL = path.join(P13LIVE, "tools", "p13live.py");
+const OBD = path.join(__dirname, "..", "..", "..", "OBD1MON", "tools");
+const editor = url.pathToFileURL(path.join(__dirname, "..", "index.html")).href;
+const arr = x => Array.from(x);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+if (!fs.existsSync(SIM)) execFileSync("make", ["-C", path.dirname(SIM), "p13live_sim"], {stdio: "inherit"});
+
+function roms() {
+  return fs.readdirSync(romDir).filter(f => /\.bin$/i.test(f)).sort().map(f => ({name: f, file: path.join(romDir, f), b: new Uint8Array(fs.readFileSync(path.join(romDir, f)))}))
+    .filter(r => r.b.length === 0x8000 && E.SIG.every(([a, s]) => s.every((v, i) => r.b[a + i] === v)));
+}
+function spawnLines(cmd, args, n, opts = {}) {
+  return new Promise((res, rej) => {
+    const p = spawn(cmd, args, {stdio: ["ignore", "pipe", "inherit"], ...opts});
+    let out = "";
+    p.stdout.on("data", d => { out += d; const l = out.split("\n"); if (l.length > n) res({proc: p, lines: l.slice(0, n)}); });
+    p.on("error", rej);
+    p.on("exit", c => rej(new Error(cmd + " exited " + c)));
+  });
+}
+
+// fake Web Serial in the page; bytes go through bindings to non-blocking pty file descriptors
+const FAKE_SERIAL = () => {
+  const rx = {};
+  class FakePort {
+    constructor(id) { this.id = id; this.readable = null; this.writable = null; }
+    async open({baudRate}) {
+      await window.__serialOpen(this.id, baudRate);
+      this.readable = new ReadableStream({start: c => { rx[this.id] = c; }});
+      this.writable = new WritableStream({write: chunk => window.__serialWrite(this.id, Array.from(chunk))});
+    }
+    async close() { await window.__serialClose(this.id); try { rx[this.id].close(); } catch (e) {} this.readable = this.writable = null; }
+    getInfo() { return {usbVendorId: 0x2E8A, usbProductId: 0x000A}; }
+  }
+  const ports = [new FakePort(0), new FakePort(1)];
+  window.__rx = (id, bytes) => { if (rx[id]) rx[id].enqueue(new Uint8Array(bytes)); };
+  Object.defineProperty(Navigator.prototype, "serial", {configurable: true, get: () => ({
+    getPorts: async () => window.__granted ? ports : [],
+    requestPort: async () => { window.__granted = true; return ports[window.__pick || 0]; },
+  })});
+};
+
+(async () => {
+  const list = roms();
+  assert.ok(list.length >= 2, "нужно два ROM P13 в " + romDir);
+  // two ROMs with different code bytes (not only tables) for the ignition test
+  const mask = L.dataMask(E.CATALOG);
+  const A = list[0];
+  const B = list.find(r => r !== A && r.b.some((v, i) => !mask[i] && i !== 0x3A && v !== A.b[i])) || list[1];
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "p13live-ui-"));
+  const aFile = path.join(tmp, "a.bin");
+  fs.writeFileSync(aFile, L.target(A.b, true));   // the simulator starts with A, sum fixed; the browser opens A itself (a snap browser cannot read /tmp)
+  const reads = [0x60AA + 51, 0x60AA + 52, 0x60AA + 61, 0x60AA + 62];      // rows 5–6, columns 1–2 of the LOW fuel map
+  const readsFile = path.join(tmp, "reads.txt");
+  fs.writeFileSync(readsFile, reads.map(x => x.toString(16)).join(" "));
+  const procs = [], fds = {};
+  let checks = 0;
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM});
+  try {
+    const haveObd = fs.existsSync(path.join(OBD, "obd1mon", "ptyserve.py"));
+    let ecuPty = null;
+    if (haveObd) {
+      const ecu = await spawnLines("python3", ["-m", "obd1mon", "serve-pty", "--echo"], 1, {cwd: OBD});
+      procs.push(ecu.proc); ecuPty = ecu.lines[0].trim();
+    } else console.log("OBD1MON not found — ECU port part skipped");
+    async function startSim(extra) {
+      const sim = await spawnLines(SIM, [...(ecuPty ? ["--ecu", ecuPty] : []), ...extra, aFile], 2);
+      procs.push(sim.proc);
+      return {proc: sim.proc, paths: sim.lines.map(s => s.trim())};
+    }
+    let sim = await startSim(["--reads", readsFile]);
+
+    // fake serial ports of a page -> the current simulator ptys
+    async function preparePage(page) {
+      await page.exposeBinding("__serialOpen", (src, id) => {
+        const dev = sim.paths[id];
+        execFileSync("stty", ["-F", dev, "raw", "-echo"]);
+        const fd = fs.openSync(dev, fs.constants.O_RDWR | fs.constants.O_NOCTTY | fs.constants.O_NONBLOCK);
+        const st = fds[id] = {fd, open: true};
+        const buf = Buffer.alloc(8192);
+        (function pump() {
+          if (!st.open) return;
+          let n = 0;
+          try { n = fs.readSync(fd, buf, 0, buf.length, null); } catch (e) { if (e.code !== "EAGAIN") return; }
+          if (n > 0) page.evaluate(([i, b]) => window.__rx(i, b), [id, arr(buf.subarray(0, n))]).catch(() => {});
+          setTimeout(pump, n > 0 ? 0 : 1);
+        })();
+      });
+      await page.exposeBinding("__serialWrite", async (src, id, bytes) => {
+        const b = Buffer.from(bytes);
+        for (let off = 0; off < b.length;) {
+          try { off += fs.writeSync(fds[id].fd, b, off); } catch (e) { if (e.code !== "EAGAIN") throw e; await sleep(1); }
+        }
+      });
+      await page.exposeBinding("__serialClose", (src, id) => { const st = fds[id]; if (st && st.open) { st.open = false; fs.closeSync(st.fd); } });
+      await page.addInitScript(FAKE_SERIAL);
+    }
+    const page = await browser.newPage({viewport: {width: 1440, height: 1000}, acceptDownloads: true});
+    page.setDefaultTimeout(8000);
+    const errors = []; page.on("pageerror", e => errors.push(e.message));
+    const dialogs = []; page.on("dialog", d => { dialogs.push(d.message()); d.accept(); });
+    await preparePage(page);
+    await page.goto(editor);
+    await page.setInputFiles("#fileIn", A.file);
+    await page.evaluate(() => { S.sel = "60AA"; refresh(); });
+    const barText = () => page.locator("#liveBar").innerText();
+    const waitState = st => page.waitForFunction(st => LV.state === st, st, {timeout: 8000})
+      .catch(async e => { const st2 = await page.evaluate(() => [LV.state, LV.msg, LV.diff && LV.diff.data, LV.diff && LV.diff.code, LV.diff && LV.diff.none, !!LV.sess, LV.sess && !!LV.sess.dev].join(" ")); throw new Error(`waiting for ${st}: ${st2}; errors ${errors.join("; ")}`); });
+
+    // ---------------------------------------------------------- connect (first time: chooser)
+    await page.click("#liveBtn");
+    await waitState("live");
+    assert.match(await barText(), /Live:/); assert.match(await barText(), /P13Live/); checks++;
+    // edit a cell with the keyboard
+    const cell = page.locator('#gridTable td[data-r="3"][data-c="4"]');
+    const before = await page.evaluate(() => S.cur[0x60AA + 34]);
+    await cell.click(); await page.keyboard.press("+"); await page.keyboard.press("+");
+    await page.waitForFunction(b => S.cur[0x60AA + 34] !== b, before);
+    // 40 edits in several tables, then undo 5 times and redo 2
+    await page.evaluate(() => {
+      let seed = 3; const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+      const ids = ["60AA", "6172", "63F8", "659C"];
+      for (let k = 0; k < 40; k++) { const t = CATALOG.find(x => x.id === ids[k % 4]); const a = t.a + rnd(t.n); applyEdits([{a, w: 1, v: rnd(256)}], "test " + k); }
+    });
+    for (let k = 0; k < 5; k++) await page.keyboard.press("Control+z");
+    for (let k = 0; k < 2; k++) await page.keyboard.press("Control+y");
+    await page.waitForFunction(() => !LV.flushing, null, {timeout: 5000});
+    await sleep(300);
+    const want1 = await page.evaluate(() => Array.from(LIVE.target(S.cur, S.fixCk)));
+    // ---------------------------------------------------------- trace highlight
+    await page.waitForFunction(() => document.querySelectorAll("#gridTable td.trc1").length > 0, null, {timeout: 5000});
+    const lit = await page.evaluate(() => [...document.querySelectorAll("#gridTable td.trc1, #gridTable td.trc2")].map(td => +td.dataset.ra).sort((a, b) => a - b));
+    assert.deepEqual(lit, reads, "trace: exactly the cells the ECU reads"); checks++;
+    const cap = await page.locator(".trcInfo").innerText();
+    assert.match(cap, /Читается: ≈\d+ об\/мин, нагрузка ≈\d+%/); checks++;
+    // rows 5..6 -> between axis rpm 5 and 6
+    const rpmAx = await page.evaluate(() => rpmAxis(S.cur, false));
+    const rpmCap = +/≈(\d+) об/.exec(cap)[1];
+    assert.ok(rpmCap >= Math.min(rpmAx[5], rpmAx[6]) - 10 && rpmCap <= Math.max(rpmAx[5], rpmAx[6]) + 10, `caption rpm ${rpmCap} between ${rpmAx[5]} and ${rpmAx[6]}`); checks++;
+    // trace off clears the outline
+    await page.locator('#liveBar input[data-lv="trace"]').uncheck();
+    await page.waitForFunction(() => !document.querySelector("#gridTable td.trc1, #gridTable td.trc2"), null, {timeout: 3000}); checks++;
+
+    // ---------------------------------------------------------- ECU port and CSV
+    if (haveObd) {
+      await page.click('#liveBar button[data-lv="ecu"]');
+      await page.waitForFunction(() => LV.ecu.n >= 5, null, {timeout: 8000});
+      const d = await page.evaluate(() => Array.from(LV.ecu.last.d));
+      assert.equal(d.length, 0x3C); checks++;
+      const py = `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(OBD)})
+from obd1mon.params import decode_live
+print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(sys.argv[1]))))}))`;
+      const ref = JSON.parse(execFileSync("python3", ["-I", "-c", py, JSON.stringify(d)]).toString());
+      const shown = await page.evaluate(d => LIVE.decodeEcu(Uint8Array.from(d)), d);
+      assert.ok(Math.abs(shown.rpm - ref.rpm) < 1e-9 && Math.abs(shown.map - ref.map) < 1e-9, "ECU values as OBD1MON"); checks++;
+      assert.match(await page.locator("#lvVals").innerText(), /Обороты \d+ об\/мин/); checks++;
+      if (process.env.SHOT) {   // README screenshot: trace and ECU data together
+        await page.locator('#liveBar input[data-lv="trace"]').check();
+        await page.waitForFunction(() => document.querySelectorAll("#gridTable td.trc1").length > 0);
+        await sleep(300);
+        await page.screenshot({path: process.env.SHOT, clip: {x: 0, y: 0, width: 1440, height: 760}});
+        await page.locator('#liveBar input[data-lv="trace"]').uncheck();
+      }
+      await page.evaluate(() => { const o = URL.createObjectURL; URL.createObjectURL = b => { window.__blob = b; return o.call(URL, b); }; });
+      await page.click('#liveBar button[data-lv="rec"]');
+      await sleep(1200);
+      const [dl] = await Promise.all([page.waitForEvent("download"), page.click('#liveBar button[data-lv="rec"]')]);
+      // the file itself may be out of reach (a snap browser keeps downloads in its own /tmp): read the Blob the page made
+      const csv = (await page.evaluate(() => window.__blob.text())).trim().split("\n");
+      assert.equal(csv[0], L.csvHeader()); assert.ok(csv.length > 5, "CSV rows: " + csv.length); checks++;
+      assert.match(dl.suggestedFilename(), /^P13-log-\d{8}-\d{6}\.csv$/); checks++;
+      const hz = await page.evaluate(() => LV.ecu.hz);
+      console.log(`ECU port: ${csv.length - 1} CSV rows in 1.2 s, ${hz.toFixed(1)} Hz`);
+      await page.click('#liveBar button[data-lv="ecu"]');
+    }
+
+    // ---------------------------------------------------------- disconnect; independent read
+    await page.click('#liveBar button[data-lv="off"]');
+    await waitState("off");
+    const dl1 = path.join(tmp, "dl1.bin");
+    execFileSync("python3", [TOOL, "-p", sim.paths[0], "download", dl1], {stdio: "pipe"});
+    assert.deepEqual(arr(fs.readFileSync(dl1)), want1, "device = editor image after keyboard edits, undo and redo"); checks++;
+
+    // ---------------------------------------------------------- reconnect (granted port), another file -> diff -> write
+    await page.click("#liveBtn");
+    await waitState("live");
+    await page.setInputFiles("#fileIn", B.file);
+    await waitState("diff");
+    const t = await barText();
+    assert.match(t, /отличается/); assert.match(t, /байт кода: [1-9]/); checks++;
+    await page.click('#liveBar button[data-lv="push"]');
+    await waitState("live");
+    await page.click('#liveBar button[data-lv="off"]'); await waitState("off");
+    const dl2 = path.join(tmp, "dl2.bin");
+    execFileSync("python3", [TOOL, "-p", sim.paths[0], "download", dl2], {stdio: "pipe"});
+    assert.deepEqual(arr(fs.readFileSync(dl2)), arr(L.target(B.b, true)), "other ROM written"); checks++;
+    sim.proc.kill(); await sleep(100);
+
+    // ---------------------------------------------------------- ignition on: code refused, tables go
+    sim = await startSim(["--bus", "on"]);
+    await page.setInputFiles("#fileIn", A.file);
+    await page.click("#liveBtn");
+    await waitState("live");
+    assert.match(await barText(), /зажигание вкл\./); checks++;
+    await page.setInputFiles("#fileIn", B.file);
+    await waitState("diff");
+    await page.click('#liveBar button[data-lv="push"]');
+    await page.waitForFunction(() => /Выключите зажигание/.test(document.querySelector("#toast").textContent));
+    assert.equal(await page.evaluate(() => LV.state), "diff", "refused, still out of sync"); checks++;
+    // take the image from the emulator, edit a table and a code byte: the table goes, the code byte waits
+    await page.click('#liveBar button[data-lv="pull"]');
+    await waitState("live");
+    await page.evaluate(() => { applyEdits([{a: 0x60AA + 7, w: 1, v: (S.cur[0x60AA + 7] + 9) & 255}, {a: 0x0100, w: 1, v: S.cur[0x0100] ^ 1}], "t"); });
+    await page.waitForFunction(() => LV.held === 1 && !LV.flushing);
+    assert.match(await barText(), /Ждут выключения зажигания: 1 байт кода/); checks++;
+    const devNow = await page.evaluate(() => LV.sess.ost.readRom().then(b => Array.from(b)));
+    const curNow = await page.evaluate(() => Array.from(S.cur));
+    assert.equal(devNow[0x60AA + 7], curNow[0x60AA + 7]); assert.notEqual(devNow[0x0100], curNow[0x0100]);
+    assert.equal(L.sum8(devNow), 0, "device sum 0 with the code byte held"); checks++;
+
+    // ---------------------------------------------------------- English interface
+    await page.click('#liveBar button[data-lv="off"]'); await waitState("off");
+    const en = await browser.newPage({viewport: {width: 1440, height: 1000}, locale: "en-US"});
+    en.on("pageerror", e => errors.push(e.message));
+    await preparePage(en);
+    await en.goto(editor);
+    await en.setInputFiles("#fileIn", B.file);
+    await en.click("#liveBtn");
+    await en.waitForFunction(() => LV.state === "diff");
+    if (haveObd) { await en.click('#liveBar button[data-lv="ecu"]'); await en.waitForFunction(() => LV.ecu.n >= 3); await sleep(400); }
+    const enText = await en.locator("#liveBar").innerText();
+    assert.match(enText, /differs from the file/); assert.doesNotMatch(enText, /[А-Яа-яЁё]/, "English bar: " + enText); checks++;
+    await en.close();
+
+    assert.deepEqual(errors, [], "no page errors"); checks++;
+    console.log(`live: ${checks} checks passed (${A.name}, ${B.name}${dialogs.length ? ", dialogs: " + dialogs.length : ""})`);
+  } finally {
+    await browser.close();
+    for (const p of procs) try { p.kill(); } catch (e) {}
+    for (const st of Object.values(fds)) if (st.open) try { fs.closeSync(st.fd); } catch (e) {}
+    fs.rmSync(tmp, {recursive: true, force: true});
+  }
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

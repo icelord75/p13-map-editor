@@ -209,6 +209,27 @@
 - **Контрольная сумма.** TunerPro не умеет править байт посередине ROM, а компенсатор P13 стоит в `0x3A`. Перед прошивкой чипа откройте файл здесь и скачайте (сумма исправится сама) или выполните `p13live.py fixsum файл.bin`. Эмулятор P13Live держит сумму сам.
 - Проверено в TunerPro RT 6.0.547 (под Wine) с `P13.bin`: XDF и патчи открываются без ошибок, карта зажигания, оси (об/мин, % нагрузки), кривая коррекции по IAT и константы ограничителя скорости совпадают с редактором, патч ограничителя видит стоковое состояние. Целые подписи осей TunerPro не округляет, а отбрасывает дробную часть, поэтому к их формулам прибавлено 0,5.
 
+## Live: эмулятор ПЗУ P13Live или Moates Ostrich
+
+Кнопка **Live** на верхней панели подключает редактор по USB к эмулятору ПЗУ, который стоит в ЭБУ вместо 27C256: к [P13Live](../p13live/) или к Moates Ostrich 2.0. Нужен Chrome, Edge или другой браузер на Chromium (Web Serial). Работает и с сайта, и с `index.html`, открытого с диска. В Firefox и Safari Web Serial нет.
+
+- **Подключение.** При первом нажатии браузер спрашивает порт. Дальше редактор сам находит его среди разрешённых. Он читает 32 КБ из эмулятора (около секунды) и сравнивает с открытым файлом.
+- **Если образы различаются**, на полосе под шапкой видно, сколько байт в каких таблицах и сколько в коде. Есть две кнопки: «Записать файл в эмулятор» и «Взять образ из эмулятора». Пока вы не выбрали, правки в эмулятор не уходят. То же происходит, если открыть другой файл при подключённом эмуляторе.
+- **Правка вживую.** Любая правка ячейки, быстрой настройки, отмена и повтор сразу уходят в эмулятор, и ЭБУ работает уже по ним. P13Live сам держит контрольную сумму (компенсатор `0x3A`), для Ostrich её пишет редактор, последней. P13Live через 3 с сам сохраняет образ во флешь.
+- **Защита работающего ЭБУ.** Таблицы можно менять при работающем двигателе. Байты кода программы (например, быстрая настройка, которая меняет команду) P13Live принимает только при выключенном зажигании: до тех пор они ждут, а на полосе написано «Ждут выключения зажигания». Записать файл с другим кодом при включённом зажигании нельзя. Ostrich не сообщает, включено ли зажигание, поэтому редактор спрашивает.
+- **Трасса.** Эмулятор видит, какие адреса ПЗУ читает ЭБУ. Ячейки, которые ЭБУ читает сейчас, обведены оранжевым, обводка гаснет за секунду. Над картой написано, где сейчас мотор: обороты и нагрузка. Трассу можно выключить флажком.
+- **Порт ЭБУ и лог.** Кнопка «Порт ЭБУ…» открывает второй порт P13Live (мост на диагностическую линию D7) или любой USB-UART / K-line адаптер. Редактор опрашивает параметры 0x00–0x3B (как OBD1MON и `P13.adx`) и показывает обороты, MAP, TPS, ECT, IAT, угол, откат по детонации, впрыск, O2, коррекцию, скорость, напряжение и флаги (VTEC, CEL, насос, муфта A/C и другие). Пересчёт тот же, что в OBD1MON. Кнопка «Запись лога» пишет каждое значение и сырой кадр в CSV. Скорость линии до январских замеров выбирается из списка, по умолчанию 9600. Флажок «эхо» нужен адаптерам без своего фильтра эха; мост P13Live вырезает эхо сам. Shift+щелчок по «Порт ЭБУ…» открывает выбор порта.
+
+![Live: трасса на карте топлива и данные ЭБУ (имитатор P13Live)](docs/screenshots/live.png)
+
+Проверка без железа (нужен соседний `../p13live`, для порта ЭБУ — `../../OBD1MON`):
+
+- `node tests/live-proto.cjs ../ROM` — кадры Ostrich байт в байт, правила записи (таблицы сразу, код ждёт, компенсатор последним), разбор ответов и трассы, пересчёт данных ЭБУ против OBD1MON на 500 кадрах;
+- `node tests/live-sim.cjs ../ROM` — тот же клиент против `p13live_sim` (ядро прошивки P13Live): 300 правок, независимое чтение `p13live.py download`, запись другого образа, трасса;
+- `node tests/live.cjs ../ROM` (Playwright, Chromium) — интерфейс: подмена Web Serial ведёт в имитаторы, правка с клавиатуры, отмена, подсветка трассы, порт ЭБУ, CSV, отказ записывать код при включённом зажигании, английский интерфейс.
+
+На настоящем P13Live и Ostrich Live пока не проверялся: плата и модуль ещё в пути.
+
 ## Единицы и формулы
 
 | Величина | Перевод | Статус |
@@ -255,6 +276,8 @@ The ROM passport lists compatible board variants and enabled features. The edito
 The **Prelude IV bench** drives a modelled car with a replica of the 1992–96 cluster (tachometer, speedometer, A/T selector LEDs, segmented VFD fuel and temperature gauges). Its processor panel runs the actual ROM code from RESET on an OKI M66911 interpreter fed by the model's sensors: on the stock P13.bin the firmware holds idle at 680 rpm by itself, closes the O₂ loop and handles the A/C load. Engine torque, the O₂ sensor and the compressor are fitted, not measured.
 
 A TunerPro RT definition, [`xdf/P13.xdf`](xdf/P13.xdf) (English), is generated from the editor's catalogue (`node tools/xdf.mjs`) and checked cell by cell against the editor on every P13 ROM (`node tests/xdf.cjs`). TunerPro cannot fix a compensator byte in the middle of the ROM (`0x3A`): fix the checksum in the editor or with `p13live.py fixsum` before burning a chip.
+
+**Live** (Chrome/Edge, Web Serial) connects the editor to a P13Live or Moates Ostrich 2.0 ROM emulator: every edit, undo and redo reaches the ECU at once, the checksum is kept, code bytes wait for ignition off, the cells the ECU is reading are outlined (trace), and ECU data from the diagnostic port is shown and logged to CSV. Not yet tried on real hardware.
 
 The UI and documentation are in Russian. **[Launch the editor](https://icelord75.github.io/p13-map-editor/)**; the file never leaves your browser.
 

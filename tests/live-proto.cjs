@@ -1,0 +1,273 @@
+// Run with: node tests/live-proto.cjs [romDir]   (default romDir: ../ROM)
+// Live mode without a browser and without a device: the LIVE block of index.html in a vm.
+//  - Ostrich 2.0 frames byte for byte (as p13live/tools/p13live.py and the firmware expect them);
+//  - runs of changed bytes, sync rules (data now, code held, compensator last), the P13Live auto checksum;
+//  - reply parsing with timeouts: P replies with length 0x3F, trace stop races, ECU replies with echo;
+//  - ECU conversions against OBD1MON (Python) on random frames, when ../../OBD1MON is present.
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {execFileSync} = require("node:child_process");
+const {loadEditor} = require("../tools/editor-defs.cjs");
+
+const E = loadEditor();
+const L = E.LIVE;
+const romDir = process.argv[2] || path.join(__dirname, "..", "..", "ROM");
+const arr = x => Array.from(x);
+const hexs = x => arr(x).map(b => b.toString(16).padStart(2, "0")).join(" ");
+let checks = 0;
+const plain = x => JSON.parse(JSON.stringify(x === undefined ? null : x));   // vm arrays come from another realm
+const eq = (a, b, m) => { assert.deepEqual(plain(a), plain(b), m); checks++; };
+const ok = (v, m) => { assert.ok(v, m); checks++; };
+
+// ------------------------------------------------------------------ frames
+eq(hexs(L.F.version()), "56 56");
+eq(hexs(L.F.write(0x60AA, [1, 2, 3])), "57 03 e0 aa 01 02 03 ea", "W: address 0x8000+a, length, checksum");
+eq(hexs(L.F.read(0x003A, 1)), "52 01 80 3a 0d");
+eq(hexs(L.F.zread(0, 16)), "5a 52 10 00 80 3c", "ZR 16 pages from 0x8000");
+eq(hexs(L.F.zread(0x70, 16)), "5a 52 10 00 f0 ac");
+eq(hexs(L.F.ioBank(1)), "42 52 01 95");
+eq(hexs(L.F.emuBank()), "42 45 52 d9");
+eq(hexs(L.F.p13("I")), "50 49 00 99");
+// same layout as p13live.py trace(): flags 0x87, x2 x3 = 0, y1, y2 = 1, 3-byte start/end with the bank
+eq(hexs(L.F.trace(1, 0x6000, 0x7FFF, 32)), "54 87 00 00 20 01 01 e0 00 01 ff ff " + (0x54 + 0x87 + 0x20 + 1 + 1 + 0xe0 + 1 + 0xff + 0xff & 255).toString(16).padStart(2, "0"));
+const zw = L.F.zwrite(0x10, new Uint8Array(4096).fill(7));
+eq([zw.length, zw[2], zw[4], zw[zw.length - 1]], [4096 + 6, 16, 0x90, (0x5A + 0x57 + 16 + 0x90 + 7 * 4096) & 255]);
+eq(hexs(L.ecuReq(0x00, 0x3C)), "20 05 00 3c 9f", "ECU request, as OBD1MON proto.read_request(0, 0x3C)");
+
+// ------------------------------------------------------------------ runs
+eq(JSON.parse(JSON.stringify(L.runs([5, 3, 4, 4, 10]))), [{a: 3, n: 3}, {a: 10, n: 1}], "runs: sorted, unique, no gap filling");
+const big = L.runs(Array.from({length: 300}, (_, i) => 0x6000 + i));
+eq(big.map(r => r.n), [128, 128, 44], "runs split at RUN_MAX");
+eq(L.runs([]).length, 0);
+eq(L.runs([0x39, 0x3B]), [{a: 0x39, n: 1}, {a: 0x3B, n: 1}], "a one-byte gap is not filled (0x3A must stay untouched)");
+
+// ------------------------------------------------------------------ info string
+eq(JSON.parse(JSON.stringify(L.parseInfo("fw=0.3.0 clk=150 bank=0 io=0 sum=00 auto=1 csum=003A ecu5v=4980mV bus=on ecu=run trace_drop=12"))),
+  {fw: "0.3.0", clk: "150", bank: "0", io: "0", sum: "00", auto: "1", csum: "003A", ecu5v: "4980mV", bus: "on", ecu: "run", trace_drop: "12"});
+
+// ------------------------------------------------------------------ fake device (the firmware rules from p13live/firmware/src/core/image.c)
+function fakeDevice(rom, {auto = true, kind = "p13live", bus = "off"} = {}) {
+  const dev = {mem: new Uint8Array(rom), auto, writes: [], bus};
+  const sum = () => L.sum8(dev.mem);
+  dev.ost = {
+    io: {drain() {}},
+    async version() { return [0x14, 0x09, 0x4F]; },
+    async p13text(sub) {
+      if (kind !== "p13live") throw new L.LiveError("nak", "nak");
+      if (sub === "V") return "P13Live 0.3.0";
+      return `fw=0.3.0 bank=0 io=0 sum=${sum().toString(16).padStart(2, "0")} auto=${dev.auto ? 1 : 0} csum=003A bus=${dev.bus}`;
+    },
+    async emuBank() { return 0; },
+    async ioBank() {},
+    async readRom() { return new Uint8Array(dev.mem); },
+    async writeRom(buf) { dev.mem.set(buf); dev.writes.push(["ZW", 0, buf.length]); },
+    async write(a, data) {
+      const before = sum();
+      dev.mem.set(data, a);
+      dev.writes.push(["W", a, data.length]);
+      if (kind === "p13live" && dev.auto && before === 0 && !(0x3A >= a && 0x3A < a + data.length))
+        dev.mem[0x3A] = (dev.mem[0x3A] - sum() + 256) & 255;
+    },
+  };
+  return dev;
+}
+
+function firstRom() {
+  if (!fs.existsSync(romDir)) return null;
+  for (const f of fs.readdirSync(romDir).sort()) {
+    if (!/\.bin$/i.test(f)) continue;
+    const b = new Uint8Array(fs.readFileSync(path.join(romDir, f)));
+    if (b.length === 0x8000 && E.SIG.every(([a, s]) => s.every((v, i) => b[a + i] === v))) return {name: f, b};
+  }
+  return null;
+}
+
+(async () => {
+  const rom = firstRom();
+  if (!rom) throw new Error("нужен хотя бы один ROM P13 в " + romDir);
+  const base = L.target(rom.b, true);   // sum 0
+  ok(L.sum8(base) === 0, "target() fixes the sum through 0x3A");
+  const mask = L.dataMask(E.CATALOG);
+  const dataAddr = 0x60AA + 25, codeAddr = 0x0100;
+  ok(mask[dataAddr] === 1 && mask[codeAddr] === 0, "data mask: fuel map is data, 0x0100 is code");
+
+  // --- P13Live, ignition on: data goes, code is held, firmware keeps the sum
+  {
+    const dev = fakeDevice(base, {bus: "on"});
+    const s = new L.Session(dev.ost, E.CATALOG); await s.open(); await s.pull();
+    eq([s.kind, s.bus(), s.auto], ["p13live", "on", true]);
+    const cur = new Uint8Array(base); cur[dataAddr] ^= 0x11; cur[dataAddr + 1] ^= 0x22; cur[codeAddr] ^= 0x01;
+    const sent = await s.sync(cur, true, {allowCode: s.bus() === "off"});
+    eq(JSON.parse(JSON.stringify(sent)), {data: 2, code: 0, comp: 0, held: 1});
+    eq(dev.writes.map(w => w.slice(0, 2)), [["W", dataAddr]], "one W frame for two neighbouring bytes, nothing to 0x3A");
+    eq(L.sum8(dev.mem), 0, "firmware compensated");
+    eq(arr(dev.mem), arr(s.dev), "mirror equals device (with firmware compensation)");
+    ok(await s.verify(), "verify: device sum equals mirror sum");
+    // ignition off: the held byte goes
+    dev.bus = "off"; await s.status(); dev.writes.length = 0;
+    const sent2 = await s.sync(cur, true, {allowCode: s.bus() === "off"});
+    eq([sent2.code, sent2.held, dev.writes.length], [1, 0, 1]);
+    eq(arr(dev.mem), arr(L.target(cur, true)), "device holds the editor image with the sum fixed");
+    eq((await s.sync(cur, true)).data, 0, "nothing left to send");
+  }
+
+  // --- plain Ostrich: the editor writes the compensator itself, last, and for the bytes the device really holds
+  {
+    const dev = fakeDevice(base, {kind: "ostrich"});
+    const s = new L.Session(dev.ost, E.CATALOG); await s.open(); await s.pull();
+    eq([s.kind, s.bus()], ["ostrich", "?"]);
+    const cur = new Uint8Array(base); cur[dataAddr] ^= 0x40; cur[codeAddr] ^= 0x02;
+    const sent = await s.sync(cur, true, {allowCode: false});
+    eq([sent.data, sent.held, sent.comp], [1, 1, 1]);
+    eq(dev.writes.map(w => w[1]), [dataAddr, 0x3A], "data first, compensator last");
+    eq(L.sum8(dev.mem), 0, "sum 0 although the code byte is held");
+    const sent2 = await s.sync(cur, true, {allowCode: true});
+    eq([sent2.code, sent2.comp], [1, 1]);
+    eq(arr(dev.mem), arr(L.target(cur, true)));
+  }
+
+  // --- checksum fix off: the image sum stays what the editor has, the device byte 0x3A is the editor byte
+  {
+    const raw = new Uint8Array(base); raw[0x3A] ^= 0x5A;    // sum != 0 (checksum check disabled in such images)
+    const dev = fakeDevice(raw);
+    const s = new L.Session(dev.ost, E.CATALOG); await s.open(); await s.pull();
+    const cur = new Uint8Array(raw); cur[dataAddr] ^= 1;
+    const sent = await s.sync(cur, false);
+    eq([sent.data, sent.comp], [1, 0]);
+    eq(arr(dev.mem), arr(cur), "device equals the editor byte for byte, no compensation");
+  }
+
+  // --- auto compensator off on P13Live behaves like Ostrich
+  {
+    const dev = fakeDevice(base, {auto: false});
+    const s = new L.Session(dev.ost, E.CATALOG); await s.open(); await s.pull();
+    const cur = new Uint8Array(base); cur[dataAddr] ^= 4;
+    const sent = await s.sync(cur, true);
+    eq([sent.data, sent.comp, L.sum8(dev.mem)], [1, 1, 0]);
+  }
+
+  // --- 200 random edits with undo-like reverts keep device == target
+  {
+    const dev = fakeDevice(base);
+    const s = new L.Session(dev.ost, E.CATALOG); await s.open(); await s.pull();
+    const cur = new Uint8Array(base);
+    let seed = 12345; const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+    const dataAddrs = []; for (let i = 0; i < 0x8000; i++) if (mask[i] && i !== 0x3A) dataAddrs.push(i);
+    for (let k = 0; k < 200; k++) {
+      const a = dataAddrs[rnd(dataAddrs.length)];
+      cur[a] = rnd(256);
+      if (k % 7 === 0) cur.set(base.subarray(0x6000, 0x6400), 0x6000);   // a revert of a whole area
+      await s.sync(cur, true);
+      assert.deepEqual(arr(dev.mem), arr(L.target(cur, true)));
+    }
+    checks++;
+  }
+
+  // --- tablesAt names the tables of differing bytes
+  {
+    const hit = L.tablesAt(E.CATALOG, [dataAddr, dataAddr + 1, codeAddr]);
+    eq([...hit.entries()], [["60AA", 2]]);
+  }
+
+  // ------------------------------------------------------------------ Bytes + Ost against a scripted peer
+  function scripted(replyFor) {
+    const io = new L.Bytes(async b => { const r = replyFor(Array.from(b)); if (r) setTimeout(() => io.feed(r), 5); });
+    return io;
+  }
+  {
+    // P reply of length 0x3F (63 characters) is a string, not «?»
+    const text = "x".repeat(63);
+    const io = scripted(b => b[0] === 0x50 ? [63, ...Buffer.from(text), L.sum8([63, ...Buffer.from(text)])] : null);
+    eq(await new L.Ost(io).p13text("I"), text);
+    // a real «?»
+    const io2 = scripted(b => b[0] === 0x50 ? [0x3F] : null);
+    await assert.rejects(new L.Ost(io2).p13text("V"), e => e.code === "nak"); checks++;
+    // silent device
+    const io3 = scripted(() => null);
+    await assert.rejects(new L.Ost(io3).p13text("V", 100), e => e.code === "timeout"); checks++;
+    // bad checksum
+    const io4 = scripted(b => b[0] === 0x50 ? [2, 0x41, 0x42, 0] : null);
+    await assert.rejects(new L.Ost(io4).p13text("V"), e => e.code === "sum"); checks++;
+  }
+  {
+    // trace: full packet then «O»
+    const pkt = [0xE0, 0xAA, 0xE0, 0xAB];
+    const io = scripted(b => b[0] === 0x54 ? [0x4F, ...pkt, 0x4F] : null);
+    eq(await new L.Ost(io).trace(0, 0x6000, 0x7FFF, 2, 200), [0x60AA, 0x60AB]);
+    // trace: nothing read -> stop byte -> «O»
+    let stopped = 0;
+    const io2 = scripted(b => b[0] === 0x54 ? [0x4F] : b[0] === 0 ? (stopped++, [0x4F]) : null);
+    eq(await new L.Ost(io2).trace(0, 0x6000, 0x7FFF, 2, 60), []);
+    eq(stopped, 1);
+    // trace: packet completes while the stop byte is on its way -> packet, «O», then «?» for the stop byte
+    let sent = 0;
+    const io3 = new L.Bytes(async b => {
+      if (b[0] === 0x54) { setTimeout(() => io3.feed([0x4F, 0xE0]), 2); }       // ack and half a packet before the timeout
+      else if (b[0] === 0) { setTimeout(() => io3.feed([0xAA, 0xE0, 0xAB, 0x4F, 0x3F]), 2); sent++; }
+    });
+    const o3 = new L.Ost(io3);
+    eq(await o3.trace(0, 0x6000, 0x7FFF, 2, 60), [0x60AA, 0x60AB], "late packet is kept");
+    eq(io3.buf.length, 0, "stray «?» drained");
+    // the next command works
+    const v = o3.run(async io => { await io.write(Uint8Array.of(1)); return 1; });
+    eq(await v, 1);
+  }
+  {
+    // ECU port: reply with and without echo; wrong sum; wrong length
+    const data = Array.from({length: 0x3C}, (_, i) => (i * 7) & 255);
+    const reply = [0x00, 0x3F, ...data]; reply.push((-L.sum8(reply)) & 255);
+    const ioA = scripted(b => b[0] === 0x20 ? reply : null);
+    eq(arr(await L.ecuRead(ioA, 0, 0x3C)), data);
+    const ioB = scripted(b => b[0] === 0x20 ? [...b, ...reply] : null);
+    eq(arr(await L.ecuRead(ioB, 0, 0x3C, {echo: true})), data);
+    const bad = reply.slice(); bad[5] ^= 1;
+    const ioC = scripted(b => b[0] === 0x20 ? bad : null);
+    await assert.rejects(L.ecuRead(ioC, 0, 0x3C), e => e.code === "sum"); checks++;
+    const ioD = scripted(b => b[0] === 0x20 ? [0x00, 0x10] : null);
+    await assert.rejects(L.ecuRead(ioD, 0, 0x3C), e => e.code === "proto"); checks++;
+    const ioE = scripted(() => null);
+    await assert.rejects(L.ecuRead(ioE, 0, 0x3C, {ms: 50}), e => e.code === "timeout"); checks++;
+  }
+
+  // ------------------------------------------------------------------ CSV
+  {
+    const d = new Uint8Array(0x3C); d[0] = 0x02; d[1] = 0x40; d[0x0C] = 8;
+    const head = L.csvHeader().split(","), row = L.csvRow(1234.4, d).split(",");
+    eq(head.length, row.length, "CSV row has every column");
+    eq(row[0], "1234"); eq(row[head.indexOf("rpm")], String(+(1875000 / 0x240).toFixed(0))); eq(row[head.indexOf("vtec")], "1");
+    eq(row[head.indexOf("ect")], "", "ECT 0 (sensor shorted) is an empty cell");
+  }
+
+  // ------------------------------------------------------------------ ECU conversions vs OBD1MON
+  const obd = path.join(__dirname, "..", "..", "..", "OBD1MON", "tools");
+  if (fs.existsSync(path.join(obd, "obd1mon", "params.py"))) {
+    let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) & 255;
+    const frames = Array.from({length: 500}, (_, k) => Array.from({length: 0x3C}, (_, i) => k < 4 ? [0, 255, 1, 254][k] : rnd()));
+    const py = `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(obd)})
+from obd1mon.params import decode_live
+out = []
+for fr in json.load(sys.stdin):
+    out.append({v.key: v.value for v in decode_live(dict(enumerate(fr)))})
+print(json.dumps(out))`;
+    const res = JSON.parse(execFileSync("python3", ["-I", "-c", py], {input: JSON.stringify(frames)}).toString());
+    const map = {rpm: "rpm", map: "map", tps: "tps", ect: "ect", iat: "iat", ign: "ign_adv", knock: "ign_corr", inj: "inj",
+      o2: "o2", o2trim: "o2_trim", vss: "vss", vbat: "vbat", baro: "baro", eld: "eld"};
+    for (let k = 0; k < frames.length; k++) {
+      const v = L.decodeEcu(Uint8Array.from(frames[k]));
+      for (const [js, pk] of Object.entries(map)) {
+        const a = v[js], b = res[k][pk];
+        if (b === null || b === undefined) assert.equal(a, null, `${js} frame ${k}`);
+        else assert.ok(Math.abs(a - b) < 1e-9, `${js} frame ${k}: ${a} vs ${b}`);
+      }
+      assert.equal(v.iacv, frames[k][0x28]);
+    }
+    checks++;
+    console.log(`OBD1MON: 500 frames, ${Object.keys(map).length} conversions match`);
+  } else console.log("OBD1MON not found — conversion cross-check skipped");
+
+  console.log(`live-proto: ${checks} checks passed (ROM ${rom.name})`);
+})().catch(e => { console.error(e); process.exit(1); });
