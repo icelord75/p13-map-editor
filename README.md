@@ -200,6 +200,15 @@
 
 <p align="center"><img src="docs/screenshots/quick-settings.png" width="70%" alt="Быстрые настройки ограничителя скорости"></p>
 
+## Определение для TunerPro (XDF)
+
+[`xdf/P13.xdf`](xdf/P13.xdf) — определение для бесплатного [TunerPro RT](https://www.tunerpro.net/), на английском. В нём таблицы редактора, кроме записей с неустановленным назначением (198 таблиц, 7 констант), флаги ELD, TCS и кодов, зажигающих CEL, и быстрые настройки в виде патчей. Оси читаются из ROM: обороты — 1 875 000 / период, нагрузка — %, RPM-байт, MAP в кПа. Температура ОЖ и воздуха показана в сырых единицах: в формулах TunerPro нет логарифма для пересчёта термистора.
+
+- Файл генерируется из определений в `index.html`: `node tools/xdf.mjs` (без патчей — `--no-patches`).
+- Проверка `node tests/xdf.cjs [папка с ROM]`: адрес и значение каждой ячейки по формулам XDF сверяются с редактором на всех образах P13 (сейчас 15 образов, 64 890 ячеек и 22 230 точек осей).
+- **Контрольная сумма.** TunerPro не умеет править байт посередине ROM, а компенсатор P13 стоит в `0x3A`. Перед прошивкой чипа откройте файл здесь и скачайте (сумма исправится сама) или выполните `p13live.py fixsum файл.bin`. Эмулятор P13Live держит сумму сам.
+- В самом TunerPro файл пока не открывался: проверены разбор XML и совпадение значений с редактором.
+
 ## Единицы и формулы
 
 | Величина | Перевод | Статус |
@@ -244,6 +253,8 @@ Quick settings patch the code with one switch: speed limiter on/off and limit, E
 Values are shown in physical units (ignition in °BTDC = x·60/256, fuel multipliers, RPM, °C, km/h); maps get heat colouring and charts; you can compare against a reference ROM, undo/redo, and copy/paste with Excel.
 The ROM passport lists compatible board variants and enabled features. The editor checks the file before export, compares maps in 3D and lets you explore idle control and injector timing without changing the ROM.
 The **Prelude IV bench** drives a modelled car with a replica of the 1992–96 cluster (tachometer, speedometer, A/T selector LEDs, segmented VFD fuel and temperature gauges). Its processor panel runs the actual ROM code from RESET on an OKI M66911 interpreter fed by the model's sensors: on the stock P13.bin the firmware holds idle at 680 rpm by itself, closes the O₂ loop and handles the A/C load. Engine torque, the O₂ sensor and the compressor are fitted, not measured.
+
+A TunerPro RT definition, [`xdf/P13.xdf`](xdf/P13.xdf) (English), is generated from the editor's catalogue (`node tools/xdf.mjs`) and checked cell by cell against the editor on every P13 ROM (`node tests/xdf.cjs`). TunerPro cannot fix a compensator byte in the middle of the ROM (`0x3A`): fix the checksum in the editor or with `p13live.py fixsum` before burning a chip.
 
 The UI and documentation are in Russian. **[Launch the editor](https://icelord75.github.io/p13-map-editor/)**; the file never leaves your browser.
 
