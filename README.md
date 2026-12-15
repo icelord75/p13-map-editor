@@ -30,7 +30,7 @@
 
 **[Лямбда, самообучение и ПИД холостого хода](docs/P13_feedback_20261213.md).** На паузе видно, переключился ли зонд, куда ЭБУ записал поправку и почему сохранил прежний интеграл. Сравнение A/B показывает текущую коррекцию, обучение ХХ и интеграл. В мониторе RAM доступны оба слова каждого из трёх банков.
 
-**[Холодный старт и прерывания](docs/P13_reset_20261213.md).** В эмуляторе откройте «Процессор · RESET, таймеры и прерывания». Прошивка проверит RAM, сумму ROM и тестовые сигналы АЦП до адреса 0A5D. В отдельном опыте нажмите T3 дважды и обработайте запрос. Два прерывания оставят один запрос задачи. Кнопка RESET начинает опыт заново и сохраняет состояние автомобиля.
+**[Прогон настоящей прошивки](docs/P13_reset_20261213.md).** В эмуляторе откройте «Процессор · RESET, таймеры и прерывания». Здесь код ROM исполняется с адреса RESET на интерпретаторе OKI M66911. Одна инструкция занимает 1 мкс, тик FRT 4 мкс, период T3 принят 10,24 мс (оценка, не замер). Кнопка RESET запускает самопроверку: RAM, сумму ROM и тестовые сигналы АЦП. Кнопки T0 и T3 подают прерывания вручную, два прерывания T3 оставят один запрос задачи. Кнопки «Разгон ROM на нейтрали» и «Прогон ROM с текущими органами управления» подают прошивке датчики модели: MAP, TPS, ECT, IAT, BARO, напряжение, ELD и O₂. Дальше прошивка сама считает впрыск, угол, команду клапана ХХ и коды. Кнопки считают около 4 с; отчёт показывает подтверждённые коды, цель холостого хода, команду EACV, угол, λ и состояние петли O₂. В длинных прогонах тестов (`tests/reset-idle.cjs`, около минуты) стоковый P13.bin сам держит холостой ход 680 об/мин, через 6,7 с замыкает петлю O₂, обучает 030E и отрабатывает включение кондиционера. Момент двигателя, зонд и компрессор в модели подобраны, а не измерены. Кнопка RESET начинает опыт заново и сохраняет состояние автомобиля.
 
 **Исполнение кода OKI.** На паузе раскройте «Почему ЭБУ принял это решение?» → «Адреса инструкций OKI · прошивка A». Здесь видны переходы VTEC, A/C, ограничителя и вызовы таблиц. В [расчёте впрыска и зажигания](docs/P13_burn_20261213.md) можно проследить путь от базового импульса до четырёх цилиндров и от угла карты до итоговой команды. [Исполняемые адреса, проверки и границы модели](docs/P13_oki_20261213.md).
 
@@ -47,7 +47,7 @@
 
 На стенде можно прогреть двигатель до 88 °C, поставить опыт на паузу и сбросить его. При выходе расчёт останавливается. ROM остаётся без изменений.
 
-**Как читать показания.** Шкала тахометра размечена в тысячах об/мин. Под ней показано полное число оборотов в минуту. Внизу видны MAP, TPS, напряжение, базовый угол зажигания, код топливной карты и команда EACV. Лампа A/C показывает команду муфте после задержки.
+**Как читать показания.** Тахометр (0–8 тысяч об/мин) и спидометр (0–220 км/ч) нарисованы по приборам Prelude 1992–96: на нуле стрелки лежат горизонтально, одометр и трип A показаны в зелёных ЖК. Между приборами колонка селектора АКПП, она видна только с АКПП. Под каждой шкалой мелко показано точное значение. Шкалы топлива и температуры сегментные, как VFD: при рабочей температуре горит ровно половина, 3 сегмента из 7. Внизу видны MAP, TPS, напряжение, базовый угол зажигания, код топливной карты и команда EACV. Лампа A/C показывает команду муфте после задержки.
 
 ### Впрыск и смесь
 
@@ -212,6 +212,7 @@
 | ECT / IAT | термистор по мануалу + подтяжка 1.46 кОм | подтяжка измерена на плате; ±2–3 °C |
 | Время впрыска | мс = x · 0.004 (тик 4 мкс при кварце 16 МГц) | оценка |
 | Напряжение бортсети | В ≈ x / 12 | оценка по порогам прошивки, вольтметром не сверено |
+| Тик задач (таймер 3) | ≈ 10,24 мс: подкачка насоса 200 тиков ≈ 2 с, мигание CEL 70 тиков ≈ 0,72 с | оценка, замер на машине запланирован |
 
 Подробное описание всех карт, переменных RAM, формул и аппаратной части — в [`docs/P13_maps.md`](docs/P13_maps.md).
 Файл символов для дизассемблера — [`docs/P13.sym`](docs/P13.sym) (формат `dasm -s` из [oki66k-tools](https://github.com/icelord75/oki66k-tools)).
@@ -242,6 +243,7 @@ Load a `.bin`, edit fuel and ignition maps, VTEC and limiter settings, rev and s
 Quick settings patch the code with one switch: speed limiter on/off and limit, EGR, ELD and TCS disable, trouble code 43 disable, choosing which trouble codes light the CEL, checksum check disable, and clearing stored trouble codes by 3–10 ignition cycles without starting the engine.
 Values are shown in physical units (ignition in °BTDC = x·60/256, fuel multipliers, RPM, °C, km/h); maps get heat colouring and charts; you can compare against a reference ROM, undo/redo, and copy/paste with Excel.
 The ROM passport lists compatible board variants and enabled features. The editor checks the file before export, compares maps in 3D and lets you explore idle control and injector timing without changing the ROM.
+The **Prelude IV bench** drives a modelled car with a replica of the 1992–96 cluster (tachometer, speedometer, A/T selector LEDs, segmented VFD fuel and temperature gauges). Its processor panel runs the actual ROM code from RESET on an OKI M66911 interpreter fed by the model's sensors: on the stock P13.bin the firmware holds idle at 680 rpm by itself, closes the O₂ loop and handles the A/C load. Engine torque, the O₂ sensor and the compressor are fitted, not measured.
 
 The UI and documentation are in Russian. **[Launch the editor](https://icelord75.github.io/p13-map-editor/)**; the file never leaves your browser.
 
