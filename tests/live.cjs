@@ -241,6 +241,21 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
       await page.fill('#liveBar input[data-lv="wb5"]', "22.39");
       await page.click('#liveBar button[data-lv="wbset"]');
       await page.waitForFunction(() => /AFR 14\.42/.test(document.querySelector("#lvVals").textContent), null, {timeout: 5000}); checks++;
+      // autotune online: the panel under 60AA gathers from the ECU port and the wideband (14.42 against the target 14.7,
+      // warm idle of the ECU simulator, speed 0) and auto-applies at the stop
+      await page.evaluate(() => { S.sel = "60AA"; refresh(); });
+      await page.locator('.tunePanel [data-tn="auto"]').check();
+      await page.waitForFunction(() => S.undo.some(u => /^автотюн: на остановке/.test(u.label)), null, {timeout: 25000});
+      const tuned = await page.evaluate(() => { const u = S.undo.find(u => /^автотюн: на остановке/.test(u.label));
+        return {rec: u.rec, used: TN.tuner.stats.used, src: TN.src}; });
+      assert.equal(tuned.src, "Live");
+      assert.ok(tuned.rec.length >= 1 && tuned.rec.every(([a, o, n]) => a >= 0x60AA && a < 0x60AA + 200 && n < o && n >= Math.round(o * 0.95)),
+        "leaner by at most 5 %: " + JSON.stringify(tuned.rec)); checks++;
+      await page.locator('.tunePanel [data-tn="auto"]').uncheck();
+      await page.waitForFunction(() => !LV.flushing);
+      const dev = await page.evaluate(a => LV.sess.ost.read(a - 0, 1).then(b => b[0]), tuned.rec[0][0]);
+      assert.equal(dev, tuned.rec[0][2], "the change reached the emulator"); checks++;
+      console.log(`autotune online: ${tuned.used} samples, ${tuned.rec.length} cells changed at the stop`);
       const hz = await page.evaluate(() => LV.ecu.hz);
       console.log(`ECU port: ${csv.length - 1} CSV rows in 1.2 s, ${hz.toFixed(1)} Hz`);
       await page.click('#liveBar button[data-lv="ecu"]');
