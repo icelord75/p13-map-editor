@@ -36,6 +36,15 @@ const csv = execFileSync(process.execPath, [path.join(__dirname, "autotune.cjs")
     assert.ok(st.used > 300 && st.sug.length >= 5, JSON.stringify(st).slice(0, 200)); checks++;
     assert.equal(st.btn, `Применить (${st.sug.length})`); checks++;
     assert.match(await page.locator(".tunePanel .tuneLive").innerText(), /отброшено: .*холодный двигатель/); checks++;
+    if (process.env.SHOT) {   // README screenshot: the panel with the suggestions of the synthetic log
+      await page.evaluate(() => { for (const q of ["header.bar", "#liveBar", "#toast"]) { const e = document.querySelector(q); if (e) e.style.display = "none"; }
+        document.querySelector(".tunePanel").scrollIntoView({block: "start"}); });
+      const bb = await page.locator(".tunePanel").boundingBox();
+      // the panel down to the 3800 rpm row is enough: the rows above carry the data of the log
+      const rowEnd = await page.evaluate(() => { const r = document.querySelectorAll(".tunePanel .tuneLive tbody tr")[13].getBoundingClientRect(); return r.bottom; });
+      await page.screenshot({path: process.env.SHOT, clip: {x: bb.x, y: bb.y, width: bb.width, height: rowEnd - bb.y + 6}});
+      await page.evaluate(() => { for (const q of ["header.bar", "#liveBar"]) { const e = document.querySelector(q); if (e) e.style.display = ""; } });
+    }
     const cells = await page.locator(".tunePanel .tuneGrid td[data-ra]").evaluateAll(tds => tds.filter(td => td.textContent !== "·").length);
     assert.ok(cells >= st.sug.length, "cells with data shown"); checks++;
 

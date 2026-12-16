@@ -303,6 +303,7 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
     await waitState("live");
     await page.setInputFiles("#fileIn", B.file);
     await waitState("diff");
+    if (process.env.SHOT_DIFF) await page.screenshot({path: process.env.SHOT_DIFF, clip: {x: 0, y: 0, width: 1440, height: 161}});
     const t = await barText();
     assert.match(t, /отличается/); assert.match(t, /байт кода: [1-9]/); checks++;
     await page.click('#liveBar button[data-lv="push"]');
