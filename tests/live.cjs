@@ -94,7 +94,7 @@ const FAKE_SERIAL = () => {
       procs.push(ecu.proc); ecuPty = ecu.lines[0].trim();
     } else console.log("OBD1MON not found — ECU port part skipped");
     async function startSim(extra) {
-      const sim = await spawnLines(SIM, [...(ecuPty ? ["--ecu", ecuPty] : []), ...extra, aFile], 2);
+      const sim = await spawnLines(SIM, [...(ecuPty ? ["--ecu", ecuPty] : []), "--wb", "2350", ...extra, aFile], 2);
       procs.push(sim.proc);
       return {proc: sim.proc, paths: sim.lines.map(s => s.trim())};
     }
@@ -186,6 +186,9 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
       const shown = await page.evaluate(d => LIVE.decodeEcu(Uint8Array.from(d)), d);
       assert.ok(Math.abs(shown.rpm - ref.rpm) < 1e-9 && Math.abs(shown.map - ref.map) < 1e-9, "ECU values as OBD1MON"); checks++;
       assert.match(await page.locator("#lvVals").innerText(), /Обороты \d+ об\/мин/); checks++;
+      // wideband from the simulator (--wb 2350): AFR on the strip and in the operating point caption
+      await page.waitForFunction(() => /AFR 14\.70 \(λ 1\.000\)/.test(document.querySelector("#lvVals").textContent), null, {timeout: 5000});
+      await page.waitForFunction(() => /; AFR 14\.70$/.test(document.querySelector(".lvpInfo").textContent), null, {timeout: 3000}); checks++;
       // operating point from ECU data: the outlined cells = an independent calculation from the same frame and the ROM axes
       const snap = await page.evaluate(() => {
         liveHighlight();
@@ -232,6 +235,12 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
       const csv = (await page.evaluate(() => window.__blob.text())).trim().split("\n");
       assert.equal(csv[0], L.csvHeader()); assert.ok(csv.length > 5, "CSV rows: " + csv.length); checks++;
       assert.match(dl.suggestedFilename(), /^P13-log-\d{8}-\d{6}\.csv$/); checks++;
+      assert.equal(csv[1].split(",")[csv[0].split(",").indexOf("afr")], "14.70", "AFR in the CSV"); checks++;
+      // calibration from the bar: 7.35–22.39 → 14.42
+      await page.fill('#liveBar input[data-lv="wb0"]', "7.35");
+      await page.fill('#liveBar input[data-lv="wb5"]', "22.39");
+      await page.click('#liveBar button[data-lv="wbset"]');
+      await page.waitForFunction(() => /AFR 14\.42/.test(document.querySelector("#lvVals").textContent), null, {timeout: 5000}); checks++;
       const hz = await page.evaluate(() => LV.ecu.hz);
       console.log(`ECU port: ${csv.length - 1} CSV rows in 1.2 s, ${hz.toFixed(1)} Hz`);
       await page.click('#liveBar button[data-lv="ecu"]');

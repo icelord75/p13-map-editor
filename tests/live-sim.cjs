@@ -117,6 +117,19 @@ function openPort(dev) {
       sim.proc.kill();
     }
 
+    // ---------------------------------------------------------- wideband (P13Live 0.4.0): 2.35 V → AFR 14.70, calibration
+    {
+      const sim = await startSim(["--wb", "2350", aFile]); procs.push(sim.proc);
+      const s = await new L.Session(new L.Ost(openPort(sim.ost)), E.CATALOG).open();
+      assert.deepEqual(JSON.parse(JSON.stringify(await s.wb())), {mv: 2350, afr: 14.7}); checks++;
+      assert.deepEqual(JSON.parse(JSON.stringify(await s.wbCal())), [10, 20]);
+      assert.deepEqual(JSON.parse(JSON.stringify(await s.wbCal(7.35, 22.39))), [7.35, 22.39]);
+      assert.equal((await s.wb()).afr, 14.42); checks++;
+      await assert.rejects(s.wbCal(14, 14), e => e.code === "nak"); checks++;
+      await s.status(); assert.equal(s.info.afr, "1442");
+      sim.proc.kill();
+    }
+
     // ---------------------------------------------------------- bus=on: code held
     {
       const sim = await startSim(["--bus", "on", aFile]); procs.push(sim.proc);

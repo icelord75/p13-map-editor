@@ -249,6 +249,25 @@ function firstRom() {
     eq([row[head.indexOf("vss")], row[head.indexOf("rpm")]], ["", String(+(1875000 / 0x0928).toFixed(0))]);
   }
 
+  // ------------------------------------------------------------------ wideband: P W / P A (binary replies)
+  {
+    const io = scripted(b => b[0] === 0x50 && b[1] === 0x57 ? [4, 0x2E, 0x09, 0xBE, 0x05, L.sum8([4, 0x2E, 0x09, 0xBE, 0x05])] : null);
+    const s = new L.Session(new L.Ost(io), E.CATALOG);
+    eq(await s.wb(), {mv: 2350, afr: 14.7});
+    const io2 = scripted(b => b[0] === 0x50 && b[1] === 0x57 ? [4, 0, 0, 0xFF, 0xFF, L.sum8([4, 0, 0, 0xFF, 0xFF])] : null);
+    eq(await new L.Session(new L.Ost(io2), E.CATALOG).wb(), {mv: 0, afr: null}, "no reading yet");
+    let setTo = null;
+    const io3 = scripted(b => { if (b[0] !== 0x50 || b[1] !== 0x41) return null;
+      if (b[2] === 4) { setTo = b.slice(3, 7); return [0, 0]; }
+      const r = [4, ...(setTo || [0xE8, 0x03, 0xD0, 0x07])]; return [...r, L.sum8(r)]; });
+    const s3 = new L.Session(new L.Ost(io3), E.CATALOG);
+    eq(await s3.wbCal(), [10, 20]);
+    eq(await s3.wbCal(7.35, 22.39), [7.35, 22.39]);
+    eq(setTo, [0xDF, 0x02, 0xBF, 0x08], "735 and 2239, LSB first");
+    const io4 = scripted(b => b[0] === 0x50 ? [0x3F] : null);   // firmware 0.3.0
+    await assert.rejects(new L.Session(new L.Ost(io4), E.CATALOG).wb(), e => e.code === "nak"); checks++;
+  }
+
   // ------------------------------------------------------------------ CSV
   {
     const d = new Uint8Array(0x3C); d[0] = 0x02; d[1] = 0x40; d[0x0C] = 8;
@@ -256,6 +275,8 @@ function firstRom() {
     eq(head.length, row.length, "CSV row has every column");
     eq(row[0], "1234"); eq(row[head.indexOf("rpm")], String(+(1875000 / 0x240).toFixed(0))); eq(row[head.indexOf("vtec")], "1");
     eq(row[head.indexOf("ect")], "", "ECT 0 (sensor shorted) is an empty cell");
+    eq(row[head.indexOf("afr")], "", "no wideband: empty");
+    eq(L.csvRow(0, d, null, 14.7).split(",")[head.indexOf("afr")], "14.70");
   }
 
   // ------------------------------------------------------------------ ECU conversions vs OBD1MON
