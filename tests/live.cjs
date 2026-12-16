@@ -16,7 +16,7 @@ const path = require("node:path");
 const url = require("node:url");
 const {spawn, execFileSync} = require("node:child_process");
 const {chromium} = require("playwright-core");
-const {loadEditor} = require("../tools/editor-defs.cjs");
+const {loadEditor, grab} = require("../tools/editor-defs.cjs");
 
 const E = loadEditor();
 const L = E.LIVE;
@@ -77,8 +77,12 @@ const FAKE_SERIAL = () => {
   const aFile = path.join(tmp, "a.bin");
   fs.writeFileSync(aFile, L.target(A.b, true));   // the simulator starts with A, sum fixed; the browser opens A itself (a snap browser cannot read /tmp)
   const reads = [0x60AA + 51, 0x60AA + 52, 0x60AA + 61, 0x60AA + 62];      // rows 5–6, columns 1–2 of the LOW fuel map
+  // mailbox pairs (patches/mailbox.asm): item i, then its value; the stock image never reads there
+  const MBOX = require("node:vm").runInNewContext(grab(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), "MBOX").replace(/^const\s/, "var ") + ";MBOX");
+  const mbValues = MBOX.items.map((_, i) => (i * 37 + 11) & 255);
+  const mbReads = MBOX.items.flatMap((_, i) => [MBOX.idxWin + i, MBOX.valWin + mbValues[i]]);
   const readsFile = path.join(tmp, "reads.txt");
-  fs.writeFileSync(readsFile, reads.map(x => x.toString(16)).join(" "));
+  fs.writeFileSync(readsFile, [...reads, ...mbReads].map(x => x.toString(16)).join(" "));
   const procs = [], fds = {};
   let checks = 0;
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM});
@@ -237,12 +241,38 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
       assert.equal(await page.evaluate(() => document.querySelector(".view3d")._liveDrawn), false, "3D cleared after stop"); checks++;
     }
 
+    // ---------------------------------------------------------- mailbox: the quick setting into the emulator, data from the trace
+    await page.evaluate(() => applyEdits(mboxEdits(true), "mailbox"));
+    await page.waitForFunction(() => LV.mb && LV.mb.cycles >= 2 && !LV.flushing && !LV.held, null, {timeout: 8000});
+    const mbox = await page.evaluate(() => { liveHighlight(); renderLiveVals(); const D = liveData();
+      return {src: D.src, d: Array.from(D.d), have: [...D.have].sort((a, b) => a - b), text: document.querySelector("#lvVals").textContent,
+        bar: document.querySelector("#liveBar").textContent, op: !!document.querySelector("#gridTable td.lvp")}; });
+    assert.equal(mbox.src, "mbox");
+    MBOX.items.forEach(([, pid], i) => assert.equal(mbox.d[pid], mbValues[i], `mailbox item ${i} (PID ${pid.toString(16)})`));
+    assert.deepEqual(mbox.have, JSON.parse(JSON.stringify(MBOX.items.map(x => x[1]).sort((a, b) => a - b)))); checks++;
+    assert.match(mbox.text, /почтовый ящик: [\d.]+ наборов\/с/); assert.match(mbox.text, /Скорость — км\/ч/, "speed is not in the mailbox"); checks++;
+    assert.match(mbox.bar, /почтовый ящик в образе/); assert.ok(mbox.op, "operating point from mailbox data"); checks++;
+    {
+      await page.evaluate(() => { const o = URL.createObjectURL; URL.createObjectURL = b => { window.__blob = b; return o.call(URL, b); }; });
+      await page.click('#liveBar button[data-lv="rec"]');
+      await sleep(1000);
+      await Promise.all([page.waitForEvent("download"), page.click('#liveBar button[data-lv="rec"]')]);
+      const csv = (await page.evaluate(() => window.__blob.text())).trim().split("\n"), head = csv[0].split(",");
+      assert.ok(csv.length > 2, "mailbox CSV rows " + csv.length);
+      const row = csv[1].split(",");
+      assert.equal(row[head.indexOf("vss")], "", "no speed in the mailbox CSV");
+      assert.equal(row[head.indexOf("map")], String(+(((mbValues[9] - 24) * 2 - 8) / 2.42).toFixed(1))); checks++;
+    }
+
     // ---------------------------------------------------------- disconnect; independent read
+    await page.waitForFunction(() => !LV.flushing, null, {timeout: 5000});
+    const want2 = await page.evaluate(() => Array.from(LIVE.target(S.cur, S.fixCk)));   // keyboard edits, undo/redo and the mailbox patch
     await page.click('#liveBar button[data-lv="off"]');
     await waitState("off");
     const dl1 = path.join(tmp, "dl1.bin");
     execFileSync("python3", [TOOL, "-p", sim.paths[0], "download", dl1], {stdio: "pipe"});
-    assert.deepEqual(arr(fs.readFileSync(dl1)), want1, "device = editor image after keyboard edits, undo and redo"); checks++;
+    assert.deepEqual(arr(fs.readFileSync(dl1)), want2, "device = editor image after keyboard edits, undo, redo and the mailbox patch"); checks++;
+    assert.notDeepEqual(want1, want2);
 
     // ---------------------------------------------------------- reconnect (granted port), another file -> diff -> write
     await page.click("#liveBtn");

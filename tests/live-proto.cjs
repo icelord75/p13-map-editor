@@ -231,6 +231,24 @@ function firstRom() {
     await assert.rejects(L.ecuRead(ioE, 0, 0x3C, {ms: 50}), e => e.code === "timeout"); checks++;
   }
 
+  // ------------------------------------------------------------------ mailbox decoder
+  {
+    const items = [[0x3C1, 0x00], [0x3C0, 0x01], [0x075, 0x12]];
+    const m = L.mboxDecoder(items, 0x5A00, 0x5B00);
+    let cyc = 0;
+    // pairs; a lone value (lost index) and an index without its value are dropped; item 0 after item 1 closes a cycle
+    m.feed([0x5A00, 0x5B09, 0x5A01, 0x5B28, 0x5B77, 0x5A02, 0x5A00, 0x5B0A, 0x60AA], 5, () => cyc++);
+    eq([m.frame[0], m.frame[1], m.frame[0x12], [...m.have].sort(), m.pairs, m.cycles, cyc, m.t], [0x0A, 0x28, 0, [0, 1], 3, 1, 1, 5]);
+    m.feed([0x5A02, 0x5BFF], 7);
+    eq([m.frame[0x12], m.have.size, m.t], [0xFF, 3, 7]);
+    m.feed([0x5A03, 0x5B01], 8);          // an index beyond the list is not an item
+    eq(m.pairs, 4);
+    // CSV: parameters the mailbox does not carry are empty, the rest as from the port
+    const d = new Uint8Array(0x3C); d[0] = 0x09; d[1] = 0x28; d[2] = 50;
+    const head = L.csvHeader().split(","), row = L.csvRow(0, d, new Set([0, 1])).split(",");
+    eq([row[head.indexOf("vss")], row[head.indexOf("rpm")]], ["", String(+(1875000 / 0x0928).toFixed(0))]);
+  }
+
   // ------------------------------------------------------------------ CSV
   {
     const d = new Uint8Array(0x3C); d[0] = 0x02; d[1] = 0x40; d[0x0C] = 8;
