@@ -43,7 +43,9 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
   await p.click("#cpuDrive");
   assert.match(await p.innerText("#cpuDriveReport"),/300 → [89]\d\d об\/мин · фронтов CKP: 600 · фаза сохранена · впрыск 9\d · искра \d+ · ROM видит MAP \d+, ECT 39, TPS 120 · средний импульс \d+ тиков · 0098\/0099 = 0000 · 0210\/0212 = 0000\/0000 · холостой ход ROM: цель 680 об\/мин, регулятор замкнут, EACV \d+, угол [\d.]+° · O2 [\d.]+ В, λ [\d.]+, петля O2 разомкнута, 0160 = 8000, 030E = 0600/);
   await p.click("#cpuDriveControls");
-  assert.match(await p.innerText("#cpuDriveReport"),/· N · 0\.0 км\/ч · ROM видит MAP \d+, ECT 39, TPS 120 .*0098\/0099 = 0000/);
+  // The bench is cold (20 °C, code 160) and the ROM reads it from the first instruction.
+  // Before that the first 50 ms ran at 88 °C and the ROM kept code 39 to the end of the run.
+  assert.match(await p.innerText("#cpuDriveReport"),/· N · 0\.0 км\/ч · ROM видит MAP \d+, ECT 160, TPS 120 .*0098\/0099 = 0000/);
   await p.check("#cpuDriveNoIgf");
   await p.click("#cpuDrive");
   // Without IGF the ROM sets code 15 (0210.14), cuts fuel and the engine stops.

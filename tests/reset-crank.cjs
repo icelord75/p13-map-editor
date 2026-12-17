@@ -222,8 +222,12 @@ for(const addr of [0x4c,0x4e,0x50,0x52])
 assert.ok(!peripheral.crank.teeth.some(t=>t.dtc&0xc0||t.out&1));
 const sparks=transitions.filter(e=>e.kind==="spark"&&e.commandEdge>=31);
 const ignitionCommands=commands.filter(e=>e.kind==="spark");
-assert.equal(sparks.length,19);
-assert.equal(ignitionCommands.length,sparks.length);
+// r0…r7 live in the RAM of their LRB, so the ignition code no longer reads registers of another task:
+// the spark is commanded on edges 35, 41 … 143 instead of 33 … 141, and the 19th command (edge 143)
+// has not expired when the run of 144 edges ends.
+assert.equal(ignitionCommands.length,19);
+assert.equal(sparks.length,18);
+assert.equal(sparks[0].commandEdge,35);
 for(let i=0;i<sparks.length;i++){
   const e=sparks[i],cmd=ignitionCommands[i];
   assert.equal(e.commandEdge,cmd.edge);
@@ -239,4 +243,4 @@ for(const response of igf){
   assert.equal(response.due,spark.step);
   assert.ok(response.readStep>=spark.step);
 }
-console.log("PASS virtual actuator timers: 19 closed injector pulses + 1 open, 19 synchronized sparks and IGF");
+console.log("PASS virtual actuator timers: 19 closed injector pulses + 1 open, 18 synchronized sparks (19 commands) and IGF");

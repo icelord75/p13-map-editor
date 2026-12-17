@@ -144,6 +144,35 @@ function openPort(dev) {
       sim.proc.kill();
     }
 
+    // ---------------------------------------------------------- "fix the checksum" switched off in the editor
+    // The firmware still fixes the compensator after a write that found the sum 0; the mirror follows it and the host
+    // then writes the byte of the editor, so the device ends up equal to the file and the mirror to the device.
+    {
+      const sim = await startSim([aFile]); procs.push(sim.proc);
+      const s = await new L.Session(new L.Ost(openPort(sim.ost)), E.CATALOG).open(); await s.pull();
+      assert.ok(s.auto, "auto compensator on"); assert.equal(L.sum8(s.dev), 0);
+      const cur = new Uint8Array(A0);
+      for (let k = 0; k < 6; k++) {
+        cur[0x60AA + k] = (cur[0x60AA + k] + 1 + k) & 255; cur[0x63F8 + 3 * k] ^= 0x10;   // two runs per sync
+        await s.sync(cur, false);
+        const dev = await s.ost.readRom();
+        assert.deepEqual(arr(dev), arr(cur), `edit ${k}: device = file, sum left as the file has it`);
+        assert.deepEqual(arr(s.dev), arr(dev), `edit ${k}: mirror = device`);
+        assert.ok(await s.verify(), `edit ${k}: P I sum equals the mirror`);
+        const p = s.plan(cur, false);
+        assert.ok(!p.data.length && !p.code.length && !p.csumDiff, `edit ${k}: nothing left to send`);
+      }
+      assert.notEqual(L.sum8(cur), 0); checks++;
+      // back to a zero sum by hand: the firmware keeps it from here on and the mirror knows
+      cur[0x3A] = (cur[0x3A] - L.sum8(cur) + 256) & 255;
+      await s.sync(cur, false); cur[0x60AA + 9] ^= 3;
+      await s.sync(cur, false);
+      const dev = await s.ost.readRom();
+      assert.deepEqual(arr(s.dev), arr(dev), "mirror = device after the firmware fixed the sum again");
+      assert.deepEqual(arr(dev), arr(cur), "and the host put the byte of the file back"); checks++;
+      sim.proc.kill();
+    }
+
     // ---------------------------------------------------------- trace
     {
       const reads = [0x60AA + 12, 0x60AA + 13, 0x60AA + 22, 0x60AA + 23, 0x1234, 0x63F8 + 40, 0x0F00];

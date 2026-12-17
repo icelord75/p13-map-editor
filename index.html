@@ -1062,6 +1062,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "0. Константы":"0. Constants",
 "верхний":"upper",
 "нижний":"lower",
+"Нужно число: правка не применена":"A number is required: the edit was not applied",
 "Отменено: ":"Undone: ",
 "Повторено: ":"Redone: ",
 "Порт закрыт":"Port closed",
@@ -1331,6 +1332,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "вход: ":"input: ",
 "Откройте файл .bin, чтобы увидеть значения этой таблицы.":"Open a .bin file to see the values of this table.",
 "<input type=\"number\" id=\"opVal\" value=\"1\" step=\"any\" aria-label=\"Значение\">\n  <button class=\"btn small\" data-op=\"set\">= Задать</button><button class=\"btn small\" data-op=\"add\">+ Прибавить</button><button class=\"btn small\" data-op=\"sub\">− Вычесть</button><button class=\"btn small\" data-op=\"pct\">× %</button>\n  <span class=\"sep\"></span><button class=\"btn small\" data-op=\"smooth\">Сгладить</button><button class=\"btn small\" data-op=\"interp\">Интерполировать</button>\n  <span class=\"sep\"></span><button class=\"btn small\" data-op=\"orig\">Вернуть исходное</button><button class=\"btn small\" data-op=\"ref\" {0}>Взять из эталона</button>":"<input type=\"number\" id=\"opVal\" value=\"1\" step=\"any\" aria-label=\"Value\">\n  <button class=\"btn small\" data-op=\"set\">= Set</button><button class=\"btn small\" data-op=\"add\">+ Add</button><button class=\"btn small\" data-op=\"sub\">− Subtract</button><button class=\"btn small\" data-op=\"pct\">× %</button>\n  <span class=\"sep\"></span><button class=\"btn small\" data-op=\"smooth\">Smooth</button><button class=\"btn small\" data-op=\"interp\">Interpolate</button>\n  <span class=\"sep\"></span><button class=\"btn small\" data-op=\"orig\">Revert to original</button><button class=\"btn small\" data-op=\"ref\" {0}>Copy from reference</button>",
+"Введите число в поле значения":"Enter a number in the value field",
 "Показано: {0} · переключить на сырые":"Shown: {0} · switch to raw",
 "Показано: сырые · переключить на {0}":"Shown: raw · switch to {0}",
 " Значения и ввод — в единицах «{0}»: {1}.":" Values and input are in \"{0}\" units: {1}.",
@@ -1858,6 +1860,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Проверьте диапазоны полей и таблицу фаз.":"Check the field ranges and the phase table.",
 "Источник 0x":"Source 0x",
 " · база ":" · base ",
+"без сдвига":"no shift",
 "нулевой делитель":"zero divisor",
 "сдвиг ":"shift ",
 " · порог ":" · threshold ",
@@ -4379,8 +4382,11 @@ function rpmAxis(buf,hi){
 /* ---------- edits with undo ---------- */
 function applyEdits(list,label){
   // list: [{a,w,v}] ; records byte-level old/new
+  // A value that is not a number (empty field, 0/0) must not reach the ROM: a typed array stores NaN as 0.
+  if(list.some(e=>!Number.isFinite(e.v))){ toast(_t("Нужно число: правка не применена")); return false; }
   const rec=[];
   for(const e of list){
+    if(e.a<0 || e.a+e.w>ROMSIZE) continue;
     const max = e.w===2 ? 0xFFFF : 0xFF;
     const v = Math.max(0, Math.min(max, Math.round(e.v)));
     for(let k=0;k<e.w;k++){
@@ -4636,7 +4642,7 @@ const LIVE=(()=>{
         for(const r of runs(list)){
         const bytes=p.t.subarray(r.a,r.a+r.n);
         await this.ost.write(r.a,bytes);
-        this._mirror(r.a,bytes,p.fwSum);
+        this._mirror(r.a,bytes);
       }
       };
       await send(p.data); sent.data=p.data.length;
@@ -4652,9 +4658,11 @@ const LIVE=(()=>{
       }
       return sent;
     }
-    _mirror(a,bytes,fwSum){
+    // P13Live with the auto compensator on fixes the sum after every write that found it 0 and did not touch the
+    // compensator itself, whatever the host is going to send next; the mirror must do the same.
+    _mirror(a,bytes){
       const before=sum8(this.dev); this.dev.set(bytes,a);
-      if(fwSum && before===0 && !(this.csum>=a && this.csum<a+bytes.length)) this.dev[this.csum]=(this.dev[this.csum]-sum8(this.dev)+256)&255;
+      if(this.kind==="p13live" && this.auto && before===0 && !(this.csum>=a && this.csum<a+bytes.length)) this.dev[this.csum]=(this.dev[this.csum]-sum8(this.dev)+256)&255;
     }
     // wideband O2, analog 0–5 V on GP43 (P13Live 0.4.0+): {mv, afr} (afr null: controller silent, warming up or out of scale)
     async wb(){
@@ -4735,17 +4743,54 @@ const LIVE=(()=>{
   }
   // mailbox datalog (patches/mailbox.asm): the ECU reads ROM idxWin+i, then valWin+value of item i; items: [RAM, PID].
   // Pairs fill a diagnostic frame by PID; a value without its index (lost half) is dropped.
+  // The two bytes of a 16-bit value (period PID 00/01, injection PID 24/25) are items of two loop passes, a few ms
+  // apart. The frame gets both at once, when the low byte arrives. If the value crossed a multiple of 256 in between,
+  // the high byte is one off and the word is wrong by 256. Such a pair is recognised only while the value is steady:
+  // the low byte sits at the edge of its range (high after a fall, low after a rise) and the neighbouring word is
+  // where the last two values point. On fast changes the raw pair is kept as it is (tests/live-proto.cjs measures both).
+  const MBOX_WORDS=[[0x00,0x01],[0x24,0x25]], MBOX_EDGE=16, MBOX_STEADY=64, MBOX_NEAR=48;
   function mboxDecoder(items,idxWin,valWin){
     const frame=new Uint8Array(0x3C), have=new Set();
-    let pend=-1, pairs=0, cycles=0, last=-1, t=0;
-    return {frame,have,get pairs(){return pairs},get cycles(){return cycles},get t(){return t},
+    const isHi=new Set(MBOX_WORDS.map(w=>w[0])), hiOf=new Map(MBOX_WORDS.map(([h,l])=>[l,h])), hiPend=new Map(), words=new Map();
+    let pend=-1, pairs=0, cycles=0, last=-1, t=0, fixed=0;
+    const put=(hp,lp,v)=>{ frame[hp]=v>>8; frame[lp]=v&255; };
+    function word(hp,lp,H,L){
+      const w=words.get(lp)||{}, raw=H<<8|L; let v=raw;
+      if(w.v!==undefined){
+        const rate=w.p===undefined?0:w.v-w.p;
+        const alt=L>=256-MBOX_EDGE&&H>0 ? raw-256 : L<MBOX_EDGE&&H<255 ? raw+256 : null;
+        if(alt!==null && Math.abs(rate)<=MBOX_STEADY && Math.abs(alt-(w.v+rate))<=MBOX_NEAR){ v=alt; fixed++; }
+      }
+      w.p=w.v; w.v=v; words.set(lp,w);
+      put(hp,lp,v); have.add(hp); have.add(lp);
+    }
+    return {frame,have,get pairs(){
+      return pairs
+    },get cycles(){
+      return cycles
+    },get t(){
+      return t
+    },get fixed(){
+      return fixed
+    },
       feed(addrs,now,onCycle){
         for(const a of addrs){
           if(a>=idxWin&&a<idxWin+items.length){ pend=a-idxWin; continue; }
           if(a>=valWin&&a<valWin+256){
             if(pend<0) continue;
-            const i=pend; pend=-1; frame[items[i][1]]=a-valWin; have.add(items[i][1]); pairs++; t=now;
-            if(i<last){ cycles++; if(onCycle) onCycle(); }
+            const i=pend, pid=items[i][1], val=a-valWin, wrap=i<last; pend=-1;
+            if(wrap) hiPend.clear();            // a high byte whose low byte was lost must not meet the next low byte
+            if(isHi.has(pid)) hiPend.set(pid,val);
+            else if(hiOf.has(pid)){
+              const hp=hiOf.get(pid);
+              if(hiPend.has(hp)){
+              word(hp,pid,hiPend.get(hp),val);
+              hiPend.delete(hp);
+            }
+            }
+            else { frame[pid]=val; have.add(pid); }
+            pairs++; t=now;
+            if(wrap){ cycles++; if(onCycle) onCycle(); }
             last=i;
           }
         }
@@ -4806,10 +4851,15 @@ const TUNE=(()=>{
     const acc={LOW:{w:new Float64Array(ROWS*COLS),m:new Float64Array(ROWS*COLS)},HIGH:{w:new Float64Array(ROWS*COLS),m:new Float64Array(ROWS*COLS)}};
     const stats={used:0,rejected:{}}, warn={lean:0,knock:0};
     const targets={LOW:defaultTargets(rom,"LOW"),HIGH:defaultTargets(rom,"HIGH")};
+    // map bytes the evidence belongs to: a cell changed by anything (hand edit, undo, applied suggestion) starts again
+    const seen={LOW:rom.slice(MAPS.LOW.a,MAPS.LOW.a+ROWS*COLS),HIGH:rom.slice(MAPS.HIGH.a,MAPS.HIGH.a+ROWS*COLS)};
+    function follow(img){ for(const map of ["LOW","HIGH"]) for(let i=0;i<ROWS*COLS;i++){ const v=img[MAPS[map].a+i];
+      if(v!==seen[map][i]){ seen[map][i]=v; acc[map].w[i]=0; acc[map].m[i]=0; } } }
     const reject=k=>{ stats.rejected[k]=(stats.rejected[k]||0)+1; return k; };
     function push(st){ hist.push(st); while(hist.length&&hist[0].t<st.t-o.history) hist.shift(); }
     // AFR measured at time t (ms); the exhaust reaches the sensor after 2 revolutions + extraDelay
     function feedAfr(t,afr,{vtecBoard=true,readMap=null,rom:img=rom}={}){
+      follow(img);
       if(afr==null||!(afr>0)) return reject("afr");
       const last=hist[hist.length-1]; if(!last) return reject("noData");
       const delay=(last.rpm>0?120000/last.rpm:0)+o.extraDelay, at=t-delay;
@@ -4846,6 +4896,7 @@ const TUNE=(()=>{
     }
     // suggested bytes: only cells with enough data, step limited, unchanged cells left out
     function suggestions(cur,{maxStep=o.maxStep,minConf=o.minConf}={}){
+      follow(cur);
       const out=[];
       for(const map of ["LOW","HIGH"]) for(let i=0;i<ROWS*COLS;i++){
         const w=acc[map].w[i]; if(w<minConf) continue;
@@ -5665,7 +5716,7 @@ function renderPane(){
     if(t) p.append(t.feat ? t.pane(true) : infoBlock(t,true));
     return;
   }
-  if(!t) return;
+  if(!t){ if(S.hex!=null) hexPane(S.hex); return; }
   const model=fuelModel(t.id);
   if(t.id==="KNOCK"&&!boardInfo(S.cur).knock){
     const m=document.createElement("div");m.className="msg warn knockNote";
@@ -5759,7 +5810,9 @@ function toolbar(onOp, extra, t){
   <button class="btn small" data-op="set">= Задать</button><button class="btn small" data-op="add">+ Прибавить</button><button class="btn small" data-op="sub">− Вычесть</button><button class="btn small" data-op="pct">× %</button>
   <span class="sep"></span><button class="btn small" data-op="smooth">Сгладить</button><button class="btn small" data-op="interp">Интерполировать</button>
   <span class="sep"></span><button class="btn small" data-op="orig">Вернуть исходное</button><button class="btn small" data-op="ref" {0}>Взять из эталона</button>`,S.ref?"":"disabled");
-  d.querySelectorAll("[data-op]").forEach(b=>b.onclick=()=>onOp(b.dataset.op, parseFloat(d.querySelector("#opVal").value)));
+  d.querySelectorAll("[data-op]").forEach(b=>b.onclick=()=>{ const v=parseFloat(d.querySelector("#opVal").value);
+    if(["set","add","sub","pct"].includes(b.dataset.op) && !Number.isFinite(v)) return toast(_t("Введите число в поле значения"));
+    onOp(b.dataset.op, v); });
   if(t && t.u){ const sep=document.createElement("span");
   sep.className="sep";
   const b=document.createElement("button");
@@ -5780,7 +5833,8 @@ function opValue(op,old,val,origv,refv,t){
     case "set": return t?toRaw(t,val):val;
     case "add": return t&&unitOf(t) ? toRaw(t,dispNum(t,old)+val) : old+val;
     case "sub": return t&&unitOf(t) ? toRaw(t,dispNum(t,old)-val) : old-val;
-    case "pct": return old*(1+val/100); case "orig": return origv; case "ref": return refv;
+    case "pct": return t&&unitOf(t) ? toRaw(t,dispNum(t,old)*(1+val/100)) : old*(1+val/100);
+    case "orig": return origv; case "ref": return refv;
   }
   return old;
 }
@@ -6003,7 +6057,7 @@ function gridEditor(t,L){
     for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++) a.push([r,c]);
     return a;
   };
-  const doOp=(op,val)=>{
+  const doOp=(op,val,raw=false)=>{
     const list=[];
     if(op==="smooth"){
       for(const [r,c] of cellsSel()){
@@ -6028,7 +6082,7 @@ function gridEditor(t,L){
       }
     } else for(const [r,c] of cellsSel()){
       const a=at(r,c);
-      list.push({a,w:1,v:opValue(op,S.cur[a],val,S.orig[a],S.ref?S.ref[a]:S.cur[a],t)});
+      list.push({a,w:1,v:opValue(op,S.cur[a],val,S.orig[a],S.ref?S.ref[a]:S.cur[a],raw?null:t)});
     }
     applyEdits(list, `${t.id}: ${op}`);
   };
@@ -6084,17 +6138,22 @@ function gridEditor(t,L){
     const td=e.target.closest("td");
     if(td) startEdit(td,disp(t,S.cur[at(+td.dataset.r,+td.dataset.c)]));
   });
-  const startEdit=(td,init)=>{
-    const r=+td.dataset.r,c=+td.dataset.c, a=at(r,c);
+  const startEdit=(td,init,typed=false)=>{
+    const r=+td.dataset.r,c=+td.dataset.c, a=at(r,c), img=S.cur;
     const inp=document.createElement("input");
     inp.type="text";
     inp.inputMode="numeric";
     inp.value=init;
     inp.setAttribute("aria-label",_t("Значение ячейки"));
-    td.textContent=""; td.append(inp); inp.focus(); inp.select();
+    td.textContent=""; td.append(inp); inp.focus();
+    if(typed) inp.setSelectionRange(inp.value.length,inp.value.length); else inp.select();   // a typed digit starts the number, the next one must not replace it
     let done=false;
-    const commit=(ok,move)=>{ if(done) return; done=true; const v=parseFloat(inp.value.replace(",","."));
-      if(ok && !isNaN(v)) applyEdits([{a,w:1,v:toRaw(t,v)}], _t(`{0}: ячейка`,t.id));
+    const commit=(ok,move)=>{ if(done) return; done=true;
+      // a cell already replaced by refresh() (another ROM loaded) must not write its old value into the new image
+      if(!td.isConnected || S.cur!==img) return;
+      const v=parseFloat(inp.value.replace(",","."));
+      // text left as shown: no write, the shown value is rounded and may not map back to the same byte
+      if(ok && !isNaN(v) && inp.value.trim().replace(",",".")!==disp(t,S.cur[a])) applyEdits([{a,w:1,v:toRaw(t,v)}], _t(`{0}: ячейка`,t.id));
       if(move){ S.cell={t:t.id,r:Math.min(R-1,r+move),c,r2:Math.min(R-1,r+move),c2:c}; }
       refresh(); requestAnimationFrame(()=>{ const g=$("#gridTable"); if(g) g.focus(); }); };
     inp.onkeydown=e=>{
@@ -6116,7 +6175,7 @@ function gridEditor(t,L){
     const s=S.cell; const mv={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
     if(mv){ e.preventDefault(); const nr=Math.max(0,Math.min(R-1,s.r2+mv[0])), nc=Math.max(0,Math.min(C-1,s.c2+mv[1]));
       if(e.shiftKey){ s.r2=nr; s.c2=nc; } else S.cell={t:t.id,r:nr,c:nc,r2:nr,c2:nc}; markSel(tb,sel()); return; }
-    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="c"){ e.preventDefault();
+    if((e.ctrlKey||e.metaKey) && hotKey(e,"c")){ e.preventDefault();
     const [a0,a1,b0,b1]=sel();
     const rows=[];
     for(let r=a0;r<=a1;r++){
@@ -6127,8 +6186,8 @@ function gridEditor(t,L){
       const txt=rows.join("\n");
       if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast(_t("Скопировано в буфер обмена")),()=>toast(_t("Браузер не дал доступ к буферу обмена")));
       return; }
-    if(e.key==="+"||e.key==="="){ e.preventDefault(); doOp("add", e.shiftKey&&e.key==="="?1:1); return; }
-    if(e.key==="-"||e.key==="_"){ e.preventDefault(); doOp("sub",1); return; }
+    if(e.key==="+"||e.key==="="){ e.preventDefault(); doOp("add",1,true); return; }
+    if(e.key==="-"||e.key==="_"){ e.preventDefault(); doOp("sub",1,true); return; }
     if(e.key==="Enter"||e.key==="F2"){
       e.preventDefault();
       const td=tb.querySelector(`td[data-r="${s.r2}"][data-c="${s.c2}"]`);
@@ -6138,18 +6197,17 @@ function gridEditor(t,L){
     if(/^[0-9.,]$/.test(e.key) && !e.ctrlKey && !e.metaKey){
       e.preventDefault();
       const td=tb.querySelector(`td[data-r="${s.r2}"][data-c="${s.c2}"]`);
-      if(td) startEdit(td,e.key);
+      if(td) startEdit(td,e.key,true);
       return;
     }
   });
   tb.addEventListener("paste",e=>{
+    if(e.target.tagName==="INPUT") return;
     const txt=(e.clipboardData||window.clipboardData).getData("text"); if(!txt) return; e.preventDefault();
-    const rows=txt.trim().split(/\r?\n/).map(l=>l.split(/[\t; ]+/).map(x=>parseFloat(x.replace(",","."))));
+    const rows=pasteRows(txt);
     const [a0,,b0]=sel(); const list=[];
-    rows.forEach((row,i)=>row.forEach((v,j)=>{
-      const r=a0+i,c=b0+j;
-      if(r<R&&c<C&&!isNaN(v)) list.push({a:at(r,c),w:1,v:toRaw(t,v)});
-    }));
+    rows.forEach((row,i)=>row.forEach((x,j)=>{ const r=a0+i,c=b0+j, s=x.replace(",","."), v=parseFloat(s);
+      if(r<R&&c<C&&!isNaN(v)&&s!==disp(t,S.cur[at(r,c)])) list.push({a:at(r,c),w:1,v:toRaw(t,v)}); }));
     if(applyEdits(list,_t(`{0}: вставка`,t.id))) toast(_t(`Вставлено значений: {0}`,list.length));
   });
   const unused=unusedNoVtec(t);
@@ -6483,6 +6541,11 @@ function grid3d(t,L,tb,sc,row,axis,loadAx,sel){
 }
 
 /* ---------- 1D point tables ---------- */
+// Clipboard text -> rows of cell strings. Tabs (Excel) or semicolons separate cells and an empty cell keeps its
+// place; spaces separate only when the line has neither.
+function pasteRows(txt){
+  return String(txt).replace(/[\r\n]+$/,"").split(/\r?\n/).map(l=>(l.includes("\t")?l.split("\t"):l.includes(";")?l.split(";"):l.trim().split(/ +/)).map(x=>x.trim()));
+}
 function xLabel(t,x,w){
   if(t.x==="RPMb" && w===1) return _t(`{0} ({1} об/мин)`,x,rpmB(x));
   if(t.x==="ECT" && w===1) return `${x} (≈${Math.round(ectC(x))} °C)`;
@@ -6501,13 +6564,14 @@ function editableCell(td,get,set,label){
   inp.value=get();
   inp.setAttribute("aria-label",label);
     td.innerHTML=""; td.append(inp); inp.focus(); inp.select(); let done=false;
-    // a cell already replaced by refresh() (e.g. another ROM loaded) must not write its old value
+    // a cell already replaced by refresh() (e.g. another ROM loaded) must not write its old value;
+    // text left as shown writes nothing: the shown value is rounded and may not map back to the same raw value
     const fin=ok=>{
       if(done) return;
       done=true;
       if(!td.isConnected) return;
       const v=parseFloat(inp.value.replace(",","."));
-      if(ok && !isNaN(v)) {
+      if(ok && !isNaN(v) && inp.value.trim().replace(",",".")!==String(get())) {
       if(!set(v)) show();
     } else show();
     };
@@ -6684,7 +6748,7 @@ function rowEditor(t,L){
   wrap.append(toolbar((op,val)=>{
     const v=fields.map(f=>S.cur[f.a]); let list;
     if(op==="smooth") list=fields.map((f,i)=>({...f,v:i&&i<v.length-1?(v[i-1]+2*v[i]+v[i+1])/4:v[i]}));
-    else if(op==="interp") list=fields.map((f,i)=>({...f,v:v[0]+(v[v.length-1]-v[0])*i/(v.length-1)}));
+    else if(op==="interp") list=fields.map((f,i)=>({...f,v:v[0]+(v[v.length-1]-v[0])*i/Math.max(1,v.length-1)}));
     else list=fields.map(f=>({...f,v:opValue(op,S.cur[f.a],val,S.orig[f.a],S.ref?S.ref[f.a]:S.cur[f.a],t)}));
     commit(list,`${t.id}: ${op}`);
   }, L.addrs ? _t(`Два порога MAP: байты 0x{0} и 0x{1}, байт между ними ЭБУ не читает. Значения на порогах берутся не из ROM, а из регистров (см. описание). Верхний порог должен быть больше нижнего.`,hex(L.addrs[0]),hex(L.addrs[1])) : L.noAxis ? _t("Список отдельных значений.") : _t(`Одно значение на строку оси RPM ({0}).`,t.hi?_t("высокие кулачки, 0x6028"):_t("низкие кулачки, 0x6000")), t));
@@ -6748,9 +6812,11 @@ function hexEditor(start,len,t){
     inp.focus();
     inp.select();
     let done=false;
+    const img=S.cur;
     const fin=ok=>{
       if(done) return;
       done=true;
+      if(!td.isConnected || S.cur!==img) return;
       const v=parseInt(inp.value,16);
       if(!(ok&&!isNaN(v)&&applyEdits([{a,w:1,v}],`0x${hex(a)}`))) refresh();
     };
@@ -6812,7 +6878,13 @@ function sidePanels(t){
   ck.append(kv);
   const lab=document.createElement("label"); lab.className="toggle"; lab.style.marginTop="8px";
   lab.innerHTML=_t(`<input type="checkbox" id="fixCk" {0}> Исправлять сумму при скачивании (байт 0x3A)`,S.fixCk?"checked":"");
-  lab.querySelector("input").onchange=e=>{ S.fixCk=e.target.checked; renderHeader(); };
+  lab.querySelector("input").onchange=e=>{
+    S.fixCk=e.target.checked;
+    renderHeader();
+    if(LV.sess){
+    if(LV.state==="live") liveFlush(); else if(LV.state==="diff") liveCompare();
+  }
+  };
   ck.append(lab);
   const fixNow=document.createElement("button");
   fixNow.className="btn small";
@@ -6834,8 +6906,9 @@ function sidePanels(t){
   box.append(rw);
   return box;
 }
-function openHex(a){
-  S.sel=null; renderList(); const p=$("#pane"); p.innerHTML="";
+function openHex(a){ S.sel=null; S.hex=a&~15; refresh(); }
+function hexPane(a){
+  const p=$("#pane"), n=Math.min(256,ROMSIZE-a);
   const d=document.createElement("div");
   d.className="titlebar";
   d.innerHTML=_t(`<h1>ROM 0x{0}–0x{1}</h1><div class="meta">Байты в шестнадцатеричном виде. Клик по байту — правка.</div>`,hex(a&~15),hex(Math.min(ROMSIZE,(a&~15)+256)-1));
@@ -6848,7 +6921,7 @@ function openHex(a){
     refresh();
   };
   d.append(back);
-  p.append(d, hexEditor(a&~15,256,null), sidePanels({a:a&~15,n:256,id:hex(a)}));
+  p.append(d, hexEditor(a,n,null), sidePanels({a,n,id:hex(a)}));
 }
 
 /* ---------- download ---------- */
@@ -7017,7 +7090,7 @@ function dtcBlock(b,s,i,x,ids){
   if(i===11&&!c.baro || i===16&&!c.eld || i===39&&!c.inj ||
     (i===17||i===18)&&!c.vtec || (i===19||i===20)&&!c.knock ||
     (i===25||i===26)&&!c.tcs)return _t("опция выключена");
-  if(i===18&&(b[0x11C6]===3||s.now.includes(21)))return _t("проверка давления пропущена");
+  if(i===18&&(b[0x11C6]===3||s.now.includes(21)||(ids.includes(17)&&!dtcBlock(b,s,17,x,ids))))return _t("проверка давления пропущена");
   if(i===19&&dtcReserve(s))return _t("резерв блокирует запрос 23");
   if(i===25&&(ids.includes(26)||s.now.includes(26)))return _t("приоритет ошибки 36");
   if((i===25||i===26)&&Math.round(x.batt*12)<=b[i===25?0x1A5F:0x1A7C])return _t("низкое напряжение");
@@ -7809,7 +7882,9 @@ function cylPhase(b,x){
   const addr=0x51a3+3*row+(high?0:mid?1:2);
   const source=x.special?0x342f:x.tcs?0x3434:x.fault?0x3439:x.crank?0x3447:addr;
   const base=b[source],q=x.tooth?Math.floor(x.common/x.tooth):null;
-  return {addr,source,base,q,high,mid,phase:q===null||q>11?0:Math.max(0,base-q)};
+  // 3430 (114.7) and 3435 (11D.0) jump straight to 349F: the base is stored without the shift of 3484.
+  const direct=!!(x.special||x.tcs);
+  return {addr,source,base,q,high,mid,direct,phase:direct?base:q===null||q>11?0:Math.max(0,base-q)};
 }
 // Execute only signature-checked instruction streams. The width of overlapping
 // opcodes is fixed by the verified path. Unrelated interrupts are not run.
@@ -8039,7 +8114,7 @@ function setupCylinders(box,seed={}){
     const writes=rows.flatMap(t=>t.writes);
     summary.innerHTML=_t(`<p>{0}
       {1}</p>
-      <p>Зубов с выбором канала · <b>{2}</b>. Записей в таймеры · <b>{3}</b>. {4}</p>`,x.phase<0?_t("Источник 0x")+hex(p.source)+_t(" · база ")+p.base+" · "+(p.q===null?_t("нулевой делитель"):_t("сдвиг ")+p.q)+_t(" · порог ")+p.phase:_t("Порог задан вручную · ")+x.phase,x.change>=0?_t(" · до CKP ")+x.change+_t(" порог ")+x.oldPhase:"",rows.filter(t=>t.mask).length,writes.length,b[0x522]===3?_t("Ветка 70F0 сбрасывает P3IO.3."):"");
+      <p>Зубов с выбором канала · <b>{2}</b>. Записей в таймеры · <b>{3}</b>. {4}</p>`,x.phase<0?_t("Источник 0x")+hex(p.source)+_t(" · база ")+p.base+" · "+(p.direct?_t("без сдвига"):p.q===null?_t("нулевой делитель"):_t("сдвиг ")+p.q)+_t(" · порог ")+p.phase:_t("Порог задан вручную · ")+x.phase,x.change>=0?_t(" · до CKP ")+x.change+_t(" порог ")+x.oldPhase:"",rows.filter(t=>t.mask).length,writes.length,b[0x522]===3?_t("Ветка 70F0 сбрасывает P3IO.3."):"");
     chart.innerHTML=_t(`<div class="cylScroll"><div class="cylGrid">
       <div class="cylNames"><b>CKP</b>{0}</div>
       {1}</div></div>
@@ -8266,6 +8341,8 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
   // LCB with DD = 1 replaces only ACCL.
   const lc=v=>{v&=65535;if(word)a=v;else{a=v&255;ah=v>>>8}z=!v};
   const lcb=v=>{a=word?(a&0xff00)|v:v;z=!v};
+  // A 16-bit result without a change of DD. Shifts, SWAP, EXTND and XCHG leave Z alone, as in resetLab.
+  const acc=()=>word?a:a|(ah<<8),setAcc=v=>{v&=65535;if(word)a=v;else{a=v&255;ah=v>>>8}};
   const usp=()=>(entry.usp??0x180)+((next()<<24)>>24);
   const er=i=>r[i*2]|r[i*2+1]<<8;
   const put=(i,v)=>{r[i*2]=v;r[i*2+1]=v>>>8};
@@ -8292,11 +8369,10 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
     switch(op){
       case 0:break;
       case 0x03:pc=imm();break;
-      case 0x73:c=a&1;wide((a>>1)|(a&32768));break;
-      case 0x49:cmp(a,er(1));break;
-      case 0x4a:cmp(a,er(2));break;
+      case 0x73:c=a&1;a=(a>>1)|(a&(word?32768:128));break;
+      case 0x49:case 0x4a:case 0x4b:cmp(a,word?er(op&3):r[op&7]);break;
       case 0xcf:jump(c||z);break;
-      case 0x50:x1=a;break;
+      case 0x50:x1=acc();break;
       case 0x40:wide(x1);break;
       case 0x39:{const v=er(1)+c;c=+(a<v);wide(a-v);break}
       case 0x1b:{const v=a+er(3)+c;c=+(v>65535);wide(v);break}
@@ -8307,9 +8383,9 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       case 0xd0:m[x1+imm()]=a;break;
       case 0xc8:jump(!c&&!z);break;
       case 0xf1:load(m[x2+imm()]);break;
-      case 0x71:x2++;break;
+      case 0x71:x2=(x2+1)&65535;z=!x2;break;
       case 0xf6:if(word)wide(a^imm());else load(a^next());break;
-      case 0x82:dp--;break;
+      case 0x82:dp=(dp-1)&65535;z=!dp;break;
       case 0xbe:r[6]--;break;
       case 0xae:r[6]++;break;
       case 0x34:wide(er(0));break;
@@ -8319,16 +8395,17 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       case 0xb5:{
         const k=imm();
         if(k===0x48ae||k===0x48b4||k===0x48b2)put(0,m[k&255]);
-        else if(k===0x1606)wide(a+1);
-        else if(k===0xd706){c=a>>>15;wide(a<<1)}
+        // INC ACC and SLL ACC work on the accumulator word through its data address and keep DD (2D5D after MULB).
+        else if(k===0x1606){const v=(acc()+1)&65535;setAcc(v);z=!v}
+        else if(k===0xd706){const v=acc();c=v>>>15;setAcc(v<<1)}
         else fail();
         break;
       }
       case 0x44:{
         const k=next();
-        if(k===0x4a)put(2,er(0));else if(k===0xc1)cmp(er(0),a);
-        else if(k===0xa1)put(0,er(0)-a);
-        else if(k===0x8a)put(0,a);
+        if(k===0x4a)put(2,er(0));else if(k===0xc1)cmp(er(0),acc());
+        else if(k===0xa1)put(0,er(0)-acc());
+        else if(k===0x8a)put(0,acc());
         else if(k===0x98)put(0,imm());
         else if(k===0xb7){const v=er(0)*2+c;put(0,v);c=+(v>65535)}
         else fail();
@@ -8339,7 +8416,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         const k=next();
         if(k===0x49)r[1]=r[2];
         else if(k===0x7c)m[off()]=r[2];
-        else if(k===0x10){const old=r[2];r[2]=a;load(old)}
+        else if(k===0x10){const old=r[2];r[2]=a;a=word?(a&0xff00)|old:old}
         else fail();
         break;
       }
@@ -8357,15 +8434,15 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       case 0x61:x2=imm();break;
       case 0x91:{
         const k=next();
-        if(k===0x81)x2+=a;else if(k===0xa8)lc(rd(b,x2,2));else if(k===0x48)put(0,x2);else if(k===0x78)x1=x2;else if(k===0x4b)put(3,x2);else fail();
+        if(k===0x81)x2+=acc();else if(k===0xa8)lc(rd(b,x2,2));else if(k===0x48)put(0,x2);else if(k===0x78)x1=x2;else if(k===0x4b)put(3,x2);else fail();
         break
       }
-      case 0x51:x2=a;break;
+      case 0x51:x2=acc();break;
       case 0x62:dp=imm();break;
-      case 0x72:dp++;break;
+      case 0x72:dp=(dp+1)&65535;z=!dp;break;
       case 0x92:{
         const k=next();
-        if(k===0x49)put(1,dp);else if(k===0x81)dp+=a;
+        if(k===0x49)put(1,dp);else if(k===0x81)dp+=acc();
         else if(k===0x80)dp+=imm();
         else if(k===0xa8||k===0xa9)lc(rd(b,(dp+(k===0xa9?imm():0))&65535,2));
         else if(k===0xac)cmp(a,rd(b,dp,2));
@@ -8375,7 +8452,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         else fail();
         break;
       }
-      case 0x63:c=a&1;if(word)wide(a>>>1);else load(a>>>1);break;
+      case 0x63:c=a&1;a>>>=1;break;
       case 0x48:cmp(a,word?er(0):r[0]);break;
       case 0x2b:cmp(a,er(3));wide(a-er(3));break;
       case 0x25:{const k=next();if(k===0x7c)m[off()]=r[5];else if(k===0x15)r[5]=0;else fail();break}
@@ -8402,21 +8479,21 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         if(k===0x48){put(0,er(2));break}
         if(k===0x98){put(2,imm());break}
         if(k===0xa1||k===0x81){
-          const v=er(2)+(k===0xa1?-a:a);c=+(v<0||v>65535);put(2,v);break;
+          const v=er(2)+(k===0xa1?-acc():acc());c=+(v<0||v>65535);put(2,v);break;
         }
         if(k===0x16){put(2,er(2)+1);break}if(k!==0x7c)fail();
         const addr=off();m[addr]=r[4];m[addr+1]=r[5];break;
       }
       case 0x47:{
         const k=next(),v=er(3);
-        if(k===0x91)put(3,v+a+c);
-        else if(k===0xb1)put(3,v-a-c);
+        if(k===0x91)put(3,v+acc()+c);
+        else if(k===0xb1)put(3,v-acc()-c);
         else if(k===0x48)put(0,v);
         else if(k===0x98)put(3,imm());
-        else if(k===0x8a)put(3,word?a:a|(ah<<8));else if(k===0x15)put(3,0);
-        else if(k===0x10){put(3,a);wide(v)}
-        else if(k===0xa1){cmp(v,a);put(3,v-a)}
-        else if(k===0x81){c=+(v+a>65535);put(3,v+a);z=!er(3)}
+        else if(k===0x8a)put(3,acc());else if(k===0x15)put(3,0);
+        else if(k===0x10){put(3,acc());a=v;word=true}
+        else if(k===0xa1){cmp(v,acc());put(3,v-acc())}
+        else if(k===0x81){c=+(v+acc()>65535);put(3,v+acc());z=!er(3)}
         else fail();
         break;
       }
@@ -8428,15 +8505,15 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       }
       case 0x23:if(next()!==0xc0)fail();cmp(r[3],next());break;
       case 0x27:if(next()!==0x2f)fail();c=r[7]>>7;break;
-      case 0x43:{const carry=a&1;wide((a>>>1)|(c<<15));c=carry;break}
-      case 0x53:case 0x33:{if(!word){c=a>>>7;load(a<<1);break}const top=a>>>15;wide((a<<1)|(op===0x33?c:0));c=top;break}
-      case 0x83:wide((a>>>8)|(a<<8));break;
-      case 0xf8:wide(a<<24>>24);break;
+      case 0x43:{const carry=a&1;a=(a>>>1)|(c<<(word?15:7));c=carry;break}
+      case 0x53:case 0x33:{const top=(a>>>(word?15:7))&1;a=((a<<1)|(op===0x33?c:0))&(word?65535:255);c=top;break}
+      case 0x83:a=word?((a>>>8)|(a<<8))&65535:((a>>>4)|(a<<4))&255;break;
+      case 0xf8:a=((a&255)<<24>>24)&65535;word=true;break;
       case 0xe6:wide(a|imm());break;
       case 0xc9:jump(z);break;
       case 0x7c:case 0x7d:load(r[op&7]);break;
       case 0x4c:cmp(a,r[4]);break;
-      case 0x52:dp=a;break;
+      case 0x52:dp=acc();break;
       case 0x42:wide(dp);break;
       case 0xf9:wide(0);break;
       case 0x67:wide(imm());break;
@@ -8444,7 +8521,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         const k=next();
         if(k===0xb7){const n=2*er(1)+c;c=+(n>65535);put(1,n)}
         else if(k===0x98)put(1,imm());
-        else if(k===0xa1){cmp(er(1),a);put(1,er(1)-a)}
+        else if(k===0xa1){cmp(er(1),acc());put(1,er(1)-acc())}
         else if(k===0x7c)m[off()]=er(1);else if(k===0x48)put(0,er(1));
         else if(k===0x81){const sum=er(1)+a;put(1,sum);c=+(sum>65535)}
         else if(k===0x15)put(1,0);
@@ -8454,7 +8531,6 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       }
       case 0xe5:{const k=next();wide(k===6?(word?a:a|(ah<<8)):m[k]);break}
       case 0x09:{const sum=a+er(1);c=+(sum>65535);wide(sum);break}
-      case 0x4b:cmp(a,er(3));break;
       case 0x37:wide(er(3));break;
       case 0xcb:jump(true);break;
       case 0xca:jump(c);break;
@@ -8509,7 +8585,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         if(k===0xc3)cmp(r[i],m[off()]);else if(k===0x10){
           const old=r[i];
           r[i]=a;
-          load(old)
+          a=word?(a&0xff00)|old:old
         }else if(k===0x8a)r[i]=a;else if(k===0xc0)cmp(r[i],next());else if(k===0x7c)m[off()]=r[i];
           else if(k===0xc1)cmp(r[i],a);
         else if(k===0x15)r[i]=0;
@@ -8536,19 +8612,29 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       case 0xd5:if(next()!==7)fail();ah=a;break;
       case 0xb3:if(imm()!==0x8aee)fail();m[0x16e]=a;m[0x16f]=ah;break;
       case 0x35:wide(er(1));break;
-      case 0xa7:{const v=m[off()];cmp(a,v);load(a-v);break}
-      case 0x70:x1++;break;
+      case 0xa7:{const v=m[off()];cmp(a,v);if(word)wide(a-v);else load(a-v);break}
+      case 0x70:x1=(x1+1)&65535;z=!x1;break;
       case 0x90:{
         const k=next();
         if(k===0x79){x2=x1;break}
         if(k===0x15){x1=0;break}
         if(k===0xd7){x1=(x1*2)&65535;break}
-        if(k===0x81){x1=(x1+a)&65535;break}
+        if(k===0x81){x1=(x1+acc())&65535;break}
         if(k===0xc2){cmp(a,x1);break}
         if(k===0x48){put(0,x1);break}
         if(k===0x80){x1+=imm();break}
-        if(k===0x37){if(!er(2))fail();wide(Math.floor((er(0)*65536+a)/er(2)));break}
-        if(k===0x35){const product=(word?a:a|(ah<<8))*er(0);put(1,product>>>16);wide(product);break}
+        // DIV: C = zero divisor, Z from the quotient; MUL: Z from the product. DD stays.
+        if(k===0x37){
+          if(!er(2))fail();
+          const n=er(0)*65536+acc(),q=Math.floor(n/er(2));
+          c=0;
+          put(1,n%er(2));
+          put(0,Math.floor(q/65536));
+          setAcc(q);
+          z=!q;
+          break
+        }
+        if(k===0x35){const product=acc()*er(0);put(1,Math.floor(product/65536));setAcc(product);z=!product;break}
         if(k===0x9c){wide(rd(b,imm(),2));break}
         if(k===0xac){cmp(a,rd(b,x1,2));break}
         if(k===0xa8||k===0xa9){lc(rd(b,x1+(k===0xa9?imm():0),2));break}
@@ -8574,8 +8660,8 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         if(k===0x2c){c=+word;break}
         if(k===0xf0){if(next()!==0x80)fail();c^=1;break}
         if(k===0x08||k===0x18)break; // PSWH.0 interrupt mask, no nested IRQ in a slice
-        if(k===0x34){a*=r[0];word=true}
-        else if(k===0x36&&r[0]){r[1]=a%r[0];load(Math.floor(a/r[0]))}
+        if(k===0x34){const v=(a&255)*r[0];setAcc(v);z=!v}
+        else if(k===0x36&&r[0]){const n=acc(),q=Math.floor(n/r[0]);r[1]=n%r[0];c=0;setAcc(q);z=!q}
         else fail();
         break;
       }
@@ -9585,7 +9671,11 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
   let foregroundT3=false;
   let timerArmed=false,armedStep=null,lastOverflow=null,serialElapsed=-1;
   let a=0,z=false,c=false,wide=false,page=0,frame=null;
-  const r=new Uint8Array(8),calls=[];
+  // r0…r7 are RAM bytes at LRB × 8 (LRB = 0041h gives 0208…020F; listing column 2), so a handler
+  // with its own LRB has its own registers and off(0207h) is r7 of LRB 0040h.
+  let r=new Uint8Array(m.buffer,0,8),bank=0;
+  const calls=[];
+  function registers(){const base=(read(2)<<3)&0xfff8;if(base!==bank){bank=base;r=new Uint8Array(m.buffer,base,8);}}
   function pushStack(value){
     const ssp=read(0);
     put(ssp&0xfffe,value);
@@ -9601,6 +9691,9 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
   // LC/LCB read ROM without touching DD (4671 sets DD with L A,ACC after LC; 3398 runs CLR A; LCB; SWAP; MUL).
   function code(v,word=false){if(word){if(wide)a=v;else{a=v&255;m[7]=v>>8;}}else a=wide?(a&0xff00)|v:v;z=!v}
   function accumulator(){return wide?a:(m[7]<<8)|a;}
+  // A word result without a change of DD; shifts, XCHG, SWAP, EXTND and POPS leave Z alone (MSM66201, gen_sleigh.py).
+  function setAcc(v){v&=65535;if(wide)a=v;else{a=v&255;m[7]=v>>8;}}
+  function keep(v){a=v&(wide?65535:255)}
   function er(i){return r[i*2]|r[i*2+1]<<8}
   function setEr(i,v){r[i*2]=v;r[i*2+1]=v>>8}
   function cmp(x,y){z=x===y;c=x<y}
@@ -9628,6 +9721,7 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
         if(!engine.verifyRevolutions)return;
       }
       if(stops.includes(s.pc)&&(!calls.length||s.pc===0x758))return;
+      registers();
       const at=s.pc,op=next(),dp=read(0x84);
       // ACC is also SFR 06/07: remember the bytes, so a write through the data address can reach A below.
       const acc6=m[6],acc7=m[7];
@@ -9756,7 +9850,7 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           break;
         case 0x54:pushStack(read(2));break;
         case 0x55:pushStack(accumulator());break;
-        case 0x65:load(popStack(),true);break;
+        case 0x65:wide=true;a=popStack();break;
         case 0x64:put(2,popStack());page=(read(2)&0xffe0)<<3;break;
         case 0xff:if(at!==0x78c)fault();s.pc=rom(2);break;
         case 3:s.pc=word();break;
@@ -9790,13 +9884,12 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
         case 0x95:c=false;break;
         case 0x57:put(2,word());page=(read(2)&0xffe0)<<3;break;
         case 0x60:case 0x61:case 0x62:put(0x80+(op-0x60)*2,word());break;
-        case 0x50:case 0x51:case 0x52:put(0x80+(op-0x50)*2,a);break;
+        case 0x50:case 0x51:case 0x52:put(0x80+(op-0x50)*2,accumulator());break;
         case 0x40:case 0x41:case 0x42:load(read(0x80+(op-0x40)*2),true);break;
-        case 0x70:put(0x80,read(0x80)+1);break;
-        case 0x71:put(0x82,read(0x82)+1);break; // INC X2 (30E6: warm-up table with O2 feedback)
-        case 0x72:put(0x84,dp+1);break;
-        case 0x80:put(0x80,read(0x80)-1);break;
-        case 0x82:put(0x84,dp-1);break;
+        // INC/DEC X1, X2 (30E6: warm-up table with O2 feedback), DP: Z follows the result.
+        case 0x70:case 0x71:case 0x72:case 0x80:case 0x81:case 0x82:{
+          const i=0x80+2*(op&3);put(i,read(i)+(op<0x80?1:-1));z=!read(i);break;
+        }
         case 0x30:m[0x84]--;branch(m[0x84]!==0);break;
         case 0x90:case 0x91:case 0x92:case 0xa0:case 0xa1:case 0xa4:case 0xb5:case 0xb0:case 0xb1:case 0xb4:case 0xb3:case 0xb2:{
           const i=op===0xb0||op===0xb1?(read(0x80+(op&1)*2)+word())&65535:op===0xb2?dp:op===0xb5?next():op===0xb4?page+next():op===0xb3?read(0x86)+(next()<<24>>24):op<0xa0?0x80+(op-0x90)*2:op===0xa0?0:op===0xa1?0x86:2;
@@ -9807,7 +9900,7 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           else if(k===0xd0)put(i,read(i)&word());
           else if(k===0xc2)cmp(a,read(i));
           else if(k===0xa2){const v=a-read(i);c=v<0;load(v,true)}
-          else if(k===0xc1)cmp(read(i),a);
+          else if(k===0xc1)cmp(read(i),accumulator());
           else if(k===0xc3)cmp(read(i),read(page+next()));
           else if(k===0x7c)put(page+next(),read(i));
           else if(k===0x15)put(i,0);
@@ -9822,16 +9915,16 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           else if(k===0x16||k===0x17){put(i,read(i)+(k===0x16?1:-1));z=!read(i);}
           else if(k===0x7a)put(0x84,read(i));
           else if(k===0x80)put(i,read(i)+word());
-          else if(k===0x81)put(i,read(i)+a);
-          else if(k===0x8a&&op>=0x90&&op<=0x92)put(i,a);
+          else if(k===0x81)put(i,read(i)+accumulator());
           else if(k===0xa0){const v=read(i)-word();c=v<0;put(i,v);z=!read(i);}
-          else if(k===0xd7){const v=read(i)*2;c=v>65535;put(i,v);z=!read(i);}
+          else if(k===0xd7){const v=read(i)*2;c=v>65535;put(i,v);}
           else if(k===0x82){const v=a+read(i);c=v>65535;load(v,true);}
           else if(op===0x90&&(k===0x7e||k===0x7f))put(k===0x7e?0:2,read(i));
-          else if(k===0x10){const x=read(i);put(i,a);load(x,true)}
+          else if(k===0x10){const x=read(i);put(i,accumulator());setAcc(x);}
           else if(k===0x78||k===0x79)put(0x80+2*(k-0x78),read(i));
           else if(op===0xb5&&i===6&&k===0xa8)code(rom(a),true);
           else if(op===0xb5&&i===6&&k===0x22)s.pc=a;
+          else if(k===0x22)s.pc=read(i);   // J [DP] at 4C0B: the dispatcher of the port parameters
           else if(op===0xb5&&k===0xa9)code(rom((a+word())&65535),true);
           else if(op===0xb5&&k===0xab)code(b[(a+word())&65535]);
           else if(op<=0x92&&k===0xa8){code(rom(read(i)),true);if(at===0x9bf||at===0x9d5)s.words++}
@@ -9839,15 +9932,14 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           else if(k===0xae&&op<=0x92)cmp(a,b[read(i)]);
           else if(k===0xad&&op<=0x92)cmp(a,rom((read(i)+word())&65535));
           else if(k===0xa9&&op<=0x92)code(rom((read(i)+word())&65535),true);
-          else if(op===0x90&&k===0x35){
-            const v=accumulator()*er(0);
-            setEr(1,v>>>16);
-            load(v,true)
-          } // MUL keeps C: 4505 branches on the sign from 44FA
+          // MUL keeps C (4505 branches on the sign from 44FA) and DD; Z follows the 32-bit product.
+          else if(op===0x90&&k===0x35){const v=accumulator()*er(0);setEr(1,Math.floor(v/65536));setAcc(v);z=!v;}
+          // DIV: C = zero divisor (348E DIV; JLT), Z follows the quotient, DD stays.
           else if(op===0x90&&k===0x37){
             const v=er(0)*65536+accumulator(),d=er(2);
-            if(d){const q=Math.floor(v/d);setEr(0,Math.floor(q/65536));setEr(1,v%d);load(q,true)}
-            else if(at!==0xb1a&&at!==0x1eb7&&at!==0x6fc0&&at!==0x6fc2)fault();
+            c=!d;
+            if(d){const q=Math.floor(v/d);setEr(0,Math.floor(q/65536));setEr(1,v%d);setAcc(q);z=!q;}
+            else if(at!==0xb1a&&at!==0x1eb7&&at!==0x6fc0&&at!==0x6fc2&&at!==0x348e)fault();
           }
           else if(op===0x90&&k===0xaf)cmp(a,b[(read(i)+word())&65535]);
           else if(op<=0x92&&k===0xab){const ad=(read(i)+word())&65535;if(codeRead)codeRead(ad,s);code(b[ad]);}
@@ -9861,17 +9953,17 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
         case 0xc5:case 0xc0:case 0xc4:case 0xc3:case 0xc2:case 0xc1:case 0xa2:case 0xa3:{
           const i=op===0xc2?dp:op===0xc0||op===0xc1?(read(0x80+(op&1)*2)+word())&65535:op===0xc3?read(0x86)+(next()<<24>>24):op===0xa2?5:op===0xa3?4:next()+(op===0xc4?page:0),k=next();
           if(k===0x98)m[i]=next();
-          else if(k===0x10){const v=m[i];m[i]=a;load(v);}
+          else if(k===0x10){const v=m[i];m[i]=a;keep(wide?(a&0xff00)|v:v);}
           else if(k===0x15){m[i]=0;if(i===6)a&=0xff00;}
           else if(k===0x16)z=!(++m[i]&255);
           else if(k===0x17)z=!(--m[i]&255);
           else if(k===0x21)c=!!(m[i]&(1<<(a&7)));
           else if(k===0x11||k===0x12){const mask=1<<(a&7);z=!(m[i]&mask);m[i]=k===0x11?m[i]|mask:m[i]&~mask;}
-          else if(k===0xc7){const hi=c?128:0;c=!!(m[i]&1);m[i]=hi|(m[i]>>>1);z=!m[i];}
-          else if(k===0xd7){c=!!(m[i]&128);m[i]<<=1;z=!m[i];}
+          else if(k===0xc7){const hi=c?128:0;c=!!(m[i]&1);m[i]=hi|(m[i]>>>1);}
+          else if(k===0xd7){c=!!(m[i]&128);m[i]<<=1;}
           else if(k===0xd1){m[i]&=a;z=!m[i];}
           else if(k===0x13&&op===0xc2)z=!(m[i]&(1<<(a&7)));
-          else if(k===0xb7){const v=m[i]*2+Number(c);c=v>255;m[i]=v;z=!m[i];}
+          else if(k===0xb7){const v=m[i]*2+Number(c);c=v>255;m[i]=v;}
           else if(k===0xc0)cmp(m[i],next());
           else if(k===0xc2)cmp(a,m[i]);
           else if(k===0xc1)cmp(m[i],a);
@@ -9882,6 +9974,9 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           else if(k===0xd0)m[i]&=next();
           else if(k===0xf0){const mask=next();m[i]^=mask;if(i===5&&(mask&128))c=!c;}
           else if(k===0xf2)load(a^m[i]);
+          else if(k===0xe2)load(a|m[i]);                 // ORB A,ACCH at 4EA0
+          else if(k===0xe0){m[i]|=next();z=!m[i];}      // ORB off(),#N8 at 4CDB
+          else if(k===0x8a)m[i]=a;                       // MOVB N16[X1],A at 4FD8
           else if(op===0xa3&&k===0x99)load(m[i]);
           else if(k===0x7c)m[page+next()]=m[i];
 
@@ -9889,6 +9984,7 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           else if(k===0x82){const v=a+m[i];c=v>255;load(v);}
           else if(k===0x34&&op===0xa2){const v=(a&255)*r[0];m[7]=v>>8;load(v,wide);z=!v}
           else if(k===0x36&&op===0xa2){
+            c=!r[0];   // DIVB: C = zero divisor
             if(!r[0]){
               if(at!==0xa6c&&at!==0xa6f)fault();
               break;
@@ -9907,7 +10003,7 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
         case 0x67:load(word(),true);break;
         case 0x77:load(next());break;
         case 0xf5:case 0xf4:load(m[next()+(op===0xf4?page:0)]);break;
-        case 0x87:{const v=a+m[page+next()];c=v>(wide?65535:255);load(v,wide);break;}
+        case 0x87:{const i=page+next(),v=a+(wide?read(i):m[i]);c=v>(wide?65535:255);load(v,wide);break;}
         // A7/C7 follow DD: SUB/CMP A,off() with a word operand at 39E5, SUBB/CMPB with a byte operand elsewhere.
         case 0xa7:{const i=page+next(),v=a-(wide?read(i):m[i]);c=v<0;load(v,wide);break}
         case 0xa8:case 0xa9:case 0xaa:case 0xab:case 0xac:case 0xad:case 0xae:case 0xaf:r[op&7]++;z=!r[op&7];break;
@@ -9919,24 +10015,26 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           else if(k===0x8a)setEr(i,accumulator());
           else if(k===0x15)setEr(i,0);
           else if(k===0x16){setEr(i,er(i)+1);z=!er(i);}
-          else if(k===0x10){const v=er(i);setEr(i,a);load(v,true);}
+          else if(k===0x10){const v=er(i);setEr(i,accumulator());setAcc(v);}
           else if(k===0xe7||k===0xc7){
-            const v=er(i),hi=k===0xc7&&c?0x8000:0;c=!!(v&1);setEr(i,hi|(v>>>1));z=!er(i);
+            const v=er(i),hi=k===0xc7&&c?0x8000:0;c=!!(v&1);setEr(i,hi|(v>>>1));
           }
           else if(k===0x98)setEr(i,word());
+          else if(k===0xf0){setEr(i,er(i)^word());z=!er(i);}   // XOR er2,#FFFFh at 3CB5
+          else if(k===0x22)s.pc=er(i);
           else if(k>=0x48&&k<=0x4b)setEr(k-0x48,er(i));
-          else if(k===0x81||k===0x91){const v=er(i)+a+(k===0x91?Number(c):0);c=v>65535;setEr(i,v);z=!er(i)}
-          else if(k===0xb7){const v=er(i)*2+Number(c);c=v>65535;setEr(i,v);z=!er(i)}
-          else if(k===0xc1)cmp(er(i),a);
+          else if(k===0x81||k===0x91){const v=er(i)+accumulator()+(k===0x91?Number(c):0);c=v>65535;setEr(i,v);z=!er(i)}
+          else if(k===0xb7){const v=er(i)*2+Number(c);c=v>65535;setEr(i,v);}
+          else if(k===0xc1)cmp(er(i),accumulator());
           else if(k===0xc0)cmp(er(i),word());
-          else if(k===0xa1||k===0xb1){const v=er(i)-a-(k===0xb1?Number(c):0);c=v<0;setEr(i,v);z=!er(i)}
+          else if(k===0xa1||k===0xb1){const v=er(i)-accumulator()-(k===0xb1?Number(c):0);c=v<0;setEr(i,v);z=!er(i)}
           else fault();
           break;
         }
         case 0xf2:load(m[dp]);break;
         case 0xf3:load(m[read(0x86)+(next()<<24>>24)]);break;
         case 0xf0:case 0xf1:load(m[(read(0x80+2*(op&1))+word())&65535]);break;
-        case 0xe7:load(a|m[page+next()],wide);break;
+        case 0xe7:{const i=page+next();load(a|(wide?read(i):m[i]),wide);break;}
         case 0xe0:load(read((read(0x80)+word())&65535),true);break;
         case 0xe2:load(read(dp),true);break;
         case 0xe3:load(read(read(0x86)+(next()<<24>>24)),true);break;
@@ -9948,14 +10046,16 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           if(at===0x8ac)s.checked++;
           break;
         }
-        case 0xf8:load((a&255)<<24>>24,true);break; // EXTND sign-extends A (270E: F7h → FFF7h)
+        case 0xf8:wide=true;
+          a=((a&255)<<24>>24)&65535;
+          break; // EXTND sign-extends A (270E: F7h → FFF7h), DD = 1, Z stays
         case 0xd0:case 0xd1:{const i=(word()+read(0x80+2*(op&1)))&65535;if(wide)put(i,a);else m[i]=a;break}
         case 0x58:case 0x59:case 0x5a:load(a&r[op&7]);break;
         case 0x20:case 0x21:case 0x22:case 0x23:case 0x24:case 0x25:case 0x26:case 0x27:{
           const k=next(),i=op&7;
           if(k===0xd0)r[i]&=next();
           else if(k===0xb0){const v=r[i]-next()-Number(c);c=v<0;r[i]=v;z=!r[i];}
-          else if(k===0x10){const v=r[i];r[i]=a;load(v);}
+          else if(k===0x10){const v=r[i];r[i]=a;keep(wide?(a&0xff00)|v:v);}
           else if(k===0x90){const v=r[i]+next()+Number(c);c=v>255;r[i]=v;z=!r[i];}
           else if(k===0xa0){const v=r[i]-next();c=v<0;r[i]=v;z=!r[i]}
           else if(k===0xc0)cmp(r[i],next());
@@ -9968,8 +10068,8 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
           else if(k===0x7c)m[page+next()]=r[i];
           else if(k===0xf2)load(a^r[i]);
           else if(k===0x11){const mask=1<<(a&7);z=!(r[i]&mask);r[i]|=mask;}
-          else if(k===0xe7){c=!!(r[i]&1);r[i]>>>=1;z=!r[i];}
-          else if(k===0xc7){const hi=c?128:0;c=!!(r[i]&1);r[i]=hi|(r[i]>>>1);z=!r[i];}
+          else if(k===0xe7){c=!!(r[i]&1);r[i]>>>=1;}
+          else if(k===0xc7){const hi=c?128:0;c=!!(r[i]&1);r[i]=hi|(r[i]>>>1);}
           else if(k===0xa1){const v=r[i]-a;c=v<0;z=!(v&255);r[i]=v;}
           else if(k>=0x28&&k<=0x2f)c=!!(r[i]&(1<<(k&7)));
           else if(k>=0x38&&k<=0x3f){const mask=1<<(k&7);r[i]=c?r[i]|mask:r[i]&~mask;}
@@ -9980,16 +10080,23 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
         case 0xf6:load(a^(wide?word():next()),wide);break;
         case 0x86:{const v=a+(wide?word():next());c=v>(wide?65535:255);load(v,wide);break}
         case 0xd6:load(a&(wide?word():next()),wide);break;
+        case 0xe6:load(a|(wide?word():next()),wide);break;   // OR A,#FF00h at 46F5
+        case 0x96:{
+          const v=a+(wide?word():next())+Number(c);
+          c=v>(wide?65535:255);
+          load(v,wide);
+          break
+        }   // ADCB A,#FFh at 2CD6
         case 0xb6:{const v=a-(wide?word():next())-Number(c);c=v<0;load(v,wide);break}
         case 0xa6:{const v=a-(wide?word():next());c=v<0;load(v,wide);break}
         case 0xc6:cmp(a,wide?word():next());break;
-        case 0x53:c=!!(a&(wide?32768:128));load(a<<1,wide);break;
-        case 0x33:{const carry=c;c=!!(a&(wide?32768:128));load(a*2+Number(carry),wide);break}
-        case 0x43:{const carry=c;c=!!(a&1);load((a>>>1)|(carry?(wide?32768:128):0),wide);break;}
-        case 0x63:case 0x73:{c=!!(a&1);const sign=op===0x73?a&(wide?0x8000:0x80):0;load((a>>>1)|sign,wide);break;}
+        case 0x53:c=!!(a&(wide?32768:128));keep(a<<1);break;
+        case 0x33:{const carry=c;c=!!(a&(wide?32768:128));keep(a*2+Number(carry));break}
+        case 0x43:{const carry=c;c=!!(a&1);keep((a>>>1)|(carry?(wide?32768:128):0));break;}
+        case 0x63:case 0x73:{c=!!(a&1);const sign=op===0x73?a&(wide?0x8000:0x80):0;keep((a>>>1)|sign);break;}
         case 0x34:case 0x35:case 0x36:case 0x37:load(er(op&3),true);break;
         case 0x78:case 0x79:case 0x7a:case 0x7b:case 0x7c:case 0x7d:case 0x7e:case 0x7f:load(r[op-0x78]);break;
-        case 0x83:load(wide?(a>>>8)|(a<<8):(a>>4)|(a<<4),wide);break;
+        case 0x83:keep(wide?(a>>>8)|(a<<8):(a>>4)|(a<<4));break;
         case 0x48:case 0x49:case 0x4a:case 0x4b:case 0x4c:case 0x4d:case 0x4e:case 0x4f:cmp(a,wide?er(op&3):r[op&7]);
           break;
         case 0x88:case 0x89:case 0x8a:case 0x8b:case 0x8c:case 0x8d:case 0x8e:case 0x8f:if(wide)setEr(op&3,a);else r[op&7]=a;
@@ -10266,14 +10373,14 @@ function resetLab(b,adc=resetInputCodes(b),serial={irq:true,status:5},adcSelfTes
     frame={depth:calls.length,ssp,pswh,stackTop:read(0)};
     s.firstIRQFrame??={vector:v,ssp,top:frame.stackTop,returnPC,psw};
     const foreground=(v===0x0a||(engine?.verifyRevolutions&&v===0x08))?{a,high:m[7],lrb:read(2),usp:read(0x86),
-      x1:read(0x80),x2:read(0x82),dp:read(0x84),r:r.slice(),pswl:m[4]}:null;
+      x1:read(0x80),x2:read(0x82),dp:read(0x84),pswl:m[4]}:null;
     m[5]&=254;
     exec(rom(v));
     if(foreground&&!frame){
       a=foreground.a;m[6]=a;m[7]=foreground.high;
       put(2,foreground.lrb);page=(foreground.lrb&0xffe0)<<3;
       put(0x86,foreground.usp);put(0x80,foreground.x1);put(0x82,foreground.x2);put(0x84,foreground.dp);
-      m[4]=foreground.pswl;r.set(foreground.r);
+      m[4]=foreground.pswl;   // r0…r7 need no copy: the handler runs on its own LRB
     }
   }
   // The two mask bits are bench controls, not a proposed mapping of IE.
@@ -10393,7 +10500,11 @@ function resetDriveEngine(b,{igf=true,driveInput=null,ect=88,iat=25,tamper=null,
   const fuel=Array(4).fill(0);
   // Model frames of 50 ms = 50000 instructions of 1 µs.
   const frameSteps=50000;
-  let nextFrame=frameSteps,effort=0,strokes=0,lambdaSum=0,started=false,stalled=false,cpu=null,current=input;
+  // The sensor side of the bench (temperatures, electrical load) is valid from the first instruction:
+  // the reset code reads ECT before the first 50 ms frame. The drive side starts from the warm-idle input.
+  const first=driveInput?driveInput(0)||{}:{};
+  let nextFrame=frameSteps,effort=0,strokes=0,lambdaSum=0,started=false,stalled=false,cpu=null,
+    current={...input,ect:first.ect,iat:first.iat,lights:first.lights,heat:first.heat};
   const temperature=()=>current.ect??ect;
   // O2 sensor. The exhaust of each combustion reaches the sensor after the exhaust transport
   // (two revolutions + 50 ms); the zirconia element follows with a 60 ms first-order lag.
@@ -10807,7 +10918,16 @@ function setupPrelude(box){
     return u;
   }
   const plots=benchPlots(panel,b),faults=all("[data-fault]");
-  q("#clearBench").onclick=()=>{for(const el of faults)el.checked=false;s.diag=dtcStart(b);s.blocked="";draw()};
+  q("#clearBench").onclick=()=>{
+    for(const el of faults)el.checked=false;
+    s.diag=dtcStart(b);
+    s.blocked="";
+    if(s.peer){
+    s.peer.diag=null;
+    s.peer.blocked="";
+  }
+    draw()
+  };
   q("#benchVariant").title=_t("При смене платы опыт начинается заново");
   function resetBoard(){
     s=carStart(s.temp);
@@ -10998,9 +11118,16 @@ function setupPrelude(box){
   const events=new AbortController(),opts={signal:events.signal};
   function keyboard(e){
     if(replay||e.altKey||e.ctrlKey||e.metaKey)return;
+    // Keys typed into a text or number field belong to the field. Check boxes, sliders and lists keep the bench keys.
+    // A held key still has to be released when the focus has moved into a field meanwhile.
+    const el=e.target,typing=el?.tagName==="TEXTAREA"||el?.isContentEditable||
+      (el?.tagName==="INPUT"&&!/^(checkbox|radio|range|button|submit|reset)$/.test(el.type));
+    if(typing&&!(e.type==="keyup"&&keys.has(e.code)))return;
     if(["KeyA","KeyD","KeyW","KeyS","KeyC"].includes(e.code)){
       e.preventDefault();if(e.type==="keydown")keys.add(e.code);else keys.delete(e.code);draw();
-    }else if(e.type==="keydown"&&/^(Digit[1-5]|KeyN)$/.test(e.code))shift(e.code.slice(-1));
+    }else if(e.type==="keydown"&&/^(Digit[1-5]|KeyN)$/.test(e.code)){
+      e.preventDefault();shift(e.code.slice(-1));   // otherwise a focused list also takes the digit as a search key
+    }
   }
   window.addEventListener("keydown",keyboard,opts);window.addEventListener("keyup",keyboard,opts);
   window.addEventListener("blur",()=>keys.clear(),opts);
@@ -11149,8 +11276,8 @@ async function save(approved=false){
 
 /* ---------- Live: user interface (Web Serial port, bar under the header, trace highlight, ECU data) ---------- */
 const LV={wb:null,wbOff:true,wbT:0,wbCal:null,state:"off",msg:"",sess:null,io:null,port:null,curRef:null,flushing:false,again:false,held:0,codeOk:false,
-  trace:true,hits:new Map(),win:null,poll:null,hl:null,traceRun:false,bad:0,
-  ecu:{io:null,port:null,run:false,baud:9600,echo:false,last:null,t0:0,n:0,err:0,hz:0,rec:null,errMsg:""}};
+  trace:true,hits:new Map(),win:null,poll:null,hl:null,traceRun:false,traceGen:0,bad:0,
+  ecu:{io:null,port:null,run:false,gen:0,baud:9600,echo:false,last:null,t0:0,n:0,err:0,hz:0,rec:null,errMsg:""}};
 const liveOk=()=>"serial" in navigator;
 async function openSerial(port,baud){
   await port.open({baudRate:baud,bufferSize:65536});
@@ -11304,7 +11431,9 @@ async function livePoll(){
 }
 async function traceLoop(){
   if(LV.traceRun) return; LV.traceRun=true;
-  while(LV.traceRun && LV.sess){
+  // a loop still asleep from the previous connection must end when it wakes, not run beside the new one
+  const gen=++LV.traceGen;
+  while(LV.traceRun && LV.sess && gen===LV.traceGen){
     let wait=400;
     // wideband O2 (P13Live 0.4.0+): about 10 readings a second
     if(!LV.wbOff && (LV.state==="live"||LV.state==="diff") && !LV.flushing && performance.now()-LV.wbT>=100){
@@ -11317,6 +11446,7 @@ async function traceLoop(){
         if(!liveData()) renderLiveVals();
       }catch(e){ if(e.code==="nak"){ LV.wbOff=true; } else if(LV.sess){ liveFail(e); break; } }
     }
+    if(!LV.sess || gen!==LV.traceGen) break;   // disconnected during the reading
     if(!LV.wbOff) wait=Math.min(wait,100);
     // mailbox datalog in the emulator image: a burst on its windows (pairs item, value), then the map burst
     if(LV.state==="live" && !LV.flushing && LV.sess.dev && mboxState(LV.sess.dev)==="on"){
@@ -11349,7 +11479,7 @@ async function traceLoop(){
     }
     await new Promise(r=>setTimeout(r,wait));
   }
-  LV.traceRun=false;
+  if(gen===LV.traceGen) LV.traceRun=false;
 }
 // outline the cells the ECU read: bright for 0.35 s, faint up to 1.2 s
 function liveHighlight(){
@@ -11482,8 +11612,8 @@ async function ecuStop(){
   liveTimer();
 }
 async function ecuLoop(){
-  const E=LV.ecu; let tick=performance.now(), n0=0, shown=0;
-  while(E.run && E.io){
+  const E=LV.ecu, gen=++E.gen; let tick=performance.now(), n0=0, shown=0;
+  while(E.run && E.io && gen===E.gen){
     try{
       const d=await LIVE.ecuRead(E.io,0,0x3C,{echo:E.echo,ms:300});
       const now=performance.now(); E.last={t:now,d:new Uint8Array(d)}; E.n++; E.errMsg="";
@@ -11521,13 +11651,13 @@ function renderLiveBar(){
   const st={off:_t("Эмулятор не подключён"),connecting:LV.msg,live:_t("Live: правки сразу уходят в эмулятор"),diff:_t("Образ в эмуляторе отличается от файла"),error:_t("Ошибка связи: ")+LV.msg}[LV.state];
   h.push(`<span class="lv-st ${LV.state==="live"?"ok":LV.state==="error"?"bad":LV.state==="diff"?"warn":""}">${esc(st)}</span>`);
   if(s){
-    const i=s.info, bits=[esc(s.fw), _t(`банк {0}`,s.bank)];
+    const i=s.info, bits=[s.fw, _t(`банк {0}`,s.bank)];
     if(s.kind==="p13live"){
       bits.push(i.bus==="on"?_t("зажигание вкл."):_t("зажигание выкл."));
       if(i.saves!==undefined) bits.push(_t(`сохранений во флешь: {0}`,i.saves));
       if(+i.trace_drop) bits.push(_t(`потери трассы: {0}`,i.trace_drop));
     }
-    h.push(`<span class="lv-info">${bits.join(" · ")}</span>`);
+    h.push(`<span class="lv-info">${bits.map(esc).join(" · ")}</span>`);
   }
   if(LV.mb) h.push(`<span class="ok">${esc(_t("почтовый ящик в образе: данные ЭБУ идут через трассу"))}</span>`);
   if(LV.state==="live" && LV.held) h.push(`<span class="warn">${esc(_t(`Ждут выключения зажигания: {0} байт кода`,LV.held))}</span>`);
@@ -11805,19 +11935,26 @@ document.querySelectorAll("#filters .chip").forEach(b=>b.onclick=()=>{
   b.setAttribute("aria-pressed",S.filters.has(f));
   renderList();
 });
+// Ctrl+letter by the letter typed, or by the physical key when the layout is not Latin (Ctrl+Я is Ctrl+Z)
+function hotKey(e,ch){ return /^[a-z]$/i.test(e.key) ? e.key.toLowerCase()===ch : e.code==="Key"+ch.toUpperCase(); }
+const toolsOpen=()=>$("#romTools").open;
 document.addEventListener("keydown",e=>{
-  if(e.target.tagName==="INPUT") return;
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){
+  if(e.target.tagName==="INPUT"||toolsOpen()) return;
+  if((e.ctrlKey||e.metaKey)&&hotKey(e,"z")){
   e.preventDefault();
   e.shiftKey?redo():undo();
 }
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){
+  if((e.ctrlKey||e.metaKey)&&hotKey(e,"y")){
   e.preventDefault();
   redo();
 }
 });
 ["dragover","dragenter"].forEach(ev=>document.addEventListener(ev,e=>{
   e.preventDefault();
+  if(toolsOpen()){
+  if(e.dataTransfer) e.dataTransfer.dropEffect="none";
+  return;
+}
   const d=$("#drop");
   if(d) d.classList.add("over");
 }));
@@ -11825,7 +11962,12 @@ document.addEventListener("keydown",e=>{
   const d=$("#drop");
   if(d) d.classList.remove("over");
 }));
-document.addEventListener("drop",e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f) loadMain(f); });
+document.addEventListener("drop",e=>{
+  e.preventDefault();
+  if(toolsOpen()) return;
+  const f=e.dataTransfer.files[0];
+  if(f) loadMain(f);
+});
 window.addEventListener("beforeunload",e=>{
   if(S.undo.length&&!langSwitching){
   e.preventDefault();

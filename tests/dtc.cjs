@@ -53,6 +53,13 @@ const dir=process.argv[2];
     }
     check(!run([48],1,{...x,map:0}).pending&&dtcBlock(b,dtcStart(b),48,{...x,map:0},[48]),"load gate");
     check(dtcBlock(b,dtcStart(b),27,{...x,ect:-20},[27]),"heater gate");
+    // 11C3 stores request 17, the JLT at 11CE then clears request 18: both selected, only 17 counts.
+    if(cfg.vtec&&b[0x11C6]!==3){
+     check(!dtcBlock(b,dtcStart(b),18,x,[18])&&!dtcBlock(b,dtcStart(b),17,x,[17,18]),"17 and 18 alone");
+     check(dtcBlock(b,dtcStart(b),18,x,[17,18]),"request 17 clears request 18");
+     const both=run([17,18],60);
+     check(both.now.includes(dtcCode(b,17))&&!both.now.includes(dtcCode(b,18)),"only the code of request 17");
+    }
     check(dtcEffects(b,s,[],x).join().includes(/J51-E6|ORG50751|SKU85005|P13_xs/.test(S.name)?"1.020":"1.050"),"fixed O2 correction");
     const eacv=run([12,3],72);
     check(dtcEffects(b,eacv,[12,3],x).join().includes(b[0x2E4E]===3?"обойдена":"2000"),"EACV and TPS");

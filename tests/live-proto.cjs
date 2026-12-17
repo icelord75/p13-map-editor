@@ -236,17 +236,53 @@ function firstRom() {
     const items = [[0x3C1, 0x00], [0x3C0, 0x01], [0x075, 0x12]];
     const m = L.mboxDecoder(items, 0x5A00, 0x5B00);
     let cyc = 0;
-    // pairs; a lone value (lost index) and an index without its value are dropped; item 0 after item 1 closes a cycle
-    m.feed([0x5A00, 0x5B09, 0x5A01, 0x5B28, 0x5B77, 0x5A02, 0x5A00, 0x5B0A, 0x60AA], 5, () => cyc++);
-    eq([m.frame[0], m.frame[1], m.frame[0x12], [...m.have].sort(), m.pairs, m.cycles, cyc, m.t], [0x0A, 0x28, 0, [0, 1], 3, 1, 1, 5]);
+    // pairs; a lone value (lost index) and an index without its value are dropped; item 0 after item 1 closes a cycle.
+    // The high byte of a word waits for its low byte: the frame never holds a new high byte with an old low one.
+    m.feed([0x5A00, 0x5B09], 4);
+    eq([m.frame[0], m.have.size, m.pairs], [0, 0, 1], "high byte alone is not shown");
+    m.feed([0x5A01, 0x5B28, 0x5B77, 0x5A02, 0x5A00, 0x5B0A, 0x60AA], 5, () => cyc++);
+    eq([m.frame[0], m.frame[1], m.frame[0x12], [...m.have].sort(), m.pairs, m.cycles, cyc, m.t], [0x09, 0x28, 0, [0, 1], 3, 1, 1, 5]);
+    m.feed([0x5A01, 0x5B30], 6);
+    eq([m.frame[0], m.frame[1]], [0x0A, 0x30]);
+    // low byte lost: the high byte of that cycle is dropped, the word keeps its last value
+    m.feed([0x5A00, 0x5B0C, 0x5A02, 0x5B01, 0x5A00, 0x5B0B, 0x5A01, 0x5B00], 6);
+    eq([m.frame[0], m.frame[1], m.frame[0x12]], [0x0B, 0x00, 1]);
     m.feed([0x5A02, 0x5BFF], 7);
     eq([m.frame[0x12], m.have.size, m.t], [0xFF, 3, 7]);
     m.feed([0x5A03, 0x5B01], 8);          // an index beyond the list is not an item
-    eq(m.pairs, 4);
+    eq(m.pairs, 9);
     // CSV: parameters the mailbox does not carry are empty, the rest as from the port
     const d = new Uint8Array(0x3C); d[0] = 0x09; d[1] = 0x28; d[2] = 50;
     const head = L.csvHeader().split(","), row = L.csvRow(0, d, new Set([0, 1])).split(",");
     eq([row[head.indexOf("vss")], row[head.indexOf("rpm")]], ["", String(+(1875000 / 0x0928).toFixed(0))]);
+  }
+
+  // ------------------------------------------------------------------ mailbox: 16-bit values from two loop passes
+  // The high byte is sampled about 6 ms before the low one. A steady value at a multiple of 256 gives torn pairs
+  // (wrong by 256); the decoder must repair them all and must never spoil a pair that was right.
+  {
+    let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const word = v => Math.max(0, Math.min(65535, Math.floor(v)));
+    const run = V => {
+      const m = L.mboxDecoder([[0x3C1, 0x00], [0x3C0, 0x01]], 0x5A00, 0x5B00); let torn = 0, left = 0, added = 0;
+      for (let t = 0; t < 300e3; t += 115 * (0.9 + 0.2 * rnd())) {
+        const H = word(V(t)) >> 8, W = word(V(t + 6 * (0.7 + 0.6 * rnd()))), raw = H << 8 | W & 255;
+        m.feed([0x5A00, 0x5B00 + H, 0x5A01, 0x5B00 + (W & 255)], t);
+        const got = m.frame[0] << 8 | m.frame[1];
+        if (raw !== W) torn++; if (got !== W) { if (raw === W) added++; else left++; }
+      }
+      return {torn, left, added};
+    };
+    const jit = (c, a, p) => t => c + a * Math.sin(t / p) + a * 0.5 * Math.sin(t / (p * 0.37) + 1);
+    const steady = {"idle at 0x0A00 ±6": jit(0x0A00, 6, 40), "idle at 0x0A00 ±40, slow": jit(0x0A00, 40, 300), "3662 rpm at 0x0200 ±3": jit(0x200, 3, 25),
+      "injection at 0x0300 ±10": jit(0x300, 10, 15), "slow sweep": t => 1728 + 1028 * Math.cos(t / 4000)};
+    const fast = {"sweep in 0.4 s": t => 1691 + 1066 * Math.cos(t / 127), "gear steps": t => [2757, 900, 1400, 700, 2000, 625][Math.floor(t / 700) % 6] + 3 * Math.sin(t / 20),
+      "blips from idle": t => { const x = t % 3000; return 2757 - (x < 200 ? 300 * x / 200 : x < 1200 ? 300 * (1 - (x - 200) / 1000) : 0) + 4 * Math.sin(t / 23); },
+      "stall": t => (t % 5000) < 2500 ? 2757 + 5 * Math.sin(t / 30) : 65535};
+    let tornSteady = 0;
+    for (const [name, V] of Object.entries(steady)) { const r = run(V); tornSteady += r.torn; eq([r.left, r.added], [0, 0], `steady, ${name}: ${r.torn} torn pairs repaired`); }
+    assert.ok(tornSteady > 300, "the scenarios do tear: " + tornSteady);
+    for (const [name, V] of Object.entries(fast)) { const r = run(V); assert.equal(r.added, 0, `fast, ${name}: no right pair spoiled`); assert.ok(r.left <= r.torn, name); }
   }
 
   // ------------------------------------------------------------------ wideband: P W / P A (binary replies)

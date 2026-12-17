@@ -190,6 +190,22 @@ const cur0 = new Uint8Array(rom.b), ideal = idealOf(cur0);
 }
 
 // ------------------------------------------------------------------ CSV errors
+// ------------------------------------------------------------------ evidence belongs to the byte it was measured with
+{
+  const cur = new Uint8Array(rom.b), tuner = T.createTuner(cur);
+  T.runCsv(tuner, T.parseCsv(drive(cur, idealOf(cur), tuner)));
+  const i = 6 * 10 + 3, a = T.MAPS.LOW.a + i, j = 7 * 10 + 3;
+  assert.ok(tuner.acc.LOW.w[i] >= 20 && tuner.acc.LOW.w[j] >= 20);
+  const before = tuner.suggestions(cur).find(s => s.map === "LOW" && s.i === i);
+  assert.ok(before && before.new < before.old, "a suggestion for the rich cell");
+  cur[a] = before.new;                                  // the user makes the correction by hand
+  const after = tuner.suggestions(cur);
+  assert.ok(!after.some(s => s.map === "LOW" && s.i === i), "the same correction is not offered on top of the hand edit");
+  assert.equal(tuner.acc.LOW.w[i], 0); assert.ok(tuner.acc.LOW.w[j] >= 20, "other cells keep their evidence"); checks++;
+  cur[a] = before.old;                                  // undo: the cell starts again, it does not get the old evidence back
+  assert.ok(!tuner.suggestions(cur).some(s => s.map === "LOW" && s.i === i)); checks++;
+}
+
 assert.throws(() => T.parseCsv("a,b\n1,2"), /t_ms/); checks++;
 assert.throws(() => T.parseCsv("t_ms,rpm,raw\n1,2,00"), /afr/); checks++;
 

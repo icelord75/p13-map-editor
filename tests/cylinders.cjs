@@ -56,6 +56,11 @@ const {chromium}=require('playwright-core');
     check(calc({vac:149,high:true}).addr===0x51a6&&calc({vac:41,mid:true}).addr===0x51a7,"hysteresis");
     check(calc({ect:165}).addr===0x51a5&&calc({ect:39}).addr===0x51ab,"ECT");
     check(calc({common:12000,tooth:1000}).phase===0&&calc({tooth:0}).phase===0,"DIV");
+    // 3430 and 3435 jump to 349F past the shift of 3484: the base goes to 019B as it is.
+    const shifted={common:2000,tooth:1000};
+    check(calc({fault:true,...shifted}).phase===b[0x3439]-2&&!calc({fault:true}).direct,"fault base is shifted");
+    check(calc({tcs:true,...shifted}).phase===b[0x3434]&&calc({tcs:true,tooth:0}).phase===b[0x3434]&&calc({tcs:true}).direct,"TCS base without the shift");
+    check(calc({special:true,tcs:true,...shifted}).phase===b[0x342f]&&calc({special:true}).source===0x342f,"114.7 base without the shift");
     const copy=b.slice();copy[0x37e]^=1;check(!cylKnown(copy),"bad code");
     copy.set(b);copy[0x51a8]=3;check(cylPhase(copy,{...CYL_DEFAULT,ect:80,vac:47,common:0}).phase===3,"live ROM");
     showTools("Цилиндры");return +(b[0x522]===3);

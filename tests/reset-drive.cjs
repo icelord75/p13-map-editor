@@ -43,7 +43,9 @@ function checkSynchronizedRun(run,label){
   // Longer gaps come where the spark tooth changes: tooth 0 before the tooth handler copied the cranking
   // angle (048D; with a 10.24 ms T3 the first copy can come before 038E is filled, gap 9), and the switch
   // between the cranking angle and the spark on tooth 5 (068B…06B1, gap 8), as in reset-crank.
-  assert.ok(gaps.every(gap=>gap>=5&&gap<=9)&&gaps.filter(gap=>gap>6).length<=2,label+" "+gaps);
+  // With r0…r7 in the RAM of their LRB the angle 02B8 is 0 while cranking (it was FFh from a register
+  // of another task), so the first timed spark goes to tooth 5 with a fraction: gap 11 at 20 °C.
+  assert.ok(gaps.every(gap=>gap>=5&&gap<=11)&&gaps.filter(gap=>gap>6).length<=2,label+" "+gaps);
   assert.equal(run.crank.rom.request,0,label);
   assert.equal(run.crank.rom.now,0,label);
   assert.equal(run.crank.rom.codes,0,label); // 0210…0213, with codes 24 (knock circuit) and 41 (O2 heater)
@@ -90,6 +92,17 @@ assert.ok(openPulse>warmPulse*1.25);
 assert.ok(open.crank.teeth.at(-1).rpm>teeth.at(-1).rpm+75,"open "+open.crank.teeth.at(-1).rpm);
 console.log("PASS throttle 40 % and 20 °C coolant: mean full pulse",Math.round(openPulse),"and",Math.round(coldPulse),
   "vs",Math.round(warmPulse),"ticks with a closed plate at 88 °C");
+
+// 2a. Temperatures set on the bench act from the first instruction, as the ect/iat options do.
+// The reset code reads ECT before the first 50 ms frame; a warm first frame gave 1876-tick pulses at 5 °C.
+for(const t of [20,5]){
+  const byOption=run(rom,{ect:t,iat:t}),byBench=run(rom,{driveInput:()=>({gear:"N",gas:0,brake:0,clutch:1,ect:t,iat:t})});
+  const first=Array.from(byBench.crank.torqueFrames).find(frame=>frame.rom);
+  assert.ok(Math.abs(first.rom.ect-first.sensor.ect)<=1,"first frame ECT at "+t+" °C");
+  assert.deepEqual(pulsesOf(byBench).map(e=>e.width),pulsesOf(byOption).map(e=>e.width),"pulses at "+t+" °C");
+  assert.equal(byBench.crank.rom.warm,byOption.crank.rom.warm);
+}
+console.log("PASS bench temperatures 20 °C and 5 °C reach the ROM from the first instruction");
 
 // 3. Sensor faults reach the ROM diagnostics. The ROM confirms the request in 0098 about 2.1 s later
 // (15 + 5 slow steps of 10 T3 ticks of 10.24 ms), so these runs take 500 edges (3.5…4.5 s): the request
