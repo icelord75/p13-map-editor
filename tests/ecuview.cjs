@@ -1,3 +1,4 @@
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const {chromium}=require("playwright-core");
 (async()=>{
@@ -8,8 +9,8 @@ const {chromium}=require("playwright-core");
   await p.route(/^https?:/,r=>r.abort());
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);
   p.setDefaultTimeout(4500);
-  for(const name of fs.readdirSync(process.argv[2]).filter(n=>/13.*\.bin$/i.test(n))){
-    await p.setInputFiles("#fileIn",path.join(process.argv[2],name));
+  for(const name of fs.readdirSync(testRomDir).filter(n=>/13.*\.bin$/i.test(n))){
+    await p.setInputFiles("#fileIn",path.join(testRomDir,name));
     await p.waitForFunction(n=>S.name===n,name);
     await p.evaluate(()=>{
       const b=S.cur;
@@ -29,7 +30,7 @@ const {chromium}=require("playwright-core");
       if(s.peer.ve!==42||s.ve===42||s.o2!==s.peer.o2||s.peer.readings.rpmNow!==s.readings.rpmNow)throw Error("comparison");
     });
   }
-  await p.setInputFiles("#refIn",path.join(process.argv[2],"P13.bin"));
+  await p.setInputFiles("#refIn",path.join(testRomDir,"P13.bin"));
   await p.waitForFunction(()=>S.refName==="P13.bin");
   await p.click("#bench");await p.click("#keyOn");await p.click("#crank");
   for(const id of ["ecuWhy","ecuDiff","ecuRam"])await p.click("#"+id+" summary");

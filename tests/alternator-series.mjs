@@ -1,3 +1,4 @@
+import {fileURLToPath} from "node:url";
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ const {run,start,defaults}=vm.runInNewContext(
   block('// P13 charging','function setupAlternator(')+
   '({run:altRun,start:altStart,defaults:ALT_DEFAULT})',
   {rd:(b,a,w)=>w===2?b.readUInt16LE(a):b[a],_t:(s,...a)=>s.replace(/\{(\d+)\}/g,(m,i)=>String(a[i]))});
-const dir=process.argv[2],files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n)).sort();
+const dir=process.argv[2] || fileURLToPath(new URL("../../ROM/", import.meta.url)),files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n)).sort();
 assert.equal(files.length,12);
 console.log('rom,series,step,eld,adc6,DD_before,DD_after,request,234.7,235.1,225.2,225.3,286,26A,target,258,284,298,2EA,2CD');
 for(const name of files){

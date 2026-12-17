@@ -1,9 +1,10 @@
 // Run with node tests/tools.cjs /path/to/ROM
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const assert=require("node:assert/strict");
 const {downloaded}=require("./download.cjs");
 const fs=require("node:fs"),path=require("node:path");
 const {chromium}=require("playwright-core");
-const rom=process.argv[2];
+const rom=testRomDir;
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
   try {

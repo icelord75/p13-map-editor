@@ -1,10 +1,11 @@
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const html=fs.readFileSync(__dirname+"/../index.html","utf8");
 const boot=vm.runInNewContext(html.slice(html.indexOf("function resetInputCodes("),html.indexOf("function setupResetLab("))+"\nresetLab",{_t:(s,...a)=>s.replace(/\{(\d+)\}/g,(m,i)=>String(a[i]))});
 
 let n=0;
-for(const f of fs.readdirSync(process.argv[2]).filter(f=>/13.*\.bin$/i.test(f))){
- const b=fs.readFileSync(process.argv[2]+"/"+f), c=boot(b),m=c.m;
+for(const f of fs.readdirSync(testRomDir).filter(f=>/13.*\.bin$/i.test(f))){
+ const b=fs.readFileSync(testRomDir+"/"+f), c=boot(b),m=c.m;
  const inputCodes=()=>Array.from(m.slice(0x3d0,0x3e0));
  assert.equal(c.pc,0x1116);assert.equal(c.checked,509);assert.equal(c.words,16384);
  assert.equal(m[0x300],0x5a);

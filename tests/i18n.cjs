@@ -1,9 +1,10 @@
 // English interface: no Cyrillic on any map, tab or tool, and switching the language keeps the open ROM.
 // Run with node tests/i18n.cjs /path/to/ROM   (SHOW=all prints every leftover string)
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path"),url=require("node:url");
 const {chromium}=require("playwright-core");
-const romDir=process.argv[2];
+const romDir=testRomDir;
 const editor=url.pathToFileURL(path.join(__dirname,"../index.html")).href;
 
 // Text nodes outside <script>/<style> (hidden ones too, they may appear later) and user-facing attributes.

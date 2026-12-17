@@ -3,6 +3,7 @@
 // 2. An interrupt taken while LRB = 0041h returns to the same eight bytes: before, all tasks shared
 //    one array and a handler spoiled the registers of the background loop.
 // Run: node tests/reset-registers.cjs ../ROM   (about 10 s)
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
@@ -15,7 +16,7 @@ const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\
   return html.slice(i,html[e-1]==="}"?e+1:html.indexOf("\n}\n",i)+3);};
 const ctx={_t:s=>s};
 const run=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",ctx);
-const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
+const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 const word=(m,i)=>m[i]|m[i+1]<<8;
 const vectors=new Set(Array.from({length:16},(_,i)=>8+2*i).map(v=>rom[v]|rom[v+1]<<8));   // interrupt vectors 0008…0026
 let before=null,increments=0,returns=0,chained=0,rti=false;const frames=[];

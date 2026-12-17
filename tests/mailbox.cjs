@@ -63,7 +63,12 @@ for (const r of roms) {
   assert.equal(mboxState(r.b), "off", r.name + ": stock");
   const p = patched(r.b);
   assert.equal(mboxState(p), "on", r.name + ": patched");
-  assert.equal(sum8(p), sum8(r.b) === 0 ? 0 : sum8(p), r.name);
+  assert.equal(sum8(p), 0, r.name);
+  // Exercise a nonzero input checksum even when every local ROM is valid.
+  const offByOne = r.b.slice();
+  offByOne[0x3a] = (offByOne[0x3a] + 1 - sum8(r.b)) & 255;
+  assert.equal(sum8(offByOne), 1);
+  assert.equal(sum8(patched(offByOne)), 0, r.name + ": nonzero initial checksum");
 }
 checks++;
 const refs = roms.filter(r => isCrankReferenceRom(r.b));

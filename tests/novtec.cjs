@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
 const {chromium} = require("playwright-core");
-const [romDir, ...editors] = process.argv.slice(2);
+const [romDir = path.resolve(__dirname, "../../ROM"), ...editors] = process.argv.slice(2);
 if (!editors.length) editors.push(path.join(__dirname, "../index.html"));
 
 // expected board for the non-P13 samples; every other file in the folder must be a P13 with VTEC and knock control

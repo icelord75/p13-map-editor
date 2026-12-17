@@ -1,3 +1,4 @@
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
@@ -9,7 +10,7 @@ const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\
 const slice=html.slice(html.indexOf("function okiSlice("),html.indexOf("function okiOxygen("));
 const [run,okiSlice]=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+helper("rd")+physics+cpuCode+slice+
   "\n[resetDriveEngine,okiSlice]",{_t:s=>s});
-const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
+const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
 const pulsesOf=run=>Array.from(run.crank.outputs).filter(e=>e.kind==="injectEnd");
 const sparksOf=run=>Array.from(run.crank.outputs).filter(e=>e.kind==="spark");
@@ -167,11 +168,11 @@ assert.equal(restarted.m[0xd4],0x63);
 assert.equal(restarted.crank.teeth.at(-1).rpm,teeth.at(-1).rpm);
 console.log("PASS ROM N → 1 → 2 with wheel load, stall, repeat from RESET");
 
-const images=fs.readdirSync(process.argv[2]).filter(file=>/p13.*\.bin$/i.test(file));
+const images=fs.readdirSync(testRomDir).filter(file=>/p13.*\.bin$/i.test(file));
 assert.equal(images.length,12);
 const angles=[];
 for(const file of images){
-  const image=fs.readFileSync(path.join(process.argv[2],file));
+  const image=fs.readFileSync(path.join(testRomDir,file));
   const imageRun=file==="P13.bin"?cpu:run(image);
   checkSynchronizedRun(imageRun,file);
   // The ignition angle 02B8 = base 02AA + signed corrections (EXTND), clamped to 0…FFh.

@@ -1,3 +1,4 @@
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const {chromium}=require("playwright-core");
 (async()=>{
@@ -8,7 +9,7 @@ const {chromium}=require("playwright-core");
   await p.route(/^https?:/,r=>r.abort());
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);
   p.setDefaultTimeout(4500);
-  await p.setInputFiles("#fileIn",path.join(process.argv[2],"P13.bin"));
+  await p.setInputFiles("#fileIn",path.join(testRomDir,"P13.bin"));
   await p.waitForFunction(()=>S.name==="P13.bin");
   const report=await p.evaluate(()=>{
     const out=[],check=(ok,msg)=>{if(!ok)throw Error(msg)};

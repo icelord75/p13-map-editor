@@ -1,3 +1,4 @@
+import {fileURLToPath} from "node:url";
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ const {step,start,defaults,cfg}=vm.runInNewContext(
   block('function bootCurve(','function bootRun(')+block('// P13 charging','function setupAlternator(')+
   '({step:idleLoadStep,start:altStart,defaults:ALT_DEFAULT,cfg:idleConfig})',
   {rd:(b,a,w)=>w===2?b.readUInt16LE(a):b[a],_t:(s,...a)=>s.replace(/\{(\d+)\}/g,(m,i)=>String(a[i]))});
-const dir=process.argv[2],files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n)).sort();
+const dir=process.argv[2] || fileURLToPath(new URL("../../ROM/", import.meta.url)),files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n)).sort();
 assert.equal(files.length,12);
 console.log('rom,step,ac,ps,eld,2F7,2F8,clutch,244_signed,24A,284,26A,252,254,29F,23C,26E');
 for(const name of files){

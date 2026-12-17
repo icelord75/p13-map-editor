@@ -1,7 +1,8 @@
 // NODE_PATH=... CHROMIUM=... node tests/dtc.cjs ../ROM
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {chromium}=require("playwright-core");
-const dir=process.argv[2];
+const dir=testRomDir;
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
  try{

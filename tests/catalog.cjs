@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
 const {chromium} = require("playwright-core");
-const [romDir, ...editors] = process.argv.slice(2);
+const [romDir = path.resolve(__dirname, "../../ROM"), ...editors] = process.argv.slice(2);
 const X2 = [0x507E, 0x5800, 0x51B9, 0x51BA, 0x51BD, 0x51BE];
 if (!editors.length) editors.push(path.join(__dirname, "../index.html"));
 

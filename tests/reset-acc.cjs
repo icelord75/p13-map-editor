@@ -2,6 +2,7 @@
 // limits 3FED…403A: CLR A; MOVB ACCH,#52h; MUL gives base x 0.64, MOVB ACCH,#80h/#99h; MUL gives
 // base x 1.0/1.2 (the integral 0254 limits). The interpreter must see such a write in A.
 // Run: node tests/reset-acc.cjs ../ROM   (about 10 s)
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
@@ -15,7 +16,7 @@ const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\
   return html.slice(i,html[e-1]==="}"?e+1:html.indexOf("\n}\n",i)+3);};
 const ctx={_t:s=>s};
 const run=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",ctx);
-const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
+const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 
 // MOVB ACCH,#imm (C5 07 98 imm) at these addresses runs with DD = 1 in P13.bin.
 const movAcch={0x3ff1:0x25,0x3ffb:0x52,0x401f:0x80,0x4026:0x99};

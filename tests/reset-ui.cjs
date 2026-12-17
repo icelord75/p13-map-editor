@@ -1,3 +1,4 @@
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const {chromium}=require("playwright-core"),assert=require("node:assert/strict"),path=require("node:path");
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
@@ -7,7 +8,7 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
   p.setDefaultTimeout(4500);
   await p.route(/^https?:/,r=>r.abort());
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);
-  await p.setInputFiles("#fileIn",path.join(process.argv[2],"P13.bin"));
+  await p.setInputFiles("#fileIn",path.join(testRomDir,"P13.bin"));
   await p.click("#bench");await p.click("#resetLab summary");
   await p.waitForFunction(()=>document.querySelector("#resetLab pre").textContent.length>0);
   const event=k=>p.click('[data-event="'+k+'"]'),out=()=>p.innerText("#resetLab pre");
@@ -34,7 +35,7 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
   await p.selectOption("#bootInputs","high");assert.match(await out(),/3D \/ CF · TMR3 = 9FF6/);
   assert.ok(await p.isEnabled("#cpuDrive"));
   await p.keyboard.press("Escape");
-  await p.setInputFiles("#fileIn",path.join(process.argv[2],"P13.bin"));
+  await p.setInputFiles("#fileIn",path.join(testRomDir,"P13.bin"));
   await p.waitForFunction(()=>document.querySelector("#fname").textContent==="P13.bin");
   await p.click("#bench");
   await p.click("#resetLab summary");

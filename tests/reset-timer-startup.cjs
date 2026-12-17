@@ -1,9 +1,10 @@
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
 const boot=vm.runInNewContext(html.slice(html.indexOf("function resetInputCodes("),
   html.indexOf("function setupResetLab("))+"\nresetToFirstT3",{_t:s=>s});
-const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
+const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 for(const ticks of [64,8192,16384]){
   const cpu=boot(rom,ticks);
   const event=cpu.firstT3;

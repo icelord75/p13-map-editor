@@ -1,3 +1,4 @@
+import {fileURLToPath} from "node:url";
 // node tests/cylinder-phases.mjs ../ROM > /tmp/phases.csv
 // Reference: one opportunity per 12-index window. A released latch stays
 // closed until the next window. Windows start six indices apart.
@@ -13,7 +14,7 @@ function block(start,end){
 }
 const {cycle,defaults}=vm.runInNewContext(block("function dtcCurve(","function dtcEffects(")+
  block("// ISR experiment.","function setupCylinders(")+";({cycle:cylCycle,defaults:CYL_DEFAULT})",{_t:(s,...a)=>s.replace(/\{(\d+)\}/g,(m,i)=>String(a[i]))});
-const dir=process.argv[2];
+const dir=process.argv[2] || fileURLToPath(new URL("../../ROM/", import.meta.url));
 const files=fs.readdirSync(dir).filter(f=>/13.*\.bin$/i.test(f));
 assert.equal(files.length,12);
 const patterns=[];

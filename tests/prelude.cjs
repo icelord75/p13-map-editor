@@ -1,3 +1,4 @@
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const {chromium}=require("playwright-core");
 (async()=>{
@@ -8,7 +9,7 @@ const {chromium}=require("playwright-core");
   await p.route(/^https?:/,r=>r.abort());
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);
   p.setDefaultTimeout(4500);
-  const dir=process.argv[2],files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n));
+  const dir=testRomDir,files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n));
   assert.equal(files.length,12);
   for(const name of files){
    await p.setInputFiles("#fileIn",path.join(dir,name));

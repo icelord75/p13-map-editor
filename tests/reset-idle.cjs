@@ -1,5 +1,6 @@
 // Long ROM runs (tens of seconds of model time): the ROM idle control holds the idle by itself.
 // One instruction = 1 µs, so these runs take about a minute of compute together.
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
@@ -8,7 +9,7 @@ const cpuCode=html.slice(html.indexOf("function resetInputCodes("),html.indexOf(
 const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\n",i);
   return html.slice(i,html[e-1]==="}"?e+1:html.indexOf("\n}\n",i)+3);};
 const run=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",{_t:s=>s});
-const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
+const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
 const framesOf=cpu=>Array.from(cpu.crank.torqueFrames).filter(frame=>frame.rom&&frame.started);
 // 20 frames of 50 ms = 1 s.
@@ -101,7 +102,7 @@ console.log("PASS A/C at idle: clutch on, EACV",before.at(-1).rom.eacv,"→ relo
 // 4. Tuned images for comparison: Ab0VE and FAST-TRACK zero the ECT thresholds of the O2 loop admission
 // table 523F…5246 (ba 00 a9 00 ba 00 a9 00; stock ba 28 a9 4f ba 2e a9 5a), so the loop never closes, the multiplier stays at 8000h and 030E keeps its reset value 0600h.
 for(const file of ["Ab0VE_P13.bin","H22A_P13_FAST-TRACK_TUNE_RACING.bin"]){
-  const image=fs.readFileSync(path.join(process.argv[2],file));
+  const image=fs.readFileSync(path.join(testRomDir,file));
   assert.ok([0x5240,0x5242,0x5244,0x5246].every(a=>image[a]===0),file);
   const tuned=run(image,{edges:2500}),frames=framesOf(tuned);
   assert.ok(!tuned.crank.stopped,file);

@@ -1,9 +1,10 @@
+const testRomDir = process.argv[2] || require("node:path").resolve(__dirname, "../../ROM");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
 const source=html.slice(html.indexOf("function resetInputCodes("),html.indexOf("function setupResetLab("));
 const boot=vm.runInNewContext(source+"\nresetCrankEngine",{_t:s=>s});
-const rom=fs.readFileSync(path.join(process.argv[2],"P13.bin"));
+const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 
 for(const scenario of [{rpm:300},{rpm:600},{rpm:300,omitCyp:true}]){
   const cpu=boot(rom,scenario),crank=cpu.crank;
@@ -146,7 +147,7 @@ for(const rpm of [200,300]){
   assert.equal(stock.m[0x11f]&4,0);
   console.log("PASS stock P13: no injector circuit check (JDM variants 5/6)");
 }
-const tuned=fs.readFileSync(path.join(process.argv[2],"Ab0VE_P13.bin"));
+const tuned=fs.readFileSync(path.join(testRomDir,"Ab0VE_P13.bin"));
 const feedbackRun=(rpm,feedback)=>boot(tuned,{
   rpm,verifyRevolutions:true,edges:144,injectorDiagnosticProfile:true,feedback
 });
