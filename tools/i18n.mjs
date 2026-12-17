@@ -172,7 +172,8 @@ function cmdBuild(){
   let s=fs.readFileSync(HTML,"utf8");
   const en=readEn(), keep={};
   for(const [k,v] of Object.entries(en)) if(v) keep[k]=v;
-  const json=JSON.stringify(keep).replace(/<\/(script)/gi,"<\\/$1").replace(/<!--/g,"<\\!--").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
+  // one key per line: a changed translation is a one-line diff
+  const json=("{\n"+Object.entries(keep).map(([k,v])=>JSON.stringify(k)+":"+JSON.stringify(v)).join(",\n")+"\n}").replace(/<\/(script)/gi,"<\\/$1").replace(/<!--/g,"<\\!--").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
   const block=`<script id="i18n-en">const I18N_EN=${json};</script>\n`;
   const re=/<script id="i18n-en">[\s\S]*?<\/script>\n/;
   s=re.test(s)?s.replace(re,()=>block):s.replace("<script>\n",()=>block+"<script>\n");
