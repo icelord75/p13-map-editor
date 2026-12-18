@@ -39,7 +39,7 @@ async function check(browser, editor) {
     assert.equal(await page.evaluate(() => S.kind), "P0L", name);
     const g10 = name.includes("G10") ? 1 : 0;
     const cat = await page.evaluate(() => CATALOG.map(t => ({id: t.id, a: t.a, n: t.n, p13: t.p13a, bytes: t.bytes || null})));
-    assert.equal(cat.length, 157, name + ": 13 main maps + 144 calibrations");
+    assert.equal(cat.length, 159, name + ": 13 main maps + 146 calibrations");
     for (const id of MAIN) assert(cat.some(t => t.id === id && t.p13 === t.a), name + " " + id);
     // no high-cam table; "hi" on a point table (5094, 50B0) means high load and is kept, on a row or map it would mean the empty axis 0x6028
     assert.equal(await page.evaluate(() => CATALOG.filter(t => t.feat || HICAM.has(String(t.p13a.toString(16).toUpperCase().padStart(4, "0"))) || (t.hi && ["row", "grid", "grid11"].includes(t.f))).length), 0);
@@ -60,7 +60,15 @@ async function check(browser, editor) {
     assert(!cat.some(t => t.p13 === 0x51F9), name + ": no counterpart of 0x51F9 in P0L");
     assert.equal(cat.find(t => t.p13 === 0x5413).n, 20, name + ": coding-step table one word shorter");
     const pills = await page.locator("#pills .pill").allInnerTexts();
-    assert(pills.includes("P0L · без VTEC"), name + ": " + pills.join(" | "));
+    assert(pills.includes("P0L · без VTEC · без контроля детонации"), name + ": " + pills.join(" | "));
+    // board coding: 5-byte variants (G50 0x7E10 ×16, G10 0x7B50 ×32), stock coding allows one variant (G50 7, G10 15)
+    const bi = await page.evaluate(() => { const b = boardInfo(S.cur); return {v: b.variants, vtec: b.vtec, knock: b.knock, cfg: b.cfg}; });
+    assert.deepEqual(bi, {v: [g10 ? 15 : 7], vtec: false, knock: false, cfg: g10 ? 0x7B50 : 0x7E10}, name);
+    assert.equal(cat.find(t => t.p13 === 0x6CFF).n, g10 ? 160 : 80, name + ": variant table size");
+    assert.equal(cat.find(t => t.p13 === 0x6D56).a, 0x7E62, name);
+    // forced variant through 0x7FF1 = 0, 0x7FF2; a VTEC variant (byte 3 bit 0) turns VTEC on
+    const forced = await page.evaluate(([cfg]) => { const b = S.cur.slice(); b[0x7FF1] = 0; b[0x7FF2] = 3; b[cfg + 5 * 3 + 3] |= 1; const x = boardInfo(b); return [x.variants, x.vtec]; }, [bi.cfg]);
+    assert.deepEqual(forced, [[3], true], name + ": 0x7FF2 variant");
     assert(pills.includes("сумма OK"), name);
     for (const id of ["faults", "bench", "passport", "liveBtn"]) assert(await page.locator("#" + id).isDisabled(), name + " " + id);
     assert(!await page.locator("#ecuBtn").isDisabled(), name + ": ECU port stays");

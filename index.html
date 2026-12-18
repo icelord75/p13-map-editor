@@ -1082,6 +1082,9 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "У P0L четыре таблицы по ECT для прогревочного обогащения (0x142–0x145 = 0x17A–0x17D у P13); таблицы для 0x17E (0x51F9) у P0L нет. ":"P0L has four ECT tables for warm-up enrichment (0x142–0x145 = 0x17A–0x17D on P13); P0L has no table for 0x17E (0x51F9). ",
 "У P0L две таблицы по IAT стоят в обратном порядке: эта (большая нагрузка, r3) — 0x56CE, таблица малой нагрузки — 0x56C4. ":"On P0L the two IAT tables are in reverse order: this one (high load, r3) is 0x56CE, the low-load table is 0x56C4. ",
 "У P0L две таблицы по IAT стоят в обратном порядке: эта (малая нагрузка, r2) — 0x56C4, таблица большой нагрузки — 0x56CE. ":"On P0L the two IAT tables are in reverse order: this one (low load, r2) is 0x56C4, the high-load table is 0x56CE. ",
+"Варианты конфигурации ECU (по 5 байт)":"ECU configuration variants (5 bytes each)",
+"P0L: {0} вариантов по 5 байт (у P13 — по 4 байта в 0x6CFF). Код 0x0EB0–0x0F98 (G50): байт 1 & AFh → 0x221, байт 2 & 5Dh → 0x222 (бит 0 — МКПП/АКПП со входа или из 0x7FF3), байт 3 & 7 → 0x223 (бит 0 — VTEC, как 0x221.0 у P13), байт 4 & BFh → 0x224. Номер варианта выбирает таблица 0x7E62 по кодирующим входам или 0x7FF2, если 0x7FF1 = 0. Стоковая кодировка допускает один вариант: G50 — 7, G10 — 15, оба без VTEC":"P0L: {0} variants of 5 bytes (P13: 4 bytes at 0x6CFF). Code 0x0EB0–0x0F98 (G50): byte 1 & AFh → 0x221, byte 2 & 5Dh → 0x222 (bit 0 = M/T or A/T from the input or from 0x7FF3), byte 3 & 7 → 0x223 (bit 0 = VTEC, like 0x221.0 on P13), byte 4 & BFh → 0x224. The variant number comes from table 0x7E62 by the coding inputs, or from 0x7FF2 if 0x7FF1 = 0. The stock coding allows one variant: G50 7, G10 15, both without VTEC",
+"P0L: устроена как у P13 (номер = 5·k1 + k2 по двум кодирующим входам АЦП, 5 ступеней), сток допускает только комбинацию (5 В, 3.75 В): G50 → вариант 7, G10 → вариант 15. Если 0x7FF1 = 0, таблица не используется: номер варианта берётся из 0x7FF2":"P0L: same layout as P13 (number = 5·k1 + k2 from two ADC coding inputs, 5 levels); stock allows only the combination (5 V, 3.75 V): G50 → variant 7, G10 → variant 15. If 0x7FF1 = 0 the table is not used: the variant number comes from 0x7FF2",
 "P0L: адрес 0x{0}, у P13 — 0x{1}. ":"P0L: address 0x{0}, on P13 0x{1}. ",
 "Код P0L, как и P13, читает эту таблицу по индексу от начала группы; место — по началу группы и тому же размеру группы. ":"Like P13, the P0L code reads this table by an index from the group start; placed by the group start and the same group size. ",
 "Обращение кода P0L к таблице сопоставлено с P13 по дизассемблеру. ":"The P0L code that reads this table is matched with P13 in the disassembly. ",
@@ -1134,12 +1137,11 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "сумма {0}":"checksum {0}",
 "Будет исправлена при скачивании через байт 0x3A":"Will be fixed on download via byte 0x3A",
 "ECU с включённой проверкой не запустится (код 4B)":"An ECU with the check enabled will not start (code 4B)",
-"P0L · без VTEC":"P0L · no VTEC",
-"Прошивка P0L (Accord F20): показаны основные карты 0x6000–0x67FF. Таблицы высоких кулачков пустые (FF). Быстрые настройки, «Неисправности», «Эмулятор», «Паспорт», Live и симуляции кода P13 для P0L пока недоступны.":"P0L ROM (Accord F20): the main maps 0x6000–0x67FF are shown. The high cam tables are empty (FF). Quick settings, Faults, Emulator, Passport, Live and the P13 code simulations are not available for P0L yet.",
-"плата: несколько моделей":"board: several models",
-"плата":"board",
 "без VTEC":"no VTEC",
 "без контроля детонации":"no knock control",
+"Прошивка P0L (Accord F20). Допустимые варианты платы (0x{0}, по 5 байт): {1}; VTEC — бит 0 байта 3. Контроля детонации в коде P0L нет. Таблицы высоких кулачков пустые (FF). Быстрые настройки, «Неисправности», «Эмулятор», «Паспорт», Live и симуляции кода P13 для P0L пока недоступны.":"P0L ROM (Accord F20). Allowed board variants (0x{0}, 5 bytes each): {1}; VTEC is bit 0 of byte 3. The P0L code has no knock control. The high cam tables are empty (FF). Quick settings, Faults, Emulator, Passport, Live and the P13 code simulations are not available for P0L yet.",
+"плата: несколько моделей":"board: several models",
+"плата":"board",
 "Допустимые варианты платы (0x6CFF): {0}. Модель — байт 0 варианта, VTEC и контроль детонации — биты 0 и 1 байта 3":"Allowed board variants (0x6CFF): {0}. Model is byte 0 of the variant; VTEC and knock control are bits 0 and 1 of byte 3",
 "проверка суммы ECU выкл.":"ECU checksum check off",
 "проверка суммы ECU: частично":"ECU checksum check: partial",
@@ -3739,14 +3741,24 @@ function cfgVariants(buf,bit,offset=2){
 const BOARD_MODEL = {2:"P13", 3:"P14", 4:"P39"};
 const CFG_VARIANTS = (SPD.idx-SPD.cfg)>>2;
 function boardInfo(buf){
-  // P0L: one rpm axis, the high-cam tables are FF; its board-variant table (0x7E10) is not mapped yet
-  if(romKind(buf)==="P0L") return {variants:[], models:1, model:"P0L", vtec:false, knock:true, p0l:true};
+  if(romKind(buf)==="P0L") return p0lBoard(buf);
   const vs=boardVariants(buf);
   const e=vs.map(v=>buf.slice(SPD.cfg+4*v,SPD.cfg+4*v+4));
   const b0=new Set(e.map(x=>x[0]));
   // unknown coding -> assume the hardware is there, so nothing gets hidden by mistake
   return { variants:vs, models:b0.size, model: b0.size===1 ? BOARD_MODEL[[...b0][0]]||null : null,
     vtec: !e.length || e.some(x=>x[3]&1), knock: !e.length || e.some(x=>x[3]&2) };
+}
+// P0L board coding (code 0x0EB0–0x0F98 in G50): 5-byte variants at 0x7E10 (G50, 16) / 0x7B50 (G10, 32), the same
+// "input code → variant" table 0x7E62 (number = 5·k1 + k2) and the same 0x7FF1/0x7FF2 override. Byte 1 & AFh → 0x221,
+// byte 2 & 5Dh (+ M/T–A/T bit) → 0x222, byte 3 & 7 → 0x223, byte 4 & BFh → 0x224. 0x223.0 is VTEC (codes 21/22, as 0x221.0
+// on P13); 0x223.1 is never read and the knock retard block of P13 (0x261C) has no counterpart: no knock control.
+const P0L_CFG = {G50:{a:0x7E10,n:16}, G10:{a:0x7B50,n:32}, idx:0x7E62, idxN:25};
+function p0lBoard(buf){
+  const c=P0L_CFG[p0lBuild(buf)];
+  const raw=buf[0x7FF1]===0 ? [buf[0x7FF2]&0x3F] : [...new Set(Array.from(buf.slice(P0L_CFG.idx,P0L_CFG.idx+P0L_CFG.idxN)).filter(v=>v!==0xFF).map(v=>v&0x3F))];
+  const vs=raw.filter(v=>v<c.n).sort((a,b)=>a-b), e=vs.map(v=>buf.slice(c.a+5*v,c.a+5*v+5));
+  return {variants:vs, models:1, model:"P0L", vtec:e.some(x=>x[3]&1), knock:false, p0l:true, cfg:c.a, stride:5};
 }
 // tables the code reads only with VTEC on (high-cam row, VTEC thresholds); a board without VTEC never reaches them
 const HICAM = new Set(["35CA","510A","511E","517B","53DB","53F3","540B","540F","563C","56B6","5722","5827","6028","6082","6096",
@@ -4449,7 +4461,8 @@ const P0L_ADDR = {
   "5745":0x5E5C,"574E":0x7E7F,"577F":0x7EB0,"57C3":0x5E6C,"5800":0x56C1,"5803":0x56CE,"580D":0x56C4,"6902":0x5CA6,
   "6911":0x58B7,"6937":0x58DD,"694B":0x59C3,"69E6":0x59D8,"69F4":0x5BE3,"6A2A":0x5A1F,"6A3A":0x5E84,"6A4B":0x5681,
   "6A4F":0x6820,"6ACF":0x7BF0,"6BCF":0x7CF0,"6C4F":0x7D70,"6C5F":0x7D80,"6C6F":0x7D90,"6C7F":0x7DA0,"6C8F":0x7DB0,
-  "6C9F":0x7DC0,"7FF0":0x7FF0
+  "6C9F":0x7DC0,"7FF0":0x7FF0,
+  "6CFF":0x7E10,"6D56":0x7E62
 };
 // ΔTPS sub-tables: read by an index from the group start (0x5979 / 0x5997 in P0L, 0x5310 / 0x532E in P13), no own reference
 const P0L_INFERRED = new Set(["5316","531C","5322","5328","5334","533A","5340"]);
@@ -4464,7 +4477,14 @@ const P0L_EXTRA2 = {
   "580D":_t("У P0L две таблицы по IAT стоят в обратном порядке: эта (малая нагрузка, r2) — 0x56C4, таблица большой нагрузки — 0x56CE. "),
 };
 // P0L-G10: the same tables, except these G50 addresses
-const P0L_G10 = {0x0BBB:0x0BCD,0x0BC0:0x0BD2,0x2BE3:0x2C6B,0x2BEB:0x2C73,0x5E4D:0x5E57,0x5E51:0x5E5B,0x5E56:0x5E64,0x5E5C:0x5E6A,0x5E6C:0x5E76,0x5E84:0x5E8E};
+const P0L_G10 = {0x7E10:0x7B50,0x0BBB:0x0BCD,0x0BC0:0x0BD2,0x2BE3:0x2C6B,0x2BEB:0x2C73,0x5E4D:0x5E57,0x5E51:0x5E5B,0x5E56:0x5E64,0x5E5C:0x5E6A,0x5E6C:0x5E76,0x5E84:0x5E8E};
+// P0L tables with their own layout: text and size of their own, not the P13 ones
+const P0L_OWN = {
+  "6CFF": g10 => ({n:5*P0L_CFG[g10?"G10":"G50"].n, c:"✔", t:_t("Варианты конфигурации ECU (по 5 байт)"),
+    d:_t("P0L: {0} вариантов по 5 байт (у P13 — по 4 байта в 0x6CFF). Код 0x0EB0–0x0F98 (G50): байт 1 & AFh → 0x221, байт 2 & 5Dh → 0x222 (бит 0 — МКПП/АКПП со входа или из 0x7FF3), байт 3 & 7 → 0x223 (бит 0 — VTEC, как 0x221.0 у P13), байт 4 & BFh → 0x224. Номер варианта выбирает таблица 0x7E62 по кодирующим входам или 0x7FF2, если 0x7FF1 = 0. Стоковая кодировка допускает один вариант: G50 — 7, G10 — 15, оба без VTEC",P0L_CFG[g10?"G10":"G50"].n)}),
+  "6D56": () => ({n:25, c:"✔", t:_t("Таблица «код входа → номер варианта» (0xFF = недопустимо → останов с кодом 0x56)"),
+    d:_t("P0L: устроена как у P13 (номер = 5·k1 + k2 по двум кодирующим входам АЦП, 5 ступеней), сток допускает только комбинацию (5 В, 3.75 В): G50 → вариант 7, G10 → вариант 15. Если 0x7FF1 = 0, таблица не используется: номер варианта берётся из 0x7FF2")}),
+};
 const P0L_MAIN = ["6000","6050","605A","606E","60AA","623A","62A8","63F2","63F8","64C0","652E","6740","67AE"];
 function p0lCatalog(g10){
   const out=[];
@@ -4472,6 +4492,7 @@ function p0lCatalog(g10){
     if(P0L_MAIN.includes(t.id)){ out.push({...t, p13a:t.a, t:P0L_TITLES[t.id]||t.t, d:P0L_NOTE+t.d+(P0L_EXTRA[t.id]||"")}); continue; }
     const a0=P0L_ADDR[t.id]; if(a0==null||HICAM.has(t.id)) continue; // high-cam tables: read only with VTEC
     const a=g10&&P0L_G10[a0]!=null?P0L_G10[a0]:a0, id=a.toString(16).toUpperCase().padStart(4,"0");
+    if(P0L_OWN[t.id]){ const o=P0L_OWN[t.id](g10); out.push({...t, a, id, p13a:t.a, ...o}); continue; }
     out.push({...t, a, id, p13a:t.a, n:P0L_N[t.id]??t.n, c:P0L_INFERRED.has(t.id)?"~":t.c, bytes:t.bytes?t.bytes.map(x=>x-t.a+a):t.bytes,
       d:_t("P0L: адрес 0x{0}, у P13 — 0x{1}. ",id,t.id)+(P0L_INFERRED.has(t.id)?_t("Код P0L, как и P13, читает эту таблицу по индексу от начала группы; место — по началу группы и тому же размеру группы. "):_t("Обращение кода P0L к таблице сопоставлено с P13 по дизассемблеру. "))+(P0L_EXTRA2[t.id]||"")+_t("Подробности ниже — по коду P13; адреса RAM у P0L другие. ")+t.d});
   }
@@ -5179,7 +5200,8 @@ function renderHeader(){
     if(ck===0) pill(_t("сумма OK"),"ok",_t("Сумма всех байт по модулю 256 равна 0"));
     else pill(_t(`сумма {0}`,hex(ck,2)), S.fixCk?"chg":"bad", S.fixCk?_t("Будет исправлена при скачивании через байт 0x3A"):_t("ECU с включённой проверкой не запустится (код 4B)"));
     const bi=boardInfo(S.cur);
-    if(bi.p0l) pill(_t("P0L · без VTEC"),"",_t("Прошивка P0L (Accord F20): показаны основные карты 0x6000–0x67FF. Таблицы высоких кулачков пустые (FF). Быстрые настройки, «Неисправности», «Эмулятор», «Паспорт», Live и симуляции кода P13 для P0L пока недоступны."));
+    if(bi.p0l) pill(["P0L", !bi.vtec&&_t("без VTEC"), !bi.knock&&_t("без контроля детонации")].filter(Boolean).join(" · "),"",
+      _t("Прошивка P0L (Accord F20). Допустимые варианты платы (0x{0}, по 5 байт): {1}; VTEC — бит 0 байта 3. Контроля детонации в коде P0L нет. Таблицы высоких кулачков пустые (FF). Быстрые настройки, «Неисправности», «Эмулятор», «Паспорт», Live и симуляции кода P13 для P0L пока недоступны.",hex(bi.cfg),bi.variants.join(", ")||"—"));
     else if(bi.model || bi.models>1 || !bi.vtec || !bi.knock) pill([bi.model||(bi.models>1?_t("плата: несколько моделей"):_t("плата")), !bi.vtec&&_t("без VTEC"), !bi.knock&&_t("без контроля детонации")].filter(Boolean).join(" · "),"",
       _t(`Допустимые варианты платы (0x6CFF): {0}. Модель — байт 0 варианта, VTEC и контроль детонации — биты 0 и 1 байта 3`,bi.variants.join(", ")||"—"));
     const cs=crcState(S.cur);
@@ -7159,7 +7181,7 @@ function inspectRom(b){
   const warn=(a,msg)=>issues.push("0x"+hex(a)+" · "+msg);
   const sig=checkRom(b);
   if(sig)issues.push(sig);
-  if(!bi.variants.length&&!bi.p0l)warn(0x6CFF,_t("Не найден допустимый вариант платы"));
+  if(!bi.variants.length)warn(bi.cfg??0x6CFF,_t("Не найден допустимый вариант платы"));
   if(sum(b)&&!S.fixCk&&!crcState(b).allOff)warn(CKSUM_FIX,_t("Сумма не равна нулю. Автоисправление выключено"));
   for(const a of [0x6000,0x6028]){
     if(a===0x6028&&!bi.vtec)continue;
