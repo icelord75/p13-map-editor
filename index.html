@@ -316,6 +316,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 .prelude .driveRow{gap:5px}}
 /* Live */
 .liveBar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 16px;border-bottom:1px solid var(--line);background:var(--surface);font-size:13px}
+.liveBar[hidden]{display:none}
 .liveBar .lv-st{font-weight:600}
 .liveBar .ok{color:var(--good)}
 .liveBar .bad{color:var(--bad)}
@@ -349,6 +350,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
     <button class="btn" id="bench" disabled>Эмулятор</button>
     <button class="btn" id="passport" disabled>Паспорт и расчёты</button>
     <button class="btn" id="liveBtn" title="Подключить P13Live или Moates Ostrich 2.0 по USB (Chrome, Edge)">Live</button>
+    <button class="btn" id="ecuBtn" title="Датлог по линии диагностики ЭБУ без эмулятора: адаптер USB-UART или K-line на D7, протокол как у HOPE (Chrome, Edge). Shift — выбрать порт">Порт ЭБУ</button>
     <button class="btn primary" id="saveBtn" disabled>Скачать прошивку</button>
   </div>
 </header>
@@ -2414,6 +2416,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Отменить":"Undo",
 "Повторить":"Redo",
 "Паспорт и расчёты":"Passport & tools",
+"Порт ЭБУ":"ECU port",
 "Скачать прошивку":"Download ROM",
 "Основные":"Main",
 "Изменённые":"Modified",
@@ -2423,6 +2426,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Закрыть":"Close",
 "Язык / Language":"Language",
 "Подключить P13Live или Moates Ostrich 2.0 по USB (Chrome, Edge)":"Connect P13Live or a Moates Ostrich 2.0 over USB (Chrome, Edge)",
+"Датлог по линии диагностики ЭБУ без эмулятора: адаптер USB-UART или K-line на D7, протокол как у HOPE (Chrome, Edge). Shift — выбрать порт":"Datalog over the ECU diagnostic line without an emulator: a USB-UART or K-line adapter on D7, the same protocol as HOPE (Chrome, Edge). Shift: choose the port",
 "Список таблиц":"Table list",
 "Поиск: адрес или название (например 63F8, VTEC)":"Search: address or name (e.g. 63F8, VTEC)"
 };</script>
@@ -11674,11 +11678,13 @@ function ecuRecord(){
 function renderLiveBar(){
   const bar=$("#liveBar"); if(!bar) return;
   $("#liveBtn").classList.toggle("primary",LV.state==="live");
-  if(LV.state==="off" && !LV.ecu.run){ bar.hidden=true; bar.innerHTML=""; bar.dataset.html=""; return; }
+  $("#ecuBtn").classList.toggle("primary",LV.ecu.run);
+  // the ECU port alone (button «Порт ЭБУ») keeps the bar for its baud and echo settings
+  if(LV.state==="off" && !LV.ecu.run && !LV.ecuBar){ bar.hidden=true; bar.innerHTML=""; bar.dataset.html=""; return; }
   bar.hidden=false;
   const s=LV.sess, h=[];
   const st={off:_t("Эмулятор не подключён"),connecting:LV.msg,live:_t("Live: правки сразу уходят в эмулятор"),diff:_t("Образ в эмуляторе отличается от файла"),error:_t("Ошибка связи: ")+LV.msg}[LV.state];
-  h.push(`<span class="lv-st ${LV.state==="live"?"ok":LV.state==="error"?"bad":LV.state==="diff"?"warn":""}">${esc(st)}</span>`);
+  if(LV.state!=="off" || !LV.ecuBar) h.push(`<span class="lv-st ${LV.state==="live"?"ok":LV.state==="error"?"bad":LV.state==="diff"?"warn":""}">${esc(st)}</span>`);
   if(s){
     const i=s.info, bits=[s.fw, _t(`банк {0}`,s.bank)];
     if(s.kind==="p13live"){
@@ -11954,7 +11960,8 @@ $("#liveBar").addEventListener("change",e=>{
   const b=e.target.closest("[data-lv]");
   if(b&&b.tagName!=="BUTTON") liveAction(b.dataset.lv,b);
 });
-if(!liveOk()) $("#liveBtn").title=_t("Live нужен Chrome или Edge: в этом браузере нет Web Serial");
+$("#ecuBtn").onclick=e=>{ LV.ecuBar=true; LV.ecuPick=e.shiftKey; renderLiveBar(); ecuConnect(); };
+if(!liveOk()) $("#liveBtn").title=$("#ecuBtn").title=_t("Live нужен Chrome или Edge: в этом браузере нет Web Serial");
 $("#q").oninput=e=>{ S.q=e.target.value; renderList(); };
 $("#expAll").onclick=()=>{ S.collapsed.clear(); saveCollapsed(); renderList(); };
 $("#colAll").onclick=()=>{ for(const t of CATALOG) S.collapsed.add(t.lg); saveCollapsed(); renderList(); };

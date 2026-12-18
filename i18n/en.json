@@ -2040,6 +2040,7 @@
  "Отменить": "Undo",
  "Повторить": "Redo",
  "Паспорт и расчёты": "Passport & tools",
+ "Порт ЭБУ": "ECU port",
  "Скачать прошивку": "Download ROM",
  "Основные": "Main",
  "Изменённые": "Modified",
@@ -2049,6 +2050,7 @@
  "Закрыть": "Close",
  "Язык / Language": "Language",
  "Подключить P13Live или Moates Ostrich 2.0 по USB (Chrome, Edge)": "Connect P13Live or a Moates Ostrich 2.0 over USB (Chrome, Edge)",
+ "Датлог по линии диагностики ЭБУ без эмулятора: адаптер USB-UART или K-line на D7, протокол как у HOPE (Chrome, Edge). Shift — выбрать порт": "Datalog over the ECU diagnostic line without an emulator: a USB-UART or K-line adapter on D7, the same protocol as HOPE (Chrome, Edge). Shift: choose the port",
  "Список таблиц": "Table list",
  "Поиск: адрес или название (например 63F8, VTEC)": "Search: address or name (e.g. 63F8, VTEC)"
 }
