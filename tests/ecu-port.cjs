@@ -11,6 +11,8 @@ const FAKE_ECU = () => {
   window.__reqs = 0;
   class EcuPort {
     async open({baudRate}) {
+      window.__opens = (window.__opens || 0) + 1;
+      if (window.__busy) { await new Promise(r => setTimeout(r, 300)); throw new DOMException("Failed to open serial port.", "NetworkError"); }
       window.__baud = baudRate; let rx;
       this.readable = new ReadableStream({start: c => { rx = c; }});
       let buf = [];
@@ -75,7 +77,21 @@ const FAKE_ECU = () => {
   await p.click("#ecuBtn");
   await p.waitForFunction(()=>!LV.ecu.run);
 
+  // 3. busy port (HOPE holds it): one open for a double click, a clear message, the chooser next time
+  await p.evaluate(()=>{window.__busy=true;window.__opens=0;window.__asked=0;
+    const s=navigator.serial,rq=s.requestPort;Object.defineProperty(Navigator.prototype,"serial",{configurable:true,get:()=>({getPorts:s.getPorts,requestPort:async()=>{window.__asked++;return rq()}})})});
+  await p.click("#ecuBtn"); await p.click("#ecuBtn");
+  await p.waitForFunction(()=>/закройте HOPE/.test(document.body.innerText));
+  assert.equal(await p.evaluate(()=>window.__opens),1);
+  assert.equal(await p.evaluate(()=>window.__asked),0);   // the remembered port was tried first
+  await p.evaluate(()=>{window.__busy=false});
+  await p.click("#ecuBtn");
+  await p.waitForFunction(()=>LV.ecu.run&&LV.ecu.n>=2);
+  assert.equal(await p.evaluate(()=>window.__asked),1);   // after a failure the chooser opens
+  await p.click("#ecuBtn");
+  await p.waitForFunction(()=>!LV.ecu.run);
+
   assert.deepEqual(errors,[]);
-  console.log("ecu-port: datalog without emulator, stop, baud change and restart");
+  console.log("ecu-port: datalog without emulator, stop, baud change and restart, busy port");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

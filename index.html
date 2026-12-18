@@ -2322,6 +2322,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "выкл. (работают карты LOW)":"off (LOW maps in use)",
 "По данным ЭБУ: {0} об/мин, MAP {1} кПа → нагрузка ≈{2}%; VTEC {3}":"ECU data: {0} rpm, MAP {1} kPa → load ≈{2}%; VTEC {3}",
 "Нажмите «Порт ЭБУ…» ещё раз, чтобы выбрать порт":"Press “ECU port…” again to choose the port",
+"Порт не открылся: его держит другая программа (закройте HOPE, терминал) или адаптер отключён. Следующее нажатие откроет выбор порта.":"The port did not open: another program holds it (close HOPE or a terminal) or the adapter is unplugged. The next click opens the port chooser.",
 "Лог сохранён: {0} ({1} строк)":"Log saved: {0} ({1} rows)",
 "Эмулятор не подключён":"Emulator not connected",
 "Live: правки сразу уходят в эмулятор":"Live: edits go to the emulator at once",
@@ -11609,13 +11610,17 @@ function liveTimer(){
 async function ecuConnect(){
   if(!liveOk()) return;
   const E=LV.ecu; if(E.run) return ecuStop();
+  if(E.opening) return;                    // a second click while the port opens: "A call to open() is already in progress"
+  E.opening=true;
+  const pick=LV.ecuPick||E.pickNext; E.pickNext=false;
+  let chosen=false;
   try{
     // one granted port besides the emulator (the second P13Live port) is taken as is: the ECU may be off now;
     // several are probed with a request; none, or Shift+click, opens the chooser
     let port=null;
     const cand=(await navigator.serial.getPorts()).filter(p=>p!==LV.port);
-    if(cand.length===1 && !LV.ecuPick) port=cand[0];
-    else if(cand.length>1 && !LV.ecuPick) for(const p of cand){
+    if(cand.length===1 && !pick) port=cand[0];
+    else if(cand.length>1 && !pick) for(const p of cand){
       let io;
       try{
         io=await openSerial(p,E.baud);
@@ -11626,13 +11631,19 @@ async function ecuConnect(){
       }catch(e){}
       if(io) await io.close();
     }
-    if(!port) port=await navigator.serial.requestPort();
+    if(!port){ port=await navigator.serial.requestPort(); chosen=true; }
     if(!E.io) E.io=await openSerial(port,E.baud);
     E.port=port; E.run=true; E.n=0; E.err=0; E.t0=performance.now(); E.errMsg="";
     renderLiveBar(); liveTimer(); ecuLoop();
   }catch(e){
-    if(e.name==="SecurityError") toast(_t("Нажмите «Порт ЭБУ…» ещё раз, чтобы выбрать порт")); else if(e.name!=="NotFoundError") toast(e.message);
-  }
+    if(e.name==="SecurityError") toast(_t("Нажмите «Порт ЭБУ…» ещё раз, чтобы выбрать порт"));
+    else if(e.name==="NetworkError"||e.name==="InvalidStateError"){
+      // busy (HOPE, a terminal) or unplugged; a remembered port that fails is not taken silently next time
+      if(!chosen) E.pickNext=true;
+      toast(_t("Порт не открылся: его держит другая программа (закройте HOPE, терминал) или адаптер отключён. Следующее нажатие откроет выбор порта."));
+    }
+    else if(e.name!=="NotFoundError") toast(e.message);
+  }finally{ E.opening=false; }
 }
 async function ecuStop(){
   const E=LV.ecu;

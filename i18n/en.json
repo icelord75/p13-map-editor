@@ -1946,6 +1946,7 @@
  "выкл. (работают карты LOW)": "off (LOW maps in use)",
  "По данным ЭБУ: {0} об/мин, MAP {1} кПа → нагрузка ≈{2}%; VTEC {3}": "ECU data: {0} rpm, MAP {1} kPa → load ≈{2}%; VTEC {3}",
  "Нажмите «Порт ЭБУ…» ещё раз, чтобы выбрать порт": "Press “ECU port…” again to choose the port",
+ "Порт не открылся: его держит другая программа (закройте HOPE, терминал) или адаптер отключён. Следующее нажатие откроет выбор порта.": "The port did not open: another program holds it (close HOPE or a terminal) or the adapter is unplugged. The next click opens the port chooser.",
  "Лог сохранён: {0} ({1} строк)": "Log saved: {0} ({1} rows)",
  "Эмулятор не подключён": "Emulator not connected",
  "Live: правки сразу уходят в эмулятор": "Live: edits go to the emulator at once",
