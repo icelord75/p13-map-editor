@@ -1077,6 +1077,15 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "EGR: целевой подъём клапана — АКПП":"EGR: target valve lift — A/T",
 "EGR: целевой подъём клапана — МКПП":"EGR: target valve lift — M/T",
 " Ноль угла у P0L: зона ХХ карты неровная (85…97), поэтому z = значение карты в точке тёплого ХХ (750 об/мин, MAP 28 кПа по логу P0L) − 64, сток 29.":" Timing zero on P0L: the idle area of the map is not flat (85…97), so z = map value at the warm idle point (750 rpm, MAP 28 kPa from a P0L log) − 64, stock 29.",
+"У P0L таблица короче на одно слово (20 байт): индекс ступени (k+5)·2 вместо (k+6)·2 у P13. ":"On P0L the table is one word shorter (20 bytes): step index (k+5)·2 instead of (k+6)·2 on P13. ",
+"У P0L таблица короче на одно слово (20 байт): индекс ступени (k+5)·2 вместо (k+6)·2 у P13; второго набора 0x6A9F/0x6AB7 у P0L нет. ":"On P0L the table is one word shorter (20 bytes): step index (k+5)·2 instead of (k+6)·2 on P13; P0L has no second set 0x6A9F/0x6AB7. ",
+"У P0L четыре таблицы по ECT для прогревочного обогащения (0x142–0x145 = 0x17A–0x17D у P13); таблицы для 0x17E (0x51F9) у P0L нет. ":"P0L has four ECT tables for warm-up enrichment (0x142–0x145 = 0x17A–0x17D on P13); P0L has no table for 0x17E (0x51F9). ",
+"У P0L две таблицы по IAT стоят в обратном порядке: эта (большая нагрузка, r3) — 0x56CE, таблица малой нагрузки — 0x56C4. ":"On P0L the two IAT tables are in reverse order: this one (high load, r3) is 0x56CE, the low-load table is 0x56C4. ",
+"У P0L две таблицы по IAT стоят в обратном порядке: эта (малая нагрузка, r2) — 0x56C4, таблица большой нагрузки — 0x56CE. ":"On P0L the two IAT tables are in reverse order: this one (low load, r2) is 0x56C4, the high-load table is 0x56CE. ",
+"P0L: адрес 0x{0}, у P13 — 0x{1}. ":"P0L: address 0x{0}, on P13 0x{1}. ",
+"Код P0L, как и P13, читает эту таблицу по индексу от начала группы; место — по началу группы и тому же размеру группы. ":"Like P13, the P0L code reads this table by an index from the group start; placed by the group start and the same group size. ",
+"Обращение кода P0L к таблице сопоставлено с P13 по дизассемблеру. ":"The P0L code that reads this table is matched with P13 in the disassembly. ",
+"Подробности ниже — по коду P13; адреса RAM у P0L другие. ":"The details below follow the P13 code; RAM addresses differ in P0L. ",
 "верхний":"upper",
 "нижний":"lower",
 "Нужно число: правка не применена":"A number is required: the edit was not applied",
@@ -1475,6 +1484,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 " — проверка выключена флагом":" (check disabled by flag)",
 "проверка":"check",
 "обход":"bypass",
+"P0L: проверка по флагу 0x7FF1":"P0L: check by the 0x7FF1 flag",
 "<dt>сумма байт</dt><dd>{0} {1}</dd><dt>байт 0x3A</dt><dd>{2}{3}</dd><dt>0x7FF1</dt><dd>{4}{5}</dd><dt>код</dt><dd>{6}</dd>":"<dt>byte sum</dt><dd>{0} {1}</dd><dt>byte 0x3A</dt><dd>{2}{3}</dd><dt>0x7FF1</dt><dd>{4}{5}</dd><dt>code</dt><dd>{6}</dd>",
 "<input type=\"checkbox\" id=\"fixCk\" {0}> Исправлять сумму при скачивании (байт 0x3A)":"<input type=\"checkbox\" id=\"fixCk\" {0}> Fix checksum on download (byte 0x3A)",
 "Исправить сейчас":"Fix now",
@@ -4415,8 +4425,60 @@ const P0L_TITLES = {
   "67AE":_t("EGR: целевой подъём клапана — МКПП"),
 };
 const P0L_EXTRA = {"63F8":_t(" Ноль угла у P0L: зона ХХ карты неровная (85…97), поэтому z = значение карты в точке тёплого ХХ (750 об/мин, MAP 28 кПа по логу P0L) − 64, сток 29.")};
-const CATALOG_P0L = CATALOG_P13.filter(t => ["6000","6050","605A","606E","60AA","623A","62A8","63F2","63F8","64C0","652E","6740","67AE"].includes(t.id))
-  .map(t => ({...t, t:P0L_TITLES[t.id]||t.t, d:P0L_NOTE+t.d+(P0L_EXTRA[t.id]||"")}));
+/* P0L calibrations outside the main block: P13 id → P0L-G50 address. Each was matched by aligning the P13 and P0L
+   disassemblies (RAM 0x80–0xBF normalised): the code that reads the table sits at the same place, the RAM it uses
+   agrees with the RAM map of the aligned code, the next table starts at the same distance and the x axis runs the
+   same way; repeated blocks were checked by the RAM each table writes (0x51C1…0x5207, 0x5803/0x580D). High-cam tables are
+   FF in P0L and left out. 0BBB/0BC0 (rev limiter), 2BE3/2BED (speed limiter, FF = off) are operands in the code. */
+const P0L_ADDR = {
+  "0C21":0x0BBB,"0C26":0x0BC0,"2EA4":0x2BE3,"2EAC":0x2BEB,"5000":0x5600,"502C":0x562C,"5046":0x5646,"5072":0x5672,
+  "507E":0x567E,"5082":0x5685,"5086":0x5689,"5094":0x5697,"50A2":0x56A5,"50B0":0x56B3,"50C8":0x56D8,"50DC":0x56EC,
+  "50F0":0x5700,"50FA":0x570A,"5102":0x5712,"5132":0x5742,"5146":0x5756,"515A":0x576A,"5168":0x5778,"518F":0x579F,
+  "51AC":0x57EC,"51B3":0x57F3,"51B9":0x57F9,"51BA":0x57FA,"51BD":0x57FD,"51BE":0x57FE,"51C1":0x5801,"51CF":0x580F,
+  "51DD":0x581D,"51EB":0x582B,"5207":0x5839,"5215":0x5847,"522A":0x585C,"523F":0x5871,"5243":0x5875,"5249":0x5879,
+  "5253":0x5883,"525D":0x588D,"5262":0x5892,"5267":0x5897,"5287":0x58F1,"528B":0x5904,"5297":0x5910,"52A5":0x591E,
+  "52B3":0x592C,"52C1":0x593A,"52E3":0x594C,"52EF":0x5958,"52FB":0x5964,"5310":0x5979,"5316":0x597F,"531C":0x5985,
+  "5322":0x598B,"5328":0x5991,"532E":0x5997,"5334":0x599D,"533A":0x59A3,"5340":0x59A9,"5346":0x59AF,"534A":0x59B7,
+  "5356":0x59E6,"5364":0x59F4,"5372":0x5A02,"5376":0x5A06,"537A":0x5A0A,"5393":0x5A2F,"5397":0x5A33,"53A5":0x5A41,
+  "53B3":0x5A4F,"53C1":0x5A5D,"53CF":0x5A6B,"53DB":0x5A77,"53E7":0x5A83,"53F3":0x5A8F,"53FF":0x5A9B,"5403":0x5A9F,
+  "5407":0x5AA3,"5413":0x5AAF,"542B":0x5AC3,"5443":0x5AD7,"545F":0x5AEF,"547A":0x5B0A,"5495":0x5B25,"54B0":0x5B40,
+  "54CB":0x5B5B,"54E6":0x5B76,"5501":0x5B91,"550F":0x5B9F,"551D":0x5BAD,"5532":0x5BC2,"5547":0x5BD7,"554A":0x5BDA,
+  "554D":0x5BDD,"5550":0x5BE0,"5554":0x5BF1,"5558":0x5BF5,"555A":0x5BF7,"555C":0x5BF9,"556A":0x5C07,"557F":0x5C1C,
+  "558D":0x5C2A,"559B":0x5C38,"55A5":0x5C42,"55AF":0x5C4C,"55C1":0x5C5E,"55D0":0x5C6D,"55DA":0x5C77,"55F5":0x5C92,
+  "5624":0x5CB5,"5654":0x5CE5,"5658":0x5CE9,"5673":0x5D04,"568E":0x5D1F,"5736":0x5E4D,"573A":0x5E51,"573F":0x5E56,
+  "5745":0x5E5C,"574E":0x7E7F,"577F":0x7EB0,"57C3":0x5E6C,"5800":0x56C1,"5803":0x56CE,"580D":0x56C4,"6902":0x5CA6,
+  "6911":0x58B7,"6937":0x58DD,"694B":0x59C3,"69E6":0x59D8,"69F4":0x5BE3,"6A2A":0x5A1F,"6A3A":0x5E84,"6A4B":0x5681,
+  "6A4F":0x6820,"6ACF":0x7BF0,"6BCF":0x7CF0,"6C4F":0x7D70,"6C5F":0x7D80,"6C6F":0x7D90,"6C7F":0x7DA0,"6C8F":0x7DB0,
+  "6C9F":0x7DC0,"7FF0":0x7FF0
+};
+// ΔTPS sub-tables: read by an index from the group start (0x5979 / 0x5997 in P0L, 0x5310 / 0x532E in P13), no own reference
+const P0L_INFERRED = new Set(["5316","531C","5322","5328","5334","533A","5340"]);
+// P0L size where it differs: the board-coding step tables are indexed by (k+5)·2 in P0L, (k+6)·2 in P13 — one word fewer
+const P0L_N = {"5413":20,"542B":20,"5443":20};
+const P0L_EXTRA2 = {
+  "5413":_t("У P0L таблица короче на одно слово (20 байт): индекс ступени (k+5)·2 вместо (k+6)·2 у P13. "),
+  "542B":_t("У P0L таблица короче на одно слово (20 байт): индекс ступени (k+5)·2 вместо (k+6)·2 у P13; второго набора 0x6A9F/0x6AB7 у P0L нет. "),
+  "5443":_t("У P0L таблица короче на одно слово (20 байт): индекс ступени (k+5)·2 вместо (k+6)·2 у P13; второго набора 0x6A9F/0x6AB7 у P0L нет. "),
+  "51C1":_t("У P0L четыре таблицы по ECT для прогревочного обогащения (0x142–0x145 = 0x17A–0x17D у P13); таблицы для 0x17E (0x51F9) у P0L нет. "),
+  "5803":_t("У P0L две таблицы по IAT стоят в обратном порядке: эта (большая нагрузка, r3) — 0x56CE, таблица малой нагрузки — 0x56C4. "),
+  "580D":_t("У P0L две таблицы по IAT стоят в обратном порядке: эта (малая нагрузка, r2) — 0x56C4, таблица большой нагрузки — 0x56CE. "),
+};
+// P0L-G10: the same tables, except these G50 addresses
+const P0L_G10 = {0x0BBB:0x0BCD,0x0BC0:0x0BD2,0x2BE3:0x2C6B,0x2BEB:0x2C73,0x5E4D:0x5E57,0x5E51:0x5E5B,0x5E56:0x5E64,0x5E5C:0x5E6A,0x5E6C:0x5E76,0x5E84:0x5E8E};
+const P0L_MAIN = ["6000","6050","605A","606E","60AA","623A","62A8","63F2","63F8","64C0","652E","6740","67AE"];
+function p0lCatalog(g10){
+  const out=[];
+  for(const t of CATALOG_P13){
+    if(P0L_MAIN.includes(t.id)){ out.push({...t, p13a:t.a, t:P0L_TITLES[t.id]||t.t, d:P0L_NOTE+t.d+(P0L_EXTRA[t.id]||"")}); continue; }
+    const a0=P0L_ADDR[t.id]; if(a0==null||HICAM.has(t.id)) continue; // high-cam tables: read only with VTEC
+    const a=g10&&P0L_G10[a0]!=null?P0L_G10[a0]:a0, id=a.toString(16).toUpperCase().padStart(4,"0");
+    out.push({...t, a, id, p13a:t.a, n:P0L_N[t.id]??t.n, c:P0L_INFERRED.has(t.id)?"~":t.c, bytes:t.bytes?t.bytes.map(x=>x-t.a+a):t.bytes,
+      d:_t("P0L: адрес 0x{0}, у P13 — 0x{1}. ",id,t.id)+(P0L_INFERRED.has(t.id)?_t("Код P0L, как и P13, читает эту таблицу по индексу от начала группы; место — по началу группы и тому же размеру группы. "):_t("Обращение кода P0L к таблице сопоставлено с P13 по дизассемблеру. "))+(P0L_EXTRA2[t.id]||"")+_t("Подробности ниже — по коду P13; адреса RAM у P0L другие. ")+t.d});
+  }
+  return out;
+}
+const CATALOG_P0L = {G50:p0lCatalog(false), G10:p0lCatalog(true)};
+const p0lBuild = buf => sigOk(buf,SIG_P0L[1]) ? "G10" : "G50";
 const fullRom = () => S.kind!=="P0L";
 const COLLAPSE_KEY = "p13-editor-collapsed";
 function loadCollapsed(){
@@ -5080,7 +5142,7 @@ async function loadMain(file){
   S.orig=buf; S.cur=new Uint8Array(buf); S.name=file.name; S.undo=[]; S.redo=[];
   const kind=romKind(buf);
   if(S.ref&&romKind(S.ref)!==kind){ S.ref=null; S.refName=""; }
-  S.kind=kind; CATALOG = kind==="P0L" ? CATALOG_P0L : CATALOG_P13;
+  S.kind=kind; CATALOG = kind==="P0L" ? CATALOG_P0L[p0lBuild(buf)] : CATALOG_P13;
   if(!S.sel||!CATALOG.some(t=>t.id===S.sel)) S.sel="63F8";
   refresh(); toast(_t(`Загружено: {0}`,file.name));
 }
@@ -5864,7 +5926,7 @@ function renderPane(){
   p.append(sidePanels(t));
 }
 function explainTable(t){
-  const a=t.a;
+  const a=t.p13a??t.a;
   if(t.f==="grid"&&t.u==="deg")return _t("Выберите обороты по строке и нагрузку по столбцу. В ячейке указан базовый угол до поправок. Под заголовком можно посмотреть, как меняется угол при разных поправках.");
   if(t.f==="grid11"&&t.u==="deg")return _t("В рабочем диапазоне EGR эта карта может заменить основную. Раскройте «Переключение карт EGR», чтобы проверить условия и сравнить углы. Последняя строка нужна для расчёта между соседними точками.");
   if([0x60AA,0x6172].includes(a))return _t("Эти значения определяют подачу топлива при разных оборотах и нагрузке. При прочих равных увеличение значения на 10 % увеличивает эту часть подачи на 10 %. Полная длительность впрыска зависит и от других поправок.");
@@ -6760,7 +6822,7 @@ function ptsEditor(t,L){
     for(const f of [p.x,p.y]){
       const td=cell("",false); td.dataset.ra=f.a;
       editableCell(td,()=> f===p.x ? xLabel(t,rd(S.cur,f.a,f.w),f.w) : disp(t,rd(S.cur,f.a,f.w)), v=>{
-        if(t.a===0x5372||t.a===0x5376){
+        if((t.p13a??t.a)===0x5372||(t.p13a??t.a)===0x5376){
           const hi=f===p.x&&i===0?v:S.cur[t.a],lo=f===p.x&&i===1?v:S.cur[t.a+2];
           if(!Number.isInteger(v)||v<0||v>255||(f===p.x&&hi<=lo)){
             toast(_t("Нужны целые 0…255 и MAP X₁ > X₂"));return false;
@@ -6998,7 +7060,7 @@ function sidePanels(t){
   const ck=document.createElement("div"); ck.className="panel"; ck.innerHTML=_t("<h2>Контрольная сумма</h2>");
   const s=sum(S.cur);
   const kv=document.createElement("dl"); kv.className="kv mono";
-  kv.innerHTML=_t(`<dt>сумма байт</dt><dd>{0} {1}</dd><dt>байт 0x3A</dt><dd>{2}{3}</dd><dt>0x7FF1</dt><dd>{4}{5}</dd><dt>код</dt><dd>{6}</dd>`,hex(s,2),s===0?"(OK)":_t("(должна быть 00)"),hex(S.cur[CKSUM_FIX],2),S.cur[CKSUM_FIX]!==S.orig[CKSUM_FIX]?_t(" (было ")+hex(S.orig[CKSUM_FIX],2)+")":"",hex(S.cur[CKSUM_FLAG],2),S.cur[CKSUM_FLAG]?"":_t(" — проверка выключена флагом"),CRC.sites.map((z,i)=>z.name+": "+({on:_t("проверка"),off:_t("обход"),unknown:"?"})[crcState(S.cur).st[i]]).join(", "));
+  kv.innerHTML=_t(`<dt>сумма байт</dt><dd>{0} {1}</dd><dt>байт 0x3A</dt><dd>{2}{3}</dd><dt>0x7FF1</dt><dd>{4}{5}</dd><dt>код</dt><dd>{6}</dd>`,hex(s,2),s===0?"(OK)":_t("(должна быть 00)"),hex(S.cur[CKSUM_FIX],2),S.cur[CKSUM_FIX]!==S.orig[CKSUM_FIX]?_t(" (было ")+hex(S.orig[CKSUM_FIX],2)+")":"",hex(S.cur[CKSUM_FLAG],2),S.cur[CKSUM_FLAG]?"":_t(" — проверка выключена флагом"),fullRom()?CRC.sites.map((z,i)=>z.name+": "+({on:_t("проверка"),off:_t("обход"),unknown:"?"})[crcState(S.cur).st[i]]).join(", "):_t("P0L: проверка по флагу 0x7FF1"));
   ck.append(kv);
   const lab=document.createElement("label"); lab.className="toggle"; lab.style.marginTop="8px";
   lab.innerHTML=_t(`<input type="checkbox" id="fixCk" {0}> Исправлять сумму при скачивании (байт 0x3A)`,S.fixCk?"checked":"");
