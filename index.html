@@ -729,7 +729,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "ECT 0xD9 (ОЖ, сырые ед.)":"ECT 0xD9 (coolant, raw units)",
 "IAT 0xD8 (воздух, сырые ед.)":"IAT 0xD8 (intake air, raw units)",
 "скорость 0xDF, км/ч":"speed 0xDF, km/h",
-"напряжение 0xDB, В ≈ x/12":"voltage 0xDB, V ≈ x/12",
+"напряжение 0xDB, В ≈ x/10.45":"voltage 0xDB, V ≈ x/10.45",
 "строка оси RPM":"RPM axis row",
 "подтверждено кодом":"confirmed in code",
 "вероятно":"probably",
@@ -3586,7 +3586,7 @@ const CATALOG = [
 ].filter(t => t.c !== "?");
 const ROMSIZE = 0x8000, CKSUM_FIX = 0x3A, CKSUM_FLAG = 0x7FF1;
 const SIG = [[0x0000,[0x83,0x07]],[0x22FF,[0x62,0xF8,0x63]],[0x2322,[0x62,0x9C,0x65]],[0x2CFF,[0x62,0xAA,0x60]],[0x222D,[0x62,0x00,0x60]]];
-const XIN = {dTPS:"ΔTPS 0xE9",RPMb:_t("RPM-байт 0x179"),ECT:_t("ECT 0xD9 (ОЖ, сырые ед.)"),IAT:_t("IAT 0xD8 (воздух, сырые ед.)"),BARO:"BARO 0xE0",MAP:"MAP 0xE1",VSS:_t("скорость 0xDF, км/ч"),VBAT:_t("напряжение 0xDB, В ≈ x/12"),TPS:"TPS 0xE7/0xE9",ROW:_t("строка оси RPM")};
+const XIN = {dTPS:"ΔTPS 0xE9",RPMb:_t("RPM-байт 0x179"),ECT:_t("ECT 0xD9 (ОЖ, сырые ед.)"),IAT:_t("IAT 0xD8 (воздух, сырые ед.)"),BARO:"BARO 0xE0",MAP:"MAP 0xE1",VSS:_t("скорость 0xDF, км/ч"),VBAT:_t("напряжение 0xDB, В ≈ x/10.45"),TPS:"TPS 0xE7/0xE9",ROW:_t("строка оси RPM")};
 const CONF = {"✔":_t("подтверждено кодом"),"~":_t("вероятно"),"?":_t("назначение не установлено")};
 const FMT = {schedule:_t("24 зуба CKP"),grid:_t("карта 20×10"),grid11:_t("карта 11×10 (строки 4–14)"),v0:_t("точки x→y (байт/байт)"),v2:_t("2 точки x→y, с ограничением"),v2b:_t("2 точки x→y, с ограничением"),x2:_t("2 порога MAP (байты a и a+2), y из регистров"),v1:_t("точки x→y (байт/слово)"),v3:_t("2 точки x→y16, с ограничением"),w16:_t("точки x16→y16"),wrpm:_t("ось RPM (период)"),w:_t("слова"),row:_t("20 значений по строкам RPM"),raw:_t("байты")};
 CATALOG.forEach(t => { t.id = t.a.toString(16).toUpperCase().padStart(4,"0"); });
@@ -3714,7 +3714,8 @@ CATALOG.push({a:CFGM.a, n:1, f:"feat", x:"", g:G_FEAT, t:_t("TCS: отключе
   d:_t("Отключение антипробуксовки: бит 0x10 байта 0x0FF1 сбрасывает бит конфигурации r_cfg.4 — ЭБУ не принимает запросы блока TCS и не проверяет его линии")});
 /* Sensor scales (estimates): ECT/IAT thermistor curve from the service manual (beta model, R25 ≈ 2.04 kΩ, B ≈ 3546)
    with the ECU pull-up of 1.46 kΩ (measured: D13/D15 → +5 V, resistor network RM8);
-   MAP/BARO byte from the manual's sensor line (0.55 V vacuum … 2.95 V atmosphere) and the code's (raw−24)·2 scaling. */
+   MAP/BARO byte = (raw−24)·2 from the code; raw → kPa by the HOPE line below (the manual's 0.55 V … 2.95 V line gave
+   15 kPa at hot idle on a real log, HOPE gives 28 kPa). */
 const ECT_NOTE = _t("термистор по графику мануала + подтяжка в ЭБУ 1.46 кОм (измерено: D13/D15 → +5 В, сборка RM8); точность определяется графиком мануала, ±2–3 °C");
 function ectC(raw){
   raw=Math.max(1,Math.min(254,raw));
@@ -3725,7 +3726,12 @@ function ectRaw(c){
   const R=2.04*Math.exp(3546*(1/(c+273.15)-1/298.15));
   return Math.max(0,Math.min(255,Math.round(255*R/(R+1.46))));
 }
-function mapKpa(b){ const V=(b/2+24)*5/255; return (V-0.55)*101.3/2.4; }
+// MAP/BARO sensor and battery divider as in HOPE (HondaLogger set.ini): kPa = raw·0.716 − 5, V = raw/10.45.
+// Checked on P0L (Viktor's log 2026-12-18: hot idle raw 46 → 28 kPa, 14.1 V like his voltmeter); not yet measured on P13.
+const VBAT_DIV=10.45;
+function mapRawKpa(r){ return r*0.716-5; }
+function kpaMapRaw(k){ return (k+5)/0.716; }
+function mapKpa(b){ return mapRawKpa(b/2+24); }
 const UNITS = {
   fuel128: {k:1/128,d:4,s:"×",name:_t("множитель"),note:"x/128, 128 = ×1.0000"},
   deg:    { k:60/256, d:1, s:"°", name:_t("градусы"),   note:_t("угол до ВМТ = x·60/256° (0.234°/ед.); ноль шкалы подтверждён стробоскопом (15° на ХХ)") },
@@ -4293,7 +4299,7 @@ function dwellPreview(){
   for(const [select,a,count] of [[speed,0x5000,22],[voltage,0x502C,13]]){
     for(let i=0;i<count;i++){
       const x=S.cur[a+i*2],y=S.cur[a+i*2+1];
-      select.add(new Option((select===speed?rpmB(x)+_t(" об/мин"):(x/12).toFixed(1)+_t(" В"))+" · "+y,y));
+      select.add(new Option((select===speed?rpmB(x)+_t(" об/мин"):(x/VBAT_DIV).toFixed(1)+_t(" В"))+" · "+y,y));
     }
   }
   speed.selectedIndex=8;voltage.selectedIndex=3;
@@ -4726,7 +4732,7 @@ const LIVE=(()=>{
   const ECU_PARAMS=[
     // key, PID, name, unit, conversion, digits
     ["rpm",0x00,_t("Обороты"),_t("об/мин"),d=>{ const p=d[0]<<8|d[1]; return p===0||p===0xFFFF?0:1875000/p; },0],
-    ["map",0x12,"MAP",_t("кПа"),d=>((d[0x12]-24)*2-8)/2.42,1],
+    ["map",0x12,"MAP",_t("кПа"),d=>mapRawKpa(d[0x12]),1],
     ["tps",0x14,"TPS","%",d=>Math.max(0,Math.min(100,(adc(d[0x14])-0.5)/4*100)),1],
     ["ect",0x10,"ECT","°C",d=>therm(d[0x10]),1],
     ["iat",0x11,"IAT","°C",d=>therm(d[0x11]),1],
@@ -4736,7 +4742,7 @@ const LIVE=(()=>{
     ["o2",0x15,"O2",_t("В"),d=>adc(d[0x15]),2],
     ["o2trim",0x20,_t("Коррекция O2"),"×",d=>d[0x20]/128,3],
     ["vss",0x02,_t("Скорость"),_t("км/ч"),d=>d[0x02],0],
-    ["vbat",0x17,_t("Бортсеть"),_t("В"),d=>d[0x17]/12,1],
+    ["vbat",0x17,_t("Бортсеть"),_t("В"),d=>d[0x17]/VBAT_DIV,1],
     ["baro",0x13,"BARO",_t("В"),d=>adc(d[0x13]),2],
     ["eld",0x19,"ELD",_t("В"),d=>adc(d[0x19]),2],
     ["iacv",0x28,_t("Клапан ХХ"),"",d=>d[0x28],0],
@@ -6559,7 +6565,7 @@ function xLabel(t,x,w){
   if(t.x==="RPMb" && w===1) return _t(`{0} ({1} об/мин)`,x,rpmB(x));
   if(t.x==="ECT" && w===1) return `${x} (≈${Math.round(ectC(x))} °C)`;
   if((t.x==="MAP"||t.x==="BARO") && w===1) return _t(`{0} (≈{1} кПа)`,x,Math.round(mapKpa(x)));
-  if(t.x==="VBAT" && w===1) return _t(`{0} (≈{1} В)`,x,(x/12).toFixed(1));
+  if(t.x==="VBAT" && w===1) return _t(`{0} (≈{1} В)`,x,(x/VBAT_DIV).toFixed(1));
   return ""+x;
 }
 function editableCell(td,get,set,label){
@@ -7081,11 +7087,11 @@ function dtcBlock(b,s,i,x,ids){
   if((i===9||i===10)&&egrState(b)!=="on")return _t("проверка EGR отключена или изменена");
   if([21,22,37,38].includes(i)){
     if(!x.at)return _t("только АКПП");
-    if(s.now.includes(30)||s.now.includes(31)||dtcCranking(b,x)||Math.round(x.batt*12)<b[0x3895])return _t("проверка АКПП заблокирована");
+    if(s.now.includes(30)||s.now.includes(31)||dtcCranking(b,x)||Math.round(x.batt*VBAT_DIV)<b[0x3895])return _t("проверка АКПП заблокирована");
   }
   if(i>=41&&i<=43&&!x.secondary)return _t("нет разрешения 0x21B.6");
-  if(i===16&&Math.round(x.batt*12)<=b[0x1876])return _t("низкое напряжение");
-  if(i===27&&(s.now.includes(6)||ids.includes(2)||ectRaw(x.ect)>=b[0x1E8D]||Math.round(x.batt*12)>=b[0x1E93]))return _t("подогрев не разрешён");
+  if(i===16&&Math.round(x.batt*VBAT_DIV)<=b[0x1876])return _t("низкое напряжение");
+  if(i===27&&(s.now.includes(6)||ids.includes(2)||ectRaw(x.ect)>=b[0x1E8D]||Math.round(x.batt*VBAT_DIV)>=b[0x1E93]))return _t("подогрев не разрешён");
   if(i===48&&(dtcCranking(b,x)||s.now.includes(4)))return _t("нет условий проверки смеси");
   if(i===48&&x.vss>b[0x6DD4]){
     const base=x.hi?0x53DB:0x53CF,r=rpmToB(x.rpm);
@@ -7102,7 +7108,7 @@ function dtcBlock(b,s,i,x,ids){
   if(i===18&&(b[0x11C6]===3||s.now.includes(21)||(ids.includes(17)&&!dtcBlock(b,s,17,x,ids))))return _t("проверка давления пропущена");
   if(i===19&&dtcReserve(s))return _t("резерв блокирует запрос 23");
   if(i===25&&(ids.includes(26)||s.now.includes(26)))return _t("приоритет ошибки 36");
-  if((i===25||i===26)&&Math.round(x.batt*12)<=b[i===25?0x1A5F:0x1A7C])return _t("низкое напряжение");
+  if((i===25||i===26)&&Math.round(x.batt*VBAT_DIV)<=b[i===25?0x1A5F:0x1A7C])return _t("низкое напряжение");
   if(dtcCranking(b,x)&&i<=27&&!((b[0x113C+4*((i-1)>>3)]>>((i-1)%8))&1))return _t("сброс при прокрутке");
   return "";
 }
@@ -7817,7 +7823,7 @@ function setupBoot(box){
       return;
     }
     const x=Object.fromEntries(inputs.map(i=>[i.name,i.type==="checkbox"?i.checked:+i.value]));
-    x.batt=Math.round(x.volts*12);
+    x.batt=Math.round(x.volts*VBAT_DIV);
     x.flags=[0,1,2,3,4].reduce((n,i)=>n|(x["f"+i]<<i),0);
     if(x.stopped)x.period=65535;
     const r=bootRun(b,x),ast=afterStart(r.ect);
@@ -8163,7 +8169,7 @@ function cylButton(seed){
   return button;
 }
 // P13 charging and idle experiment. RAM words occupy their start address.
-const ALT_DEFAULT={strap:0,throttle:0,enabled:true,eld:160,batt:168,adc:120,ect:35,iat:100,vss:0,rpm:40};
+const ALT_DEFAULT={strap:0,throttle:0,enabled:true,eld:160,batt:146,adc:120,ect:35,iat:100,vss:0,rpm:40};
 function altKnown(b){
   if(!dtcVariants(b).length||!cfgMaskOk(b)||rd(b,0x1b6d,2)!==0x15c4||b[0x1b6f]!==0x3a)return false;
   for(const [a,n,stride] of [[0x551d,7,3],[0x5532,7,3],[0x559b,5,2],[0x55a5,5,2],[0x55af,6,3]]){
@@ -8824,7 +8830,7 @@ function setupAlternator(box){
     x.psMode=idleConfig(b,x.strap).psMode;
     x.enabled=dtcBoard(b,x.v).eld;
     const temp=v=>v===0||v===255?_t("за пределами шкалы"):Math.round(ectC(v))+" °C";
-    find("#altUnits").textContent="≈ "+rpmB(x.rpm)+_t(" об/мин · ")+(x.batt/12).toFixed(1)+_t(" В · ОЖ ")+temp(x.ect)+_t(" · воздух ")+temp(x.iat);
+    find("#altUnits").textContent="≈ "+rpmB(x.rpm)+_t(" об/мин · ")+(x.batt/VBAT_DIV).toFixed(1)+_t(" В · ОЖ ")+temp(x.ect)+_t(" · воздух ")+temp(x.iat);
     let t;
     for(let i=0;i<Math.max(1,count);i++){
       const advance=!!count&&clock;
@@ -9057,9 +9063,9 @@ function benchCycle(b,s,u,m){
 /* no-i18n */ const liveFields=[
  ["rpm [об/мин]",0,p=>p&&p!==65535?1875000/p:0],["inj [мс ≈]",36,w=>w*.004],
  ["vss [км/ч]",2],["in08",8],["in09",9],["out0b",11],["out0c",12],["out0d",13],["flag0f",15],
- ["ect [°C ≈]",16,ectC],["iat [°C ≈]",17,ectC],["map [кПа ≈]",18,r=>(2*r-56)/2.42],
+ ["ect [°C ≈]",16,ectC],["iat [°C ≈]",17,ectC],["map [кПа ≈]",18,mapRawKpa],
  ["baro [В]",19],["tps [% ≈]",20,r=>Math.max(0,Math.min(100,(r-25.6)/2.048))],
- ["o2 [В ≈]",21,r=>r*5/256],["vbat [В ≈]",23,r=>r/12],["adc6 [В]",24,r=>r*5/256],["eld [В]",25,r=>r*5/256],
+ ["o2 [В ≈]",21,r=>r*5/256],["vbat [В ≈]",23,r=>r/VBAT_DIV],["adc6 [В]",24,r=>r*5/256],["eld [В]",25,r=>r*5/256],
  ["tcs_req [В]",26],["egr_lift [В]",27],["o2_trim [×]",32,r=>r/128],["learned",34],
  ["ign_adv [° ≈]",38,r=>r*60/256],["ign_corr [°]",39,r=>r*60/256],["iacv",40],["iacv_actual [В]",41],
  ["iacv_learned",42],["egr_target",43],["egr_actual",44],["tdc_tmr",53],["cyl_tmr",54],["ckp_tmr",55],
@@ -9080,8 +9086,8 @@ function benchCsvRow(s,u,t,start){
     p[21]=s.o2;p[24]=r.adc;p[25]=m[0xdd];p[32]=s.trim>>8;p[34]=(s.learn?.[0x306]?.hi??32768)>>8;
     p[36]=m[0x382]>>8;p[37]=m[0x382]&255;p[38]=m[0x282];p[39]=-s.terms.knock;p[40]=Math.max(0,m[0x23c]-1)>>6;
   }
-  p[16]=ectRaw(s.temp);p[17]=ectRaw(u.iatC??25);p[18]=byte(28+1.21*s.map);
-  p[20]=byte(25.6+204.8*(s.plate||0));p[23]=byte(s.volts*12);
+  p[16]=ectRaw(s.temp);p[17]=ectRaw(u.iatC??25);p[18]=byte(kpaMapRaw(s.map));
+  p[20]=byte(25.6+204.8*(s.plate||0));p[23]=byte(s.volts*VBAT_DIV);
   const date=new Date(start+Math.round(t*1000)),clock=date.toTimeString().slice(0,8)+"."+String(date.getMilliseconds()).padStart(3,"0");
   return [t,clock,...liveFields.map(([,i,convert])=>{
     if(p[i]==null)return "";
@@ -9134,8 +9140,8 @@ function hopeParseXlg(bytes){
 function benchFrame(b,s,frame){
   const {p}=frame,period=p[0]*256+p[1];
   s.rpm=period&&period!==65535?1875000/period:0;
-  s.mode=s.rpm?"run":"key";s.v=p[2];s.temp=ectC(p[16]);s.volts=p[23]==null?null:p[23]/12;
-  s.map=(2*p[18]-56)/2.42;s.plate=Math.min(1,Math.max(0,(p[20]-25.6)/204.8));
+  s.mode=s.rpm?"run":"key";s.v=p[2];s.temp=ectC(p[16]);s.volts=p[23]==null?null:p[23]/VBAT_DIV;
+  s.map=mapRawKpa(p[18]);s.plate=Math.min(1,Math.max(0,(p[20]-25.6)/204.8));
   s.sol=s.high=!!(p[12]&8);s.iab=p[12]!=null&&!(p[12]&4);s.icv=p[13]!=null&&!(p[13]&1);
   s.ac=!!(p[11]&2);s.fan=!!(p[11]&8);s.diag={now:[],cel:!!(p[11]&32)};
   s.load=Math.max(0,Math.min(255,2*p[18]-48));s.readings={rpmNow:Math.round(s.rpm)};
@@ -9264,7 +9270,7 @@ function ecuPair(b,s,u,raw){
 function benchFlow(b,s,u,inputs){
   const v=u.variant??dtcVariants(b)[0],cfg=dtcBoard(b,v),ids=u.faults||[];
   const d=s.diag??=dtcStart(b),m=inputs;
-  const raw=u.mapOverride??Math.min(255,Math.max(0,Math.round((s.map*2.4/101.3+.55)*102-48)));
+  const raw=u.mapOverride??Math.min(255,Math.max(0,Math.round(2*kpaMapRaw(s.map)-48)));
   const x={v,at:m.at,rpm:s.rpm,batt:s.volts,map:raw,tps:m.throttle,ect:m.ect,cranking:3,tag:0};
   dtcStep(b,d,ids,x,1,1);
   s.blocked=ids.filter(i=>!d.now.includes(dtcCode(b,i))).map(i=>{
@@ -9380,7 +9386,7 @@ function benchPlots(panel,b){
   };
 }
 function carMap(b,rpm,kpa,high=false,override){
-  const load=override??(kpa*2.4/101.3+.55)*102-48;
+  const load=override??2*kpaMapRaw(kpa)-48;
   // 4671 returns the fraction toward the previous row, 46B7 toward the
   // next column. Keep both 16-bit weights until the display conversion.
   const m={0xae:Math.max(1,Math.min(65535,Math.round(1875000/Math.max(1,rpm))))};
@@ -9502,7 +9508,7 @@ function carStep(b,s,u){
     const eld=Math.round(160-power*39),ps=abs(u.steer)>.55;
     const inputs={...ALT_DEFAULT,rpm:rpmToB(s.rpm),ect:ectRaw(s.temp),iat:ectRaw(u.iatC??25),vss:Math.min(255,Math.round(speed)),
       throttle:Math.round(255*s.plate),ps,ac:u.ac,at:auto,park:auto&&u.gear==="N",eld:Math.max(18,eld),adc:Math.min(255,100+Math.round(36*power)),
-      batt:Math.round(12*s.volts),enabled:u.eld,start:s.ticks<35,early:s.ticks<25};
+      batt:Math.round(VBAT_DIV*s.volts),enabled:u.eld,start:s.ticks<35,early:s.ticks<25};
     s.ticks++;
     ecuPair(b,s,u,inputs);
     s.volts=13.95-.14*power-.32*Math.max(0,1-s.rpm/900);
@@ -10507,7 +10513,7 @@ function romLossTorque(rpm,ect,kpa){
 // MAP and TPS are 16-bit words; 447F gives MAP byte = (word >> 7) − 30h, 1F13 gives TPS byte = word >> 6.
 function romSensorCodes(base,state){
   const clamp=(v,l,h)=>Math.min(h,Math.max(l,Math.round(v)));
-  const pressure=kpa=>clamp((kpa*2.4/101.3+.55)*102-48,0,255);
+  const pressure=kpa=>clamp(2*kpaMapRaw(kpa)-48,0,255);
   // TPS: closed plate gives code 30, the ROM default learned zero (0x78 / 4 at 032F); full open about 4.4 V.
   // The JS bench uses 255 × plate, where a closed plate reads 0 V and the ROM flags code 7.
   const mapByte=pressure(state.map),tpsByte=clamp(30+195*(state.plate||0),0,255);
@@ -10515,7 +10521,7 @@ function romSensorCodes(base,state){
   mux[0]=clamp(state.o2,0,255);                 // 03D0 O2
   mux[2]=ectRaw(state.iat);                     // 03D2 IAT
   mux[3]=(pressure(state.baro??101.3)+48)>>1;   // 03D3 BARO, raw byte on the MAP scale
-  mux[7]=clamp(12*state.volts,0,255);           // 03D7 battery, V ≈ x/12
+  mux[7]=clamp(VBAT_DIV*state.volts,0,255);    // 03D7 battery, V ≈ x/10.45
   mux[8]=clamp(state.eld,0,255);                // 03D8 ELD
   mux[10]=ectRaw(state.ect);                    // 03DA ECT
   // 0070: idle valve current. Bench coil: current word = 32 × duty from 0272, so the ROM PI loop can settle.
@@ -11247,7 +11253,7 @@ function setupCalc(box,fuel){
     <details><summary>Что означают значения</summary><p>{3}</p></details>
     <p class="sparkHint">{4}</p>`,fuel?_t("Длительность импульса впрыска"):_t("Как ЭБУ корректирует холостой ход"),fuel?_t("Выберите напряжение питания и сравните длительность впрыска по четырём каналам. Чем ниже напряжение, тем больше времени обычно нужно форсунке, чтобы открыться."):_t("Задайте текущие и желаемые обороты. Затем укажите, какими были обороты три измерения назад. Так регулятор учитывает и отклонение от цели, и то, растут обороты или падают."),fuel?
     field("pulse",_t("Базовый импульс (0x13E)"),600)+field("factor",_t("Множитель (0x150)"),512)+field("extra",_t("Прочие поправки, тики"),0,-32768,32767)+
-    _t('<label>Напряжение и задержка<select name="node">')+Array.from({length:7},(_,i)=>_t(`<option value="{0}" {1}>{2} В · {3} т.</option>`,i,i===1?"selected":"",(b[0x52FB+3*i]/12).toFixed(1),rd(b,0x52FC+3*i,2))).join("")+'</select></label>'+
+    _t('<label>Напряжение и задержка<select name="node">')+Array.from({length:7},(_,i)=>_t(`<option value="{0}" {1}>{2} В · {3} т.</option>`,i,i===1?"selected":"",(b[0x52FB+3*i]/VBAT_DIV).toFixed(1),rd(b,0x52FC+3*i,2))).join("")+'</select></label>'+
     Array.from({length:4},(_,i)=>field("ch"+i,_t("TCS · канал ")+i,0)).join("")+
     _t('<label class="channelSwitch"><input type="checkbox" name="channels" checked> Учитывать поправку каждой форсунки из таблицы 0x52DF</label>'):
     field("now",_t("Сейчас, об/мин"),750,250,9000)+field("target",_t("Цель, об/мин"),800,250,9000)+field("old",_t("Ранее, об/мин"),780,250,9000)+

@@ -285,7 +285,7 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
       assert.ok(csv.length > 2, "mailbox CSV rows " + csv.length);
       const row = csv[1].split(",");
       assert.equal(row[head.indexOf("vss")], "", "no speed in the mailbox CSV");
-      assert.equal(row[head.indexOf("map")], String(+(((mbValues[9] - 24) * 2 - 8) / 2.42).toFixed(1))); checks++;
+      assert.equal(row[head.indexOf("map")], String(+(mbValues[9] * 0.716 - 5).toFixed(1))); checks++;
     }
 
     // ---------------------------------------------------------- disconnect; independent read

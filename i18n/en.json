@@ -353,7 +353,7 @@
  "ECT 0xD9 (ОЖ, сырые ед.)": "ECT 0xD9 (coolant, raw units)",
  "IAT 0xD8 (воздух, сырые ед.)": "IAT 0xD8 (intake air, raw units)",
  "скорость 0xDF, км/ч": "speed 0xDF, km/h",
- "напряжение 0xDB, В ≈ x/12": "voltage 0xDB, V ≈ x/12",
+ "напряжение 0xDB, В ≈ x/10.45": "voltage 0xDB, V ≈ x/10.45",
  "строка оси RPM": "RPM axis row",
  "подтверждено кодом": "confirmed in code",
  "вероятно": "probably",
