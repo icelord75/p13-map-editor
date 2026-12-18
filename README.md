@@ -1,4 +1,4 @@
-# Honda P13/P14/P39 Map Editor
+# Honda P13/P14/P39/P0L Map Editor
 
 Браузерный редактор карт для ЭБУ **Honda Prelude P13** (H22A, OKI M66911, 32 КБ ROM), а также P14 и P39 на том же коде и **P0L** (Accord F20, 37820-P0L-G50 и G10).
 Откройте образ `.bin`, поправьте карты топлива и зажигания, VTEC и ограничители — и скачайте прошивку с уже исправленной контрольной суммой.
@@ -291,7 +291,7 @@
 
 ## English summary
 
-**Honda P13/P14/P39 Map Editor** is a single-page, in-browser editor for the Honda Prelude **P13** ECU ROM (H22A, OKI M66911, 32 KB) and for the **P14** and **P39** ECUs that run the same code without VTEC (the editor detects the board model and marks the unused high-cam tables). P0L (Accord F20, G50 and G10) ROMs open too: main maps, about 150 calibrations, board variants and passport, Live and fuel autotune, and part of the quick settings (CRC, code 43, CEL, ELD, mailbox, code clearing). The bench, fault simulator, speed limiter, EGR and knock/TCS settings are P13-only.
+**Honda P13/P14/P39/P0L Map Editor** is a single-page, in-browser editor for the Honda Prelude **P13** ECU ROM (H22A, OKI M66911, 32 KB) and for the **P14** and **P39** ECUs that run the same code without VTEC (the editor detects the board model and marks the unused high-cam tables). P0L (Accord F20, G50 and G10) ROMs open too: main maps, about 150 calibrations, board variants and passport, Live and fuel autotune, and part of the quick settings (CRC, code 43, CEL, ELD, mailbox, code clearing). The bench, fault simulator, speed limiter, EGR and knock/TCS settings are P13-only.
 Load a `.bin`, edit fuel and ignition maps, VTEC and limiter settings, rev and speed limits, and download the result with the checksum fixed automatically (sum of all bytes = 0, compensator at `0x3A`).
 Quick settings patch the code with one switch: speed limiter on/off and limit, EGR, ELD and TCS disable, trouble code 43 disable, choosing which trouble codes light the CEL, checksum check disable, and clearing stored trouble codes by 3–10 ignition cycles without starting the engine.
 Values are shown in physical units (ignition in °BTDC = x·60/256, fuel multipliers, RPM, °C, km/h); maps get heat colouring and charts; you can compare against a reference ROM, undo/redo, and copy/paste with Excel.

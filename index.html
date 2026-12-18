@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Honda P13/P14/P39 Map Editor</title>
-<meta name="description" content="Браузерный редактор карт топлива и зажигания для ЭБУ Honda P13 (Prelude H22A), P14 и P39 на том же коде (OKI M66911): открыть .bin, изменить, скачать с исправленной контрольной суммой.">
+<title>Honda P13/P14/P39/P0L Map Editor</title>
+<meta name="description" content="Браузерный редактор карт топлива и зажигания для ЭБУ Honda P13 (Prelude H22A), P14 и P39 на том же коде, а также P0L (Accord F20) (OKI M66911): открыть .bin, изменить, скачать с исправленной контрольной суммой.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a7286'/%3E%3Cpath d='M6 24 L12 14 L17 19 L26 8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -338,7 +338,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><b>P13/P14/P39 Map Editor</b><span>v1.3.0 · OKI M66911 · 32K</span></div>
+  <div class="brand"><b>P13/P14/P39/P0L Map Editor</b><span>v1.3.0 · OKI M66911 · 32K</span></div>
   <div class="file"><span class="name" id="fname">Файл не загружен</span><div class="pills" id="pills"></div></div>
   <div class="actions">
     <select class="btn" id="langSel" aria-label="Язык / Language" title="Язык / Language"></select>
@@ -1123,8 +1123,8 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Стартер":"Cranking",
 "Это не лог Live: нет колонок t_ms и raw":"Not a Live log: no t_ms and raw columns",
 "В логе нет колонки afr: он записан без ШДК или старой версией":"The log has no afr column: recorded without a wideband or by an older version",
-"Размер файла {0} байт, а прошивка P13/P14/P39 — ровно 32768 байт (32 КБ).":"File size is {0} bytes, but a P13/P14/P39 ROM is exactly 32768 bytes (32 KB).",
-"По адресу 0x{0} ожидался байт {1}, а в файле {2}. Это не прошивка P13/P14/P39 этой версии кода — адреса карт к ней не подходят.":"At address 0x{0} byte {1} was expected, but the file has {2}. This is not a P13/P14/P39 ROM of this code version, so the map addresses do not fit it.",
+"Размер файла {0} байт, а прошивка P13/P14/P39/P0L — ровно 32768 байт (32 КБ).":"File size is {0} bytes, but a P13/P14/P39/P0L ROM is exactly 32768 bytes (32 KB).",
+"По адресу 0x{0} ожидался байт {1}, а в файле {2}. Это не прошивка P13/P14/P39/P0L этой версии кода — адреса карт к ней не подходят.":"At address 0x{0} byte {1} was expected, but the file has {2}. This is not a P13/P14/P39/P0L ROM of this code version, so the map addresses do not fit it.",
 "Не удалось прочитать файл: ":"Could not read the file: ",
 "Загружено: {0}":"Loaded: {0}",
 "Не удалось прочитать эталон":"Could not read the reference ROM",
@@ -5235,10 +5235,10 @@ function readFile(file){
 });
 }
 function checkRom(buf){
-  if(buf.length!==ROMSIZE) return _t(`Размер файла {0} байт, а прошивка P13/P14/P39 — ровно 32768 байт (32 КБ).`,buf.length);
+  if(buf.length!==ROMSIZE) return _t(`Размер файла {0} байт, а прошивка P13/P14/P39/P0L — ровно 32768 байт (32 КБ).`,buf.length);
   if(romKind(buf)) return null;
   for(const [a,b] of SIG) for(let i=0;i<b.length;i++) if(buf[a+i]!==b[i])
-    return _t(`По адресу 0x{0} ожидался байт {1}, а в файле {2}. Это не прошивка P13/P14/P39 этой версии кода — адреса карт к ней не подходят.`,hex(a+i),hex(b[i],2),hex(buf[a+i],2));
+    return _t(`По адресу 0x{0} ожидался байт {1}, а в файле {2}. Это не прошивка P13/P14/P39/P0L этой версии кода — адреса карт к ней не подходят.`,hex(a+i),hex(b[i],2),hex(buf[a+i],2));
   return null;
 }
 async function loadMain(file){
