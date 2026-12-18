@@ -54,7 +54,7 @@ function loadEditor(file = EDITOR) {
     // данные
     "ROMSIZE", "SIG", "CATALOG", "CEL_CODES", "SPD", "CRC", "EGR", "C29", "CELM", "CCL", "CFGM", "ELD", "TCS",
     // пересчёт
-    "ECT_NOTE", "ectC", "ectRaw", "VBAT_DIV", "mapRawKpa", "kpaMapRaw", "mapKpa", "rpmB", "rpmToB", "per2rpm", "rd", "sum", "layout", "UNITS",
+    "ECT_NOTE", "ectC", "ectRaw", "VBAT_DIV", "mapRawKpa", "kpaMapRaw", "mapKpa", "ignZero", "ignDeg", "rpmB", "rpmToB", "per2rpm", "rd", "sum", "layout", "UNITS",
     // Live: протокол Ostrich, синхронизация с эмулятором, пересчёт данных ЭБУ
     "LIVE",
     // автотюн топливных карт по ШДК
@@ -73,7 +73,7 @@ function loadEditor(file = EDITOR) {
     code += grab(src, n).replace(/^(const|let)\s/, "var ") + "\n";
   }
   code += "var __out = {ROMSIZE, CKSUM_FIX, CKSUM_FLAG, SIG, CATALOG, CEL_CODES, SPD, CRC, EGR, C29, CELM, CCL, CFGM, ELD, TCS," +
-          " ectC, ectRaw, VBAT_DIV, mapRawKpa, kpaMapRaw, mapKpa, rpmB, rpmToB, per2rpm, rd, sum, layout, UNITS, LIVE, TUNE};";
+          " ectC, ectRaw, VBAT_DIV, mapRawKpa, kpaMapRaw, mapKpa, ignZero, ignDeg, rpmB, rpmToB, per2rpm, rd, sum, layout, UNITS, LIVE, TUNE};";
   vm.runInContext(code, ctx);
   const out = ctx.__out;
   out.CATALOG.forEach(t => { t.id = t.a.toString(16).toUpperCase().padStart(4, "0"); });

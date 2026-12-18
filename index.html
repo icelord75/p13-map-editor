@@ -644,13 +644,13 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Углы зажигания вне диапазона оси RPM (6 значений)":"Ignition timing outside the RPM axis range (6 values)",
 "берутся вместо карты, когда обороты ниже/выше оси (флаги 0x22B); выбор по MAP ≥ 0xA0 и RPM-байту ≥ 0x80":"used instead of the map when RPM is below/above the axis (flags 0x22B); selected by MAP ≥ 0xA0 and RPM byte ≥ 0x80",
 "Зажигание, низкие кулачки, 20×10":"Ignition, low cam, 20×10",
-"результат → 0x2AA. угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO.":"result → 0x2AA. timing ≈ x·60/256° (0.234°/unit): the code splits the value into 30° crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 → TDC) is confirmed with a timing light: 15° at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO.",
+"результат → 0x2AA. угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO.":"result → 0x2AA. timing ≈ (x − z)·60/256° (0.234°/unit): the slope is from the code (the value is split into 30° crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15° BTDC, so z = idle cell − 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO.",
 "Зажигание, низкие кул., карта EGR (строки 4–14), 11×10 — АКПП":"Ignition, low cam, EGR map (rows 4–14), 11×10, A/T",
-"Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 1 (АКПП).":"The EGR map replaces the main map on rows 4…13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ≈ x·60/256° (0.234°/unit): the code splits the value into 30° crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 → TDC) is confirmed with a timing light: 15° at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 1 (A/T).",
+"Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 1 (АКПП).":"The EGR map replaces the main map on rows 4…13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ≈ (x − z)·60/256° (0.234°/unit): the slope is from the code (the value is split into 30° crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15° BTDC, so z = idle cell − 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 1 (A/T).",
 "Зажигание, низкие кул., карта EGR (строки 4–14), 11×10 — МКПП":"Ignition, low cam, EGR map (rows 4–14), 11×10, M/T",
-"Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 0 (МКПП).":"The EGR map replaces the main map on rows 4…13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ≈ x·60/256° (0.234°/unit): the code splits the value into 30° crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 → TDC) is confirmed with a timing light: 15° at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 0 (M/T).",
+"Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 0 (МКПП).":"The EGR map replaces the main map on rows 4…13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ≈ (x − z)·60/256° (0.234°/unit): the slope is from the code (the value is split into 30° crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15° BTDC, so z = idle cell − 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 0 (M/T).",
 "Зажигание, высокие кулачки, 20×10":"Ignition, high cam, 20×10",
-"угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO.":"timing ≈ x·60/256° (0.234°/unit): the code splits the value into 30° crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 → TDC) is confirmed with a timing light: 15° at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO.",
+"угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO.":"timing ≈ (x − z)·60/256° (0.234°/unit): the slope is from the code (the value is split into 30° crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15° BTDC, so z = idle cell − 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO.",
 "Зажигание, высокие кул., карта EGR (строки 4–14), 11×10 — АКПП":"Ignition, high cam, EGR map (rows 4–14), 11×10, A/T",
 "Зажигание, высокие кул., карта EGR (строки 4–14), 11×10 — МКПП":"Ignition, high cam, EGR map (rows 4–14), 11×10, M/T",
 "EGR: целевой подъём клапана, низкие кулачки — АКПП":"EGR: target valve lift, low cam, A/T",
@@ -785,7 +785,8 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "термистор по графику мануала + подтяжка в ЭБУ 1.46 кОм (измерено: D13/D15 → +5 В, сборка RM8); точность определяется графиком мануала, ±2–3 °C":"thermistor per the manual's chart + 1.46 kΩ pull-up in the ECU (measured: D13/D15 → +5 V, assembly RM8); accuracy is limited by the manual's chart, ±2–3 °C",
 "множитель":"multiplier",
 "градусы":"degrees",
-"угол до ВМТ = x·60/256° (0.234°/ед.); ноль шкалы подтверждён стробоскопом (15° на ХХ)":"timing BTDC = x·60/256° (0.234°/unit); scale zero confirmed with a timing light (15° at idle)",
+"разность угла = x·60/256° (0.234°/ед.), без сдвига нуля":"timing difference = x·60/256° (0.234°/unit), no zero offset",
+"угол до ВМТ = (x − z)·60/256° (0.234°/ед.), z = клетка ХХ карты 0x63F8 − 64: с перемычкой SCS ЭБУ ставит значение клеток ХХ, а трамблёр выставляют на 15° (мануал 23-105). Сток P13: z = 21":"timing BTDC = (x − z)·60/256° (0.234°/unit), z = idle cell of map 0x63F8 − 64: with SCS jumped the ECU uses the idle cells and the distributor is set to 15° (manual 23-105). Stock P13: z = 21",
 "мс":"ms",
 "мс = значение × 0.004 (шаг таймера форсунок 4 мкс при кварце 16 МГц — оценка)":"ms = value × 0.004 (injector timer step 4 µs with a 16 MHz crystal, estimated)",
 "множитель = x/128 (128 = ×1.00)":"multiplier = x/128 (128 = ×1.00)",
@@ -2633,22 +2634,22 @@ const CATALOG = [
   "t":_t("Минимальный угол по строке RPM (выс. кул.)"),
   "c":"~",
   "d":_t("0x2B6: итоговое значение угла не опускается ниже этой величины (код 0x277D); вариант выбирается флагами 0x231.2/0x21D.0"),
-  "u":"deg","hi":true},
+  "u":"ign","hi":true},
 {"a":20766,"f":"row","n":20,"x":"ROW","g":_t("3. Зажигание: коррекции"),
   "t":_t("Минимальный угол по строке RPM (выс. кул.)"),
   "c":"~",
   "d":_t("0x2B6: итоговое значение угла не опускается ниже этой величины (код 0x277D); вариант выбирается флагами 0x231.2/0x21D.0"),
-  "u":"deg","hi":true},
+  "u":"ign","hi":true},
 {"a":20786,"f":"row","n":20,"x":"ROW","g":_t("3. Зажигание: коррекции"),
   "t":_t("Минимальный угол по строке RPM (низк. кул.)"),
   "c":"~",
   "d":_t("0x2B6: итоговое значение угла не опускается ниже этой величины (код 0x277D); вариант выбирается флагами 0x231.2/0x21D.0"),
-  "u":"deg","hi":false},
+  "u":"ign","hi":false},
 {"a":20806,"f":"row","n":20,"x":"ROW","g":_t("3. Зажигание: коррекции"),
   "t":_t("Минимальный угол по строке RPM (низк. кул.)"),
   "c":"~",
   "d":_t("0x2B6: итоговое значение угла не опускается ниже этой величины (код 0x277D); вариант выбирается флагами 0x231.2/0x21D.0"),
-  "u":"deg","hi":false},
+  "u":"ign","hi":false},
 {"a":20826,"f":"v0","n":14,"x":"RPMb","g":_t("3. Зажигание: коррекции"),
   "t":_t("Порог TPS по оборотам для переходной коррекции МКПП"),
   "c":"✔",
@@ -3322,37 +3323,37 @@ const CATALOG = [
   "t":_t("Углы зажигания вне диапазона оси RPM (6 значений)"),
   "c":"~",
   "d":_t("берутся вместо карты, когда обороты ниже/выше оси (флаги 0x22B); выбор по MAP ≥ 0xA0 и RPM-байту ≥ 0x80"),
-  "u":"deg","hi":false},
+  "u":"ign","hi":false},
 {"a":25592,"f":"grid","n":200,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Зажигание, низкие кулачки, 20×10"),
   "c":"✔",
-  "d":_t("результат → 0x2AA. угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO."),
-  "u":"deg","hi":false},
+  "d":_t("результат → 0x2AA. угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO."),
+  "u":"ign","hi":false},
 {"a":25792,"f":"grid11","n":110,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Зажигание, низкие кул., карта EGR (строки 4–14), 11×10 — АКПП"),
   "c":"✔",
-  "d":_t("Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 1 (АКПП)."),
-  "u":"deg","hi":false},
+  "d":_t("Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 1 (АКПП)."),
+  "u":"ign","hi":false},
 {"a":25902,"f":"grid11","n":110,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Зажигание, низкие кул., карта EGR (строки 4–14), 11×10 — МКПП"),
   "c":"✔",
-  "d":_t("Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 0 (МКПП)."),
-  "u":"deg","hi":false},
+  "d":_t("Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 0 (МКПП)."),
+  "u":"ign","hi":false},
 {"a":26012,"f":"grid","n":200,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Зажигание, высокие кулачки, 20×10"),
   "c":"✔",
-  "d":_t("угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO."),
-  "u":"deg","hi":true},
+  "d":_t("угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO."),
+  "u":"ign","hi":true},
 {"a":26212,"f":"grid11","n":110,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Зажигание, высокие кул., карта EGR (строки 4–14), 11×10 — АКПП"),
   "c":"✔",
-  "d":_t("Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 1 (АКПП)."),
-  "u":"deg","hi":true},
+  "d":_t("Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 1 (АКПП)."),
+  "u":"ign","hi":true},
 {"a":26322,"f":"grid11","n":110,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Зажигание, высокие кул., карта EGR (строки 4–14), 11×10 — МКПП"),
   "c":"✔",
-  "d":_t("Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ x·60/256° (0.234°/ед.): код раскладывает значение на зубья коленвала по 30° и 1/256 зуба. Масштаб из кода, ноль шкалы (x=0 → ВМТ) подтверждён стробоскопом: 15° на ХХ. Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 0 (МКПП)."),
-  "u":"deg","hi":true},
+  "d":_t("Карта EGR заменяет основную на строках 4…13 при запросе 218.4 или коде 12. Строка 14 нужна для интерполяции. угол ≈ (x − z)·60/256° (0.234°/ед.): наклон из кода (значение раскладывается на зубья коленвала по 30° и 1/256 зуба), ноль задаёт трамблёр. С перемычкой SCS ЭБУ ставит клетки ХХ этой карты (сток 85), их выставляют на 15° до ВМТ, поэтому z = клетка ХХ − 64 (сток 21). Столбцы EC/C8 по оси 6050, обычно MAP 288, иногда BARO. Используется при 0x220.0 = 0 (МКПП)."),
+  "u":"ign","hi":true},
 {"a":26432,"f":"grid11","n":110,"x":"","g":"9. EGR",
   "t":_t("EGR: целевой подъём клапана, низкие кулачки — АКПП"),
   "c":"~",
@@ -3413,12 +3414,12 @@ const CATALOG = [
   "t":_t("Минимальный угол TCS по строке RPM (выс. кул.)"),
   "c":"~",
   "d":_t("0x2B6: итоговое значение угла не опускается ниже этой величины (код 0x277D); вариант выбирается флагами 0x231.2/0x21D.0; эта пара — в режиме отсечки TCS (0x21D.0, код 0x26BB)"),
-  "u":"deg","hi":true},
+  "u":"ign","hi":true},
 {"a":27036,"f":"row","n":20,"x":"ROW","g":_t("3. Зажигание: коррекции"),
   "t":_t("Минимальный угол TCS по строке RPM (низк. кул.)"),
   "c":"~",
   "d":_t("0x2B6: итоговое значение угла не опускается ниже этой величины (код 0x277D); вариант выбирается флагами 0x231.2/0x21D.0; эта пара — в режиме отсечки TCS (0x21D.0, код 0x26BB)"),
-  "u":"deg","hi":false},
+  "u":"ign","hi":false},
 {"a":27056,"f":"raw","n":24,"x":"","g":"10. TCS",
   "t":_t("TCS: пороги уровня запроса (4 строки × 6)"),
   "c":"~",
@@ -3732,9 +3733,20 @@ const VBAT_DIV=10.45;
 function mapRawKpa(r){ return r*0.716-5; }
 function kpaMapRaw(k){ return (k+5)/0.716; }
 function mapKpa(b){ return mapRawKpa(b/2+24); }
+// Ignition angle zero. The code gives the slope (spark 2·(256 − x)/256 teeth of 30° after the reference tooth, 4 6FB), the zero
+// comes from the distributor: with SCS jumped the ROM uses the idle cells of map 0x63F8 (0x21A3/0x2382/0x4F99 skip the
+// corrections) and the distributor is set to 15° BTDC. Checked on a P13 block 18.12.2026: SCS jumped, byte 85, timing light 15°.
+function ignZero(b){
+  if(!b&&typeof S!=="undefined")b=S.cur;
+  const z=b&&b.length>0x63F8?b[0x63F8]-64:21;
+  return z>=0&&z<=80?z:21;
+}
+function ignDeg(x,b){ return (x-ignZero(b))*60/256; }
 const UNITS = {
   fuel128: {k:1/128,d:4,s:"×",name:_t("множитель"),note:"x/128, 128 = ×1.0000"},
-  deg:    { k:60/256, d:1, s:"°", name:_t("градусы"),   note:_t("угол до ВМТ = x·60/256° (0.234°/ед.); ноль шкалы подтверждён стробоскопом (15° на ХХ)") },
+  deg:    { k:60/256, d:1, s:"°", name:_t("градусы"),   note:_t("разность угла = x·60/256° (0.234°/ед.), без сдвига нуля") },
+  ign:    { fn:x=>ignDeg(x), inv:v=>Math.max(0,Math.min(255,Math.round(v*256/60+ignZero()))), k:60/256, d:1, s:"°", name:_t("градусы"),
+            note:_t("угол до ВМТ = (x − z)·60/256° (0.234°/ед.), z = клетка ХХ карты 0x63F8 − 64: с перемычкой SCS ЭБУ ставит значение клеток ХХ, а трамблёр выставляют на 15° (мануал 23-105). Сток P13: z = 21") },
   ms4:    { k:0.004,  d:3, s:_t("мс"), name:_t("мс"), note:_t("мс = значение × 0.004 (шаг таймера форсунок 4 мкс при кварце 16 МГц — оценка)") },
   mul128: { k:1/128,  d:2, s:"×", name:_t("множитель"), note:_t("множитель = x/128 (128 = ×1.00)") },
   mul256: { k:1/256,  d:2, s:"×", name:_t("множитель"), note:_t("множитель = x/256 (255 ≈ ×1.00)") },
@@ -4736,7 +4748,7 @@ const LIVE=(()=>{
     ["tps",0x14,"TPS","%",d=>Math.max(0,Math.min(100,(adc(d[0x14])-0.5)/4*100)),1],
     ["ect",0x10,"ECT","°C",d=>therm(d[0x10]),1],
     ["iat",0x11,"IAT","°C",d=>therm(d[0x11]),1],
-    ["ign",0x26,_t("Угол"),"°",d=>deg(d[0x26]),1],
+    ["ign",0x26,_t("Угол"),"°",d=>ignDeg(d[0x26]),1],
     ["knock",0x27,_t("Откат угла"),"°",d=>deg(d[0x27]),1],
     ["inj",0x24,_t("Впрыск"),_t("мс"),d=>(d[0x24]<<8|d[0x25])*0.004,2],
     ["o2",0x15,"O2",_t("В"),d=>adc(d[0x15]),2],
@@ -6017,7 +6029,7 @@ function ignitionPreview(t,L,table){
   const details=box.querySelector("details"), mode=box.querySelector("select"), fields=[...box.querySelectorAll("input")];
   details.open=state.open;
   details.ontoggle=()=>state.open=details.open;
-  const degrees=x=>(x*60/256).toFixed(2)+"°";
+  const degrees=x=>(x*60/256).toFixed(2)+"°",absDeg=x=>ignDeg(x,b).toFixed(2)+"°";
   function draw(){
     const row=(L.rowOff||0)+S.cell.r2, col=S.cell.c2;
     const addr=t.a+S.cell.r2*L.cols+col, rpm=rpmAxis(b,t.hi)[row];
@@ -6028,8 +6040,8 @@ function ignitionPreview(t,L,table){
     box.querySelector(".sparkHead span").textContent=_t(`0x{0} · {1} об/мин · нагрузка {2}%`,hex(addr),rpm,Math.round(b[0x6050+col]*100/255));
     box.querySelector(".sparkBars").innerHTML=[
       [_t("Карта"),base,"accent"],[_t("С поправками"),corrected,"ref"],[_t("Угол после ограничения"),adv,"good"],[_t("С учётом задержки"),final,"accent"]
-    ].map(([label,v,color])=>_t(`<div>{0}</div><div class="sparkTrack"><i style="width:{1}%;background:var(--{2})"></i><b title="Минимум {3}" style="left:{4}%"></b></div><strong>{5}</strong>`,label,v*100/255,color,degrees(floor),floor*100/255,degrees(v))).join("");
-    const notes=[_t("Сценарий по ячейке"),"Σ "+(delta>0?"+":"")+degrees(delta),_t("Минимум 0x")+hex(floorAddr)+" · "+degrees(floor),_t("Задержка +")+degrees(delay)];
+    ].map(([label,v,color])=>_t(`<div>{0}</div><div class="sparkTrack"><i style="width:{1}%;background:var(--{2})"></i><b title="Минимум {3}" style="left:{4}%"></b></div><strong>{5}</strong>`,label,v*100/255,color,absDeg(floor),floor*100/255,absDeg(v))).join("");
+    const notes=[_t("Сценарий по ячейке"),"Σ "+(delta>0?"+":"")+degrees(delta),_t("Минимум 0x")+hex(floorAddr)+" · "+absDeg(floor),_t("Задержка +")+degrees(delay)];
     if(sum!==corrected)notes.push(_t("Сумма ограничена"));
     if(corrected<floor)notes.push(_t("Применён минимум"));
     if(adv+delay>255)notes.push(_t("Предел 255"));
@@ -9067,7 +9079,7 @@ function benchCycle(b,s,u,m){
  ["baro [В]",19],["tps [% ≈]",20,r=>Math.max(0,Math.min(100,(r-25.6)/2.048))],
  ["o2 [В ≈]",21,r=>r*5/256],["vbat [В ≈]",23,r=>r/VBAT_DIV],["adc6 [В]",24,r=>r*5/256],["eld [В]",25,r=>r*5/256],
  ["tcs_req [В]",26],["egr_lift [В]",27],["o2_trim [×]",32,r=>r/128],["learned",34],
- ["ign_adv [° ≈]",38,r=>r*60/256],["ign_corr [°]",39,r=>r*60/256],["iacv",40],["iacv_actual [В]",41],
+ ["ign_adv [° ≈]",38,r=>ignDeg(r)],["ign_corr [°]",39,r=>r*60/256],["iacv",40],["iacv_actual [В]",41],
  ["iacv_learned",42],["egr_target",43],["egr_actual",44],["tdc_tmr",53],["cyl_tmr",54],["ckp_tmr",55],
  ["dtc8_cnt",56],["dtc9_cnt",57],["dtc4_cnt",58],["test_mode",59]
 ];
@@ -9351,7 +9363,7 @@ function benchPlots(panel,b){
     const hi=!!s.high,ign=pick.value==="ign",base=ign?(hi?0x659c:0x63f8):(hi?0x6172:0x60aa);
     const g=grid;
     const values=b.slice(base,base+200);
-    if(ign)for(let i=0;i<values.length;i++)values[i]=Math.round(values[i]*60/256);
+    if(ign)for(let i=0;i<values.length;i++)values[i]=Math.round(ignDeg(values[i],b));
     const lo=Math.min(...values),hiValue=Math.max(...values),span=hiValue-lo;
     g.clearRect(0,0,540,322);g.font="12px monospace";g.textAlign="center";g.fillStyle="#bcd1da";
     const axis=rpmAxis(b,hi);
@@ -9395,7 +9407,7 @@ function carMap(b,rpm,kpa,high=false,override){
   const r=rows.r6,c=cols.r6;
   const read=dp=>okiSlice(b,m,0x4545,0x456c,0,-1,null,{dp,a:r,er0:c<<8,x1:rows.a,x2:cols.a});
   const fuel=read(high?0x6172:0x60aa),spark=read(high?0x659c:0x63f8);
-  return {r,c,xRow:1-rows.a/65536,xCol:cols.a/65536,ve:fuel.a,ign:spark.a*60/256,
+  return {r,c,xRow:1-rows.a/65536,xCol:cols.a/65536,ve:fuel.a,ign:ignDeg(spark.a,b),
     mapPaths:[rows.trace,cols.trace,fuel.trace,spark.trace]};
 }
 // Honda Prelude US service manual, design specifications 3-15 to 3-17.
@@ -10681,7 +10693,7 @@ function setupResetLab(box,b,readControls){
         rom.map,rom.ect,rom.tps,full.length?Math.round(full.reduce((sum,e)=>sum+e.width,0)/full.length):0,hex(rom.request));
       driveReport.textContent+=_t(" · 0210/0212 = {0}/{1} · холостой ход ROM: цель {2} об/мин, регулятор {3}, EACV {4}, угол {5}°",
         hex(rom.codes&0xffff),hex(rom.codes>>>16),Math.round(1875000/rom.idlePeriod),rom.idleControl?_t("замкнут"):_t("разомкнут"),
-        rom.eacv,(rom.advance*60/256).toFixed(1));
+        rom.eacv,ignDeg(rom.advance,b).toFixed(1));
       // O2 model: 51 codes per volt (assumed, not measured). The ROM closes the O2 loop about 7 s after start.
       const lambda=result.torqueFrames.map(frame=>frame.lambda).filter(Number.isFinite).at(-1);
       driveReport.textContent+=_t(" · O2 {0} В, λ {1}, петля O2 {2}, 0160 = {3}, 030E = {4}",
@@ -10991,7 +11003,7 @@ function setupPrelude(box){
     if(replay)seek.value=idx;
     const live=s.mode==="run",f=s.logFrame?.p;
     const inj=f?(f[36]==null||f[37]==null?null:(f[36]*256+f[37])*.004):live?s.ram[0x382]*.004:null;
-    const adv=f?(f[38]==null?null:f[38]*60/256):live?s.advance:null;
+    const adv=f?(f[38]==null?null:ignDeg(f[38],b)):live?ignDeg(s.ram[0x282],b):null;
     const list=[[_t("Впрыск"),show(inj,2),_t("мс")],[_t("Угол ЭБУ"),show(adv),"°"],
       ["AFR",live&&!f?show(s.afr):"—",""],[_t("Лямбда"),live&&!f&&s.afr?show(s.afr/14.7,2):"—",""],
       ["O₂",show((f?f[21]??NaN:live?s.o2:NaN)*5/256,2),_t("В")],
