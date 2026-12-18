@@ -1139,7 +1139,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "ECU с включённой проверкой не запустится (код 4B)":"An ECU with the check enabled will not start (code 4B)",
 "без VTEC":"no VTEC",
 "без контроля детонации":"no knock control",
-"Прошивка P0L (Accord F20). Допустимые варианты платы (0x{0}, по 5 байт): {1}; VTEC — бит 0 байта 3. Контроля детонации в коде P0L нет. Таблицы высоких кулачков пустые (FF). Быстрые настройки, «Неисправности», «Эмулятор», «Паспорт», Live и симуляции кода P13 для P0L пока недоступны.":"P0L ROM (Accord F20). Allowed board variants (0x{0}, 5 bytes each): {1}; VTEC is bit 0 of byte 3. The P0L code has no knock control. The high cam tables are empty (FF). Quick settings, Faults, Emulator, Passport, Live and the P13 code simulations are not available for P0L yet.",
+"Прошивка P0L (Accord F20). Допустимые варианты платы (0x{0}, по 5 байт): {1}; VTEC — бит 0 байта 3. Контроля детонации в коде P0L нет. Таблицы высоких кулачков пустые (FF). Live, автотюн, паспорт и часть быстрых настроек работают; «Неисправности», «Эмулятор» и симуляции кода P13 для P0L недоступны.":"P0L ROM (Accord F20). Allowed board variants (0x{0}, 5 bytes each): {1}; VTEC is bit 0 of byte 3. The P0L code has no knock control. The high cam tables are empty (FF). Live, autotune, the passport and part of the quick settings work; Faults, Emulator and the P13 code simulations are not available for P0L.",
 "плата: несколько моделей":"board: several models",
 "плата":"board",
 "Допустимые варианты платы (0x6CFF): {0}. Модель — байт 0 варианта, VTEC и контроль детонации — биты 0 и 1 байта 3":"Allowed board variants (0x6CFF): {0}. Model is byte 0 of the variant; VTEC and knock control are bits 0 and 1 of byte 3",
@@ -1147,8 +1147,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "проверка суммы ECU: частично":"ECU checksum check: partial",
 "проверка суммы ECU вкл.":"ECU checksum check on",
 "Байт 0x7FF1 = 00 — ECU не проверяет контрольную сумму":"Byte 0x7FF1 = 00: the ECU does not check the checksum",
-"Байт 0x7FF1 ≠ 00 — ECU проверяет контрольную сумму":"Byte 0x7FF1 ≠ 00: the ECU checks the checksum",
-"Проверки суммы в коде: при старте 0x09DB и во время работы 0x0D22 (см. «Быстрые настройки»)":"Checksum checks in code: at startup 0x09DB and during operation 0x0D22 (see \"Quick settings\")",
+"Проверки суммы в коде: при старте 0x{0} и во время работы 0x{1} (см. «Быстрые настройки»)":"Checksum checks in code: at startup 0x{0} and during operation 0x{1} (see \"Quick settings\")",
 "изменено байт: {0}":"bytes changed: {0}",
 "эталон: {0}":"reference: {0}",
 "Отличия от эталона отмечены фиолетовым":"Differences from reference are marked in purple",
@@ -1332,6 +1331,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 ". Переключатель недоступен, чтобы не испортить чужой патч; посмотрите эти адреса через «Произвольный адрес».":". The switch is disabled so as not to break someone else's patch; view these addresses with \"Arbitrary address\".",
 "Без EGR на частичных нагрузках растут температура сгорания и NOx, а с ними склонность к детонации — проверьте углы зажигания. Там, где выхлоп проверяют, отключение EGR может быть незаконным. В машине патч не проверялся.":"Without EGR, combustion temperature and NOx rise at part load, and with them the tendency to knock, so check the ignition timing. Where emissions are tested, disabling EGR may be illegal. The patch has not been tested in a car.",
 "В этой прошивке контроль детонации отключён. Вы можете разобрать кадры платы, но ЭБУ не будет менять по ним угол зажигания.":"Knock control is disabled in this ROM. You can decode the board frames, but the ECU will not change ignition timing based on them.",
+"P0L: настройка перенесена на код P0L, байты 0x{0}. Описание и адреса в тексте ниже — по коду P13.":"P0L: this setting is moved to the P0L code, bytes 0x{0}. The description and the addresses in the text below follow the P13 code.",
 "Эта прошивка не использует VTEC. Значения таблицы видны для сравнения, но на работу двигателя не влияют. Поэтому 3D-график скрыт.":"This ROM does not use VTEC. The table values are shown for comparison but do not affect engine operation. That is why the 3D graph is hidden.",
 "Выберите обороты по строке и нагрузку по столбцу. В ячейке указан базовый угол до поправок. Под заголовком можно посмотреть, как меняется угол при разных поправках.":"Pick RPM by row and load by column. The cell holds the base timing before corrections. Below the title you can see how the timing changes with different corrections.",
 "В рабочем диапазоне EGR эта карта может заменить основную. Раскройте «Переключение карт EGR», чтобы проверить условия и сравнить углы. Последняя строка нужна для расчёта между соседними точками.":"In the EGR operating range this map can replace the main one. Expand \"EGR map switching\" to check the conditions and compare timing. The last row is used for interpolation between neighboring points.",
@@ -1486,7 +1486,6 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 " — проверка выключена флагом":" (check disabled by flag)",
 "проверка":"check",
 "обход":"bypass",
-"P0L: проверка по флагу 0x7FF1":"P0L: check by the 0x7FF1 flag",
 "<dt>сумма байт</dt><dd>{0} {1}</dd><dt>байт 0x3A</dt><dd>{2}{3}</dd><dt>0x7FF1</dt><dd>{4}{5}</dd><dt>код</dt><dd>{6}</dd>":"<dt>byte sum</dt><dd>{0} {1}</dd><dt>byte 0x3A</dt><dd>{2}{3}</dd><dt>0x7FF1</dt><dd>{4}{5}</dd><dt>code</dt><dd>{6}</dd>",
 "<input type=\"checkbox\" id=\"fixCk\" {0}> Исправлять сумму при скачивании (байт 0x3A)":"<input type=\"checkbox\" id=\"fixCk\" {0}> Fix checksum on download (byte 0x3A)",
 "Исправить сейчас":"Fix now",
@@ -1528,6 +1527,14 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Детонация":"Knock",
 "Лимит скорости":"Speed limit",
 "<div class=\"egrTimers\">{0}</div>\n    <h3>Какие функции разрешены</h3><p>{1}</p><div class=\"scroll\"><table class=\"pts\"><thead><tr>{2}</tr></thead>\n    <tbody>{3}</tbody></table></div>\n    <p class=\"sparkHint\">«Да» означает, что прошивка разрешает функцию. Наличие оборудования нужно проверить на машине. Для ограничения скорости важны также пороги скорости и оборотов.</p>":"<div class=\"egrTimers\">{0}</div>\n    <h3>Which features are enabled</h3><p>{1}</p><div class=\"scroll\"><table class=\"pts\"><thead><tr>{2}</tr></thead>\n    <tbody>{3}</tbody></table></div>\n    <p class=\"sparkHint\">\"Yes\" means the ROM enables the feature. Whether the hardware is present must be checked on the car. For the speed limiter, the speed and RPM thresholds also matter.</p>",
+"Контроль детонации":"Knock control",
+"Нет в коде":"Not in the code",
+"Допустимые варианты по кодировке платы:":"Variants allowed by the board coding:",
+"Допустимых вариантов нет: ЭБУ остановится с кодом 0x56.":"No allowed variant: the ECU stops with code 0x56.",
+"Вариант":"Variant",
+"Адрес":"Address",
+"Байты 0–4":"Bytes 0–4",
+"<div class=\"egrTimers\">{0}</div>\n    <h3>Варианты платы</h3><p>{1}</p><div class=\"scroll\"><table class=\"pts\"><thead><tr>{2}</tr></thead>\n    <tbody>{3}</tbody></table></div>\n    <p class=\"sparkHint\">Байты варианта: 1 → 0x221, 2 → 0x222 (бит 0 — МКПП/АКПП), 3 → 0x223 (бит 0 — VTEC), 4 → 0x224. Назначение остальных битов у P0L пока не разобрано.</p>":"<div class=\"egrTimers\">{0}</div>\n    <h3>Board variants</h3><p>{1}</p><div class=\"scroll\"><table class=\"pts\"><thead><tr>{2}</tr></thead>\n    <tbody>{3}</tbody></table></div>\n    <p class=\"sparkHint\">Variant bytes: 1 → 0x221, 2 → 0x222 (bit 0 = M/T or A/T), 3 → 0x223 (bit 0 = VTEC), 4 → 0x224. The other bits are not mapped for P0L yet.</p>",
 "MAP · сигнал":"MAP · signal",
 "ECT · температура двигателя":"ECT · engine temperature",
 "TPS · дроссель":"TPS · throttle",
@@ -3646,8 +3653,6 @@ const CRC = { sites:[ {a:0x09DB, on:[0xC9], off:[0xCB], name:_t("при стар
                       {a:0x0D22, on:[0x90,0x9D,0xF1,0x7F], off:[0x03,0x36,0x0D,0x00], name:_t("во время работы"), on_s:"LCB A, 0x7FF1", off_s:"J 0x0D36"} ] };
 function crcSite(buf,s){ const m=k=>s[k].every((v,i)=>buf[s.a+i]===v); return m("on")?"on":m("off")?"off":"unknown"; }
 function crcState(buf){ const flagOff=buf[CKSUM_FLAG]===0;
-  // P0L: the check sites are elsewhere in its code; only the 0x7FF1 flag is read
-  if(romKind(buf)==="P0L") return {st:[], flagOff, unknown:false, allOff:flagOff, anyOff:flagOff};
   const st=CRC.sites.map(s=>crcSite(buf,s));
   return {st, flagOff, unknown:st.includes("unknown"), allOff: flagOff || st.every(x=>x==="off"), anyOff: st.includes("off")}; }
 CATALOG.push({a:0x09DB, n:1, f:"feat", x:"", g:G_FEAT, t:_t("Проверка контрольной суммы (CRC)"), c:"✔", u:"", hi:false, id:"CRC", feat:true,
@@ -3731,8 +3736,9 @@ function boardVariants(buf){
 }
 function cfgVariants(buf,bit,offset=2){
   let on=0,off=0;
-  for(const v of boardVariants(buf)){
-    if(buf[SPD.cfg+4*v+offset]&bit)on++;else off++;
+  const p=romKind(buf)==="P0L"?p0lBoard(buf):null; // P0L: 5-byte variants of its own table
+  for(const v of p?p.variants:boardVariants(buf)){
+    if(buf[(p?p.cfg+5*v:SPD.cfg+4*v)+offset]&bit)on++;else off++;
   }
   return {on,off};
 }
@@ -3987,12 +3993,14 @@ function bytePanel(id,title,fields,note,validate,preview){
   form.className="panel o2";
   form.innerHTML='<h1>'+title+'</h1><p class="note">'+note+'</p>';
   if(preview){form.append(_t("Откройте образ ROM для просмотра значений."));return form;}
-  if(id==="PHASE"||id==="52DF")form.append(cylButton());
+  if((id==="PHASE"||id==="52DF")&&fullRom())form.append(cylButton());
   if(id==="INTAKE" && !intakeCode.every((v,i)=>v===null||S.cur[0x1B95+i]===v)){
     form.append(_t("Код управления впуском отличается от штатного. Правка заблокирована."));
     return form;
   }
-  for(const [a,,,prefix] of fields){
+  // fields are given with P13 addresses (validators use them too); fa() gives the byte in the open image (P0L: its own place)
+  for(const [a0,,,prefix0] of fields){
+    const a=fa(a0), prefix=PREFIXMAP?PREFIXMAP[a]:prefix0;
     if(prefix && !prefix.match(/../g).every((v,i)=>S.cur[a-prefix.length/2+i]===parseInt(v,16))){
       form.append(_t("Код перед 0x")+hex(a)+_t(" отличается от штатного. Правка этой группы заблокирована."));
       return form;
@@ -4006,13 +4014,13 @@ function bytePanel(id,title,fields,note,validate,preview){
   status.setAttribute("aria-live","polite");
   const get=a=>inputs.get(a).valueAsNumber;
   function update(){
-    const pending=fields.some(([a,,type])=>get(a)!==rd(S.cur,a,fuelWidth(type)));
+    const pending=fields.some(([a,,type])=>get(a)!==rd(S.cur,fa(a),fuelWidth(type)));
     form.toggleAttribute("data-pending",pending);
     status.textContent=pending?_t("Есть неприменённые изменения. Перед переходом примените их или отмените ввод."):"";
   }
   for(const [a,name,type] of fields){
-    const tr=scroll.querySelector("tbody").insertRow();
-    tr.insertCell().textContent="0x"+hex(a);
+    const A=fa(a), tr=scroll.querySelector("tbody").insertRow();
+    tr.insertCell().textContent="0x"+hex(A);
     tr.insertCell().textContent=name;
     const input=document.createElement("input"),cell=tr.insertCell(),out=tr.insertCell();
     input.type="number";
@@ -4020,13 +4028,13 @@ function bytePanel(id,title,fields,note,validate,preview){
     input.min=0;
     const width=fuelWidth(type);
     input.max=type==="phase"?11:width===2?65535:255;
-    input.id=id+"-"+hex(a);input.setAttribute("aria-label",name);input.style.width="6em";
-    input.value=rd(S.cur,a,width);inputs.set(a,input);cell.append(input);
-    tr.insertCell().textContent=rd(S.orig,a,width);
-    if(S.ref) tr.insertCell().textContent=rd(S.ref,a,width);
+    input.id=id+"-"+hex(A);input.setAttribute("aria-label",name);input.style.width="6em";
+    input.value=rd(S.cur,A,width);inputs.set(a,input);cell.append(input);
+    tr.insertCell().textContent=rd(S.orig,A,width);
+    if(S.ref) tr.insertCell().textContent=rd(S.ref,A,width);
     function show(){
       const x=get(a);
-      tr.classList.toggle("chg",x!==rd(S.orig,a,width));
+      tr.classList.toggle("chg",x!==rd(S.orig,A,width));
       out.textContent=!input.validity.valid?"—":type==="angle"?(x*60/256).toFixed(3)+"°":
         type==="decay"?(x/256).toFixed(4):type==="frac"?(x*100/256).toFixed(2)+" %":type==="word"?x+_t(" ед."):type==="ratio"?(x*256000/1875000).toFixed(2)+_t(" км/ч на 1000 об/мин"):type==="weight"?"×"+(x/128).toFixed(4):type==="rise"||type==="fall"||type==="rpm"?switchRPM(x,type==="fall"):type==="phase"?x+_t(" зуб."):
         type==="ticks"?x+_t(" тиков"):type==="temp"?o2Value(x,type):"0x"+hex(x,2);
@@ -4041,7 +4049,7 @@ function bytePanel(id,title,fields,note,validate,preview){
     e.preventDefault();
     const error=validate(get);
     if(error){status.textContent=error;return;}
-    if(!applyEdits(fields.map(([a,,type])=>({a,w:fuelWidth(type),v:get(a)})),title)) refresh();
+    if(!applyEdits(fields.map(([a,,type])=>({a:fa(a),w:fuelWidth(type),v:get(a)})),title)) refresh();
   };
   return form;
 }
@@ -4500,6 +4508,83 @@ function p0lCatalog(g10){
 }
 const CATALOG_P0L = {G50:p0lCatalog(false), G10:p0lCatalog(true)};
 const p0lBuild = buf => sigOk(buf,SIG_P0L[1]) ? "G10" : "G50";
+
+/* P0L quick settings and panels (slice 2 of docs/plan-20261218-p0l-tools.md). Code bytes: P13 address → P0L address of the
+   same byte in the aligned instruction of the same form (operand values and RAM may differ; the bytes before an operand
+   are checked against the P0L stock image, P0L_PREFIX). Table bytes by the table start (0x545B → 0x5AEB, 0x5176 → 0x5786,
+   0x51A3 → 0x57E3, 0x52DF → 0x5948, same in G10). Not ported: VMAX (other enable logic, off by the variants), EGR (the
+   second P13 patch has no place in P0L), INTAKE (other flags and compare direction), O2 and TRANSIENT (part of the code is a
+   later P13 addition), KNOCK, TCS, TCSFUEL (no such code); ELD only in G50 (G10 has no mask block). */
+const P0L_FEAT = {G50:{
+    0x0FF0:0x0F33,0x0FF1:0x0F34,0x1E6C:0x1DE3,0x1E6D:0x1DE4,0x1E6E:0x1DE5,0x1E73:0x1DEA,0x1E74:0x1DEB,0x1E75:0x1DEC,
+    0x2ACA:0x2849,0x2ADF:0x285F,0x2AE5:0x2864,0x2AEE:0x286D,0x2AF4:0x2872,0x2B22:0x289B,0x2B23:0x289C,0x2B27:0x28A0,
+    0x2B31:0x28AA,0x2B32:0x28AB,0x2B3A:0x28B3,0x2B3B:0x28B4,0x2B54:0x28CD,0x2B5F:0x28D8,0x3450:0x31A9,0x3458:0x31B1,
+    0x5176:0x5786,0x5177:0x5787,0x5178:0x5788,0x5179:0x5789,0x517A:0x578A,0x51A3:0x57E3,0x51A4:0x57E4,0x51A5:0x57E5,
+    0x51A6:0x57E6,0x51A7:0x57E7,0x51A8:0x57E8,0x51A9:0x57E9,0x51AA:0x57EA,0x51AB:0x57EB,0x52DF:0x5948,0x52E0:0x5949,
+    0x52E1:0x594A,0x52E2:0x594B,0x545B:0x5AEB,0x545C:0x5AEC,0x545D:0x5AED,0x545E:0x5AEE},
+  G10:{
+    0x1E6C:0x1DF5,0x1E6D:0x1DF6,0x1E6E:0x1DF7,0x1E73:0x1DFC,0x1E74:0x1DFD,0x1E75:0x1DFE,0x2ACA:0x28D1,0x2ADF:0x28E7,
+    0x2AE5:0x28EC,0x2AEE:0x28F5,0x2AF4:0x28FA,0x2B22:0x2923,0x2B23:0x2924,0x2B27:0x2928,0x2B31:0x2932,0x2B32:0x2933,
+    0x2B3A:0x293B,0x2B3B:0x293C,0x2B54:0x2955,0x2B5F:0x2960,0x3450:0x3231,0x3458:0x3239,0x5176:0x5786,0x5177:0x5787,
+    0x5178:0x5788,0x5179:0x5789,0x517A:0x578A,0x51A3:0x57E3,0x51A4:0x57E4,0x51A5:0x57E5,0x51A6:0x57E6,0x51A7:0x57E7,
+    0x51A8:0x57E8,0x51A9:0x57E9,0x51AA:0x57EA,0x51AB:0x57EB,0x52DF:0x5948,0x52E0:0x5949,0x52E1:0x594A,0x52E2:0x594B,
+    0x545B:0x5AEB,0x545C:0x5AEC,0x545D:0x5AED,0x545E:0x5AEE}};
+const P0L_FEAT_IDS = {G50:["CRC","C43","CEL","ELD","AFTER","PHASE","RATIO","52DF","MBOX","CCL"], G10:["CRC","C43","CEL","AFTER","PHASE","RATIO","52DF","MBOX","CCL"]};
+// Code clear after N ignition cycles moved to P0L (docs/patches/ignition_code_clear_p0l.asm, asm662 builds for G50 and G10):
+// boot hook in place of the inline RB off(23Ah).6; MOV LRB,#11h, run hook in place of the main-loop jump, code 0x6C00,
+// state byte 0x364 (kept on a warm start, outside the backup sums), stock clear routine 0x4941 / 0x4B3A with LRB 0x78.
+const P0L_CCL = b => ({code:0x6C00, nIdx:0x12, nMin:3, nMax:10, nDef:3,
+  sites:b==="G10"?[{a:0x08AD,on:[0xC4,0x3A,0x0E,0x57,0x11,0x00],off:[0x32,0x00,0x6C,0x00,0x00,0x00],on_s:"RB off(23Ah).6; MOV LRB, #11h",off_s:"CAL 0x6C00"},
+                   {a:0x0FCD,on:[0x03,0x81,0x10],off:[0x03,0x29,0x6C],on_s:"J 0x1081",off_s:"J 0x6C29"}]
+                 :[{a:0x089B,on:[0xC4,0x3A,0x0E,0x57,0x11,0x00],off:[0x32,0x00,0x6C,0x00,0x00,0x00],on_s:"RB off(23Ah).6; MOV LRB, #11h",off_s:"CAL 0x6C00"},
+                   {a:0x0FEF,on:[0x03,0x9A,0x10],off:[0x03,0x29,0x6C],on_s:"J 0x109A",off_s:"J 0x6C29"}],
+  body:b==="G10"?[0xF5,0xFA,0xCE,0x1E,0x62,0x64,0x03,0xF2,0xC5,0x06,0x2F,0xCA,0x10,0xD6,0x0F,0x86,0x01,0xC6,0x03,0xCA,0x09,0x54,0x57,0x78,0x00,0x32,0x3A,0x4B,0x64,0xFA,0x62,0x64,0x03,0xD2,0xC4,0x3A,0x0E,0x57,0x11,0x00,0x01,0x54,0x57,0x78,0x00,0xC4,0x64,0x1F,0x64,0x03,0x81,0x10]:[0xF5,0xFA,0xCE,0x1E,0x62,0x64,0x03,0xF2,0xC5,0x06,0x2F,0xCA,0x10,0xD6,0x0F,0x86,0x01,0xC6,0x03,0xCA,0x09,0x54,0x57,0x78,0x00,0x32,0x41,0x49,0x64,0xFA,0x62,0x64,0x03,0xD2,0xC4,0x3A,0x0E,0x57,0x11,0x00,0x01,0x54,0x57,0x78,0x00,0xC4,0x64,0x1F,0x64,0x03,0x9A,0x10]});
+// Mailbox datalog moved to P0L (docs/patches/mailbox_p0l.asm, asm662 build): hook in the six NOPs at the start of the
+// background loop, code 0x6900, windows 0x6A00/0x6B00, RAM 0x1CD–0x1CF; items = RAM of the same PIDs from the P0L table 0x7BF0
+// (PID 0x26 is a subroutine in P0L: RAM 0x242 is read directly).
+const P0L_MBOX_BODY=[0x62,0xCD,0x01,0xF2,0x86,0x01,0xC6,0x13,0xCA,0x01,0xFA,0xD2,0x62,0xCE,0x01,0xD2,0xFA,0x62,0xCF,0x01,0xD2,0x62,0xCE,0x01,0xB2,0x78,0x90,0xAB,0x00,0x6A,0x90,0xAB,0x80,0x69,0xD2,0x90,0xAB,0xC0,0x69,0x62,0xCF,0x01,0xD2,0x62,0xCE,0x01,0xE2,0x52,0xF2,0x62,0xCE,0x01,0xD2,0xFA,0x62,0xCF,0x01,0xD2,0x62,0xCE,0x01,0xB2,0x78,0x90,0xAB,0x00,0x6B,0x67,0x00,0x00,0x01,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xCF,0xCE,0xD2,0xD3,0xD4,0xD5,0xD6,0x90,0x88,0x75,0x89,0x77,0x86,0x8D,0x8E,0x51,0xD1,0xD0,0x42,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0x03,0x03,0x03,0x03,0x03,0x03,0x03,0x03,0x03,0x00,0x03,0x00,0x03,0x03,0x03,0x01,0x03,0x03,0x02];
+const P0L_MBOX = b => ({site:{a:b==="G10"?0x0BFE:0x0BEC, on:[0x00,0x00,0x00], off:[0x32,0x00,0x69]}, code:0x6900, idxWin:0x6A00, valWin:0x6B00, ram:[0x1CD,0x1CF], body:P0L_MBOX_BODY,
+  items:[[0x3CF,0x00],[0x3CE,0x01],[0x3D2,0x08],[0x3D3,0x09],[0x3D4,0x0B],[0x3D5,0x0C],[0x3D6,0x0D],[0x390,0x10],[0x388,0x11],[0x075,0x12],[0x389,0x13],[0x077,0x14],[0x386,0x15],[0x38D,0x17],[0x38E,0x19],[0x151,0x20],[0x3D1,0x24],[0x3D0,0x25],[0x242,0x26]]});
+// Code patches with targets of their own. CRC: JEQ → SJ at the cold-start check, LCB A,7FF1 → J past the running check.
+// Code 43: P0L has the pre-check inline (0x15EF G50 / 0x15E4 G10); SJ to the "no fault" RC before MB 0x9D.7, C.
+const P0L_PATCH = {
+  G50:{CRC:[{a:0x0966,on:[0xC9],off:[0xCB],on_s:"JEQ 0x0975",off_s:"SJ 0x0975"},{a:0x0C90,on:[0x90,0x9D,0xF1,0x7F],off:[0x03,0xA4,0x0C,0x00],on_s:"LCB A, 0x7FF1",off_s:"J 0x0CA4"}],
+       C29:{a:0x15EF,on:[0x77,0x05],off:[0xCB,0x2A],on_s:"LB A, #05h",off_s:"SJ 0x161B"}},
+  G10:{CRC:[{a:0x0978,on:[0xC9],off:[0xCB],on_s:"JEQ 0x0987",off_s:"SJ 0x0987"},{a:0x0CA2,on:[0x90,0x9D,0xF1,0x7F],off:[0x03,0xB6,0x0C,0x00],on_s:"LCB A, 0x7FF1",off_s:"J 0x0CB6"}],
+       C29:{a:0x15E4,on:[0x77,0x05],off:[0xCB,0x2A],on_s:"LB A, #05h",off_s:"SJ 0x1610"}}};
+// bytes before each checked operand in the P0L stock images (RAM addresses and jumps differ from P13)
+const P0L_PREFIX = {G50:{0x2849:"F5ACC6",0x285F:"201599",0x286D:"3799",0x2864:"2D0299",0x2872:"2D0299",0x28A0:"C449C0",0x289B:"DC1F4F67",0x28AA:"C80C67",0x28B3:"C80367",0x28CD:"F5ACC6",0x28D8:"201599",0x31A9:"C6",0x31B1:"C6"}, G10:{0x28D1:"F5ACC6",0x28E7:"201599",0x28F5:"3799",0x28EC:"2D0299",0x28FA:"2D0299",0x2928:"C449C0",0x2923:"DC1F4F67",0x2932:"C80C67",0x293B:"C80367",0x2955:"F5ACC6",0x2960:"201599",0x3231:"C6",0x3239:"C6"}};
+let PREFIXMAP=null;
+const P0L_CEL_STOCK = 0x1431FBFD; // both builds: codes 23 and 24 (knock) are not in P0L
+const FEAT_P13 = {CRC:CRC.sites.map(x=>({a:x.a,on:x.on,off:x.off,on_s:x.on_s,off_s:x.off_s})), C29:{...C29},
+  CELM:{a:[...CELM.a],op:[...CELM.op],stock:CELM.stock}, CFGM:{...CFGM}, MBOX:{...MBOX}, CCL:{...CCL}};
+let FEATMAP=null;
+const fa = a => FEATMAP&&FEATMAP[a]!=null ? FEATMAP[a] : a;   // P13 address of a quick-setting byte → address in the open image
+// Quick-setting constants follow the open file (P13 or P0L G50/G10)
+function featProfile(kind,build){
+  const p=kind==="P0L"?P0L_PATCH[build]:null;
+  FEATMAP=p?P0L_FEAT[build]:null; PREFIXMAP=p?P0L_PREFIX[build]:null;
+  CRC.sites.forEach((x,i)=>Object.assign(x,p?p.CRC[i]:FEAT_P13.CRC[i]));
+  for(const k of Object.keys(C29)) delete C29[k];
+  Object.assign(C29,p?p.C29:FEAT_P13.C29);
+  CELM.a=FEAT_P13.CELM.a.map(fa); CELM.op=FEAT_P13.CELM.op.map(fa); CELM.stock=p?P0L_CEL_STOCK:FEAT_P13.CELM.stock;
+  CFGM.a=fa(FEAT_P13.CFGM.a);
+  Object.assign(MBOX, p?P0L_MBOX(build):FEAT_P13.MBOX);
+  Object.assign(CCL, p?P0L_CCL(build):FEAT_P13.CCL);
+}
+function p0lFeatures(build){
+  const out=[];
+  for(const t of CATALOG_P13){
+    if(!t.feat||!P0L_FEAT_IDS[build].includes(t.id)) continue;
+    const m=P0L_FEAT[build], pt=P0L_PATCH[build];
+    const mb=t.id==="MBOX"?P0L_MBOX(build):t.id==="CCL"?P0L_CCL(build):null;
+    const bytes=t.id==="CRC"?pt.CRC.flatMap(x=>x.on.map((_,i)=>x.a+i)):t.id==="C43"?pt.C29.on.map((_,i)=>pt.C29.a+i):
+      mb?[...(mb.sites||[mb.site]).flatMap(x=>x.on.map((_,i)=>x.a+i)),...mb.body.map((_,i)=>mb.code+i)]:(t.bytes||[t.a]).map(a=>m[a]??a);
+    out.push({...t, a:mb?mb.code:bytes[0], n:mb?mb.body.length:t.n, bytes, p13a:t.a, p0lFeat:true});
+  }
+  return out;
+}
+CATALOG_P0L.G50.unshift(...p0lFeatures("G50")); CATALOG_P0L.G10.unshift(...p0lFeatures("G10"));
 const fullRom = () => S.kind!=="P0L";
 const COLLAPSE_KEY = "p13-editor-collapsed";
 function loadCollapsed(){
@@ -5163,7 +5248,10 @@ async function loadMain(file){
   S.orig=buf; S.cur=new Uint8Array(buf); S.name=file.name; S.undo=[]; S.redo=[];
   const kind=romKind(buf);
   if(S.ref&&romKind(S.ref)!==kind){ S.ref=null; S.refName=""; }
+  const cat0=CATALOG;
   S.kind=kind; CATALOG = kind==="P0L" ? CATALOG_P0L[p0lBuild(buf)] : CATALOG_P13;
+  featProfile(kind, kind==="P0L"?p0lBuild(buf):null);
+  if(CATALOG!==cat0 && typeof LV!=="undefined" && LV.sess) liveCatalog();
   if(!S.sel||!CATALOG.some(t=>t.id===S.sel)) S.sel="63F8";
   refresh(); toast(_t(`Загружено: {0}`,file.name));
 }
@@ -5201,21 +5289,21 @@ function renderHeader(){
     else pill(_t(`сумма {0}`,hex(ck,2)), S.fixCk?"chg":"bad", S.fixCk?_t("Будет исправлена при скачивании через байт 0x3A"):_t("ECU с включённой проверкой не запустится (код 4B)"));
     const bi=boardInfo(S.cur);
     if(bi.p0l) pill(["P0L", !bi.vtec&&_t("без VTEC"), !bi.knock&&_t("без контроля детонации")].filter(Boolean).join(" · "),"",
-      _t("Прошивка P0L (Accord F20). Допустимые варианты платы (0x{0}, по 5 байт): {1}; VTEC — бит 0 байта 3. Контроля детонации в коде P0L нет. Таблицы высоких кулачков пустые (FF). Быстрые настройки, «Неисправности», «Эмулятор», «Паспорт», Live и симуляции кода P13 для P0L пока недоступны.",hex(bi.cfg),bi.variants.join(", ")||"—"));
+      _t("Прошивка P0L (Accord F20). Допустимые варианты платы (0x{0}, по 5 байт): {1}; VTEC — бит 0 байта 3. Контроля детонации в коде P0L нет. Таблицы высоких кулачков пустые (FF). Live, автотюн, паспорт и часть быстрых настроек работают; «Неисправности», «Эмулятор» и симуляции кода P13 для P0L недоступны.",hex(bi.cfg),bi.variants.join(", ")||"—"));
     else if(bi.model || bi.models>1 || !bi.vtec || !bi.knock) pill([bi.model||(bi.models>1?_t("плата: несколько моделей"):_t("плата")), !bi.vtec&&_t("без VTEC"), !bi.knock&&_t("без контроля детонации")].filter(Boolean).join(" · "),"",
       _t(`Допустимые варианты платы (0x6CFF): {0}. Модель — байт 0 варианта, VTEC и контроль детонации — биты 0 и 1 байта 3`,bi.variants.join(", ")||"—"));
     const cs=crcState(S.cur);
-    pill(cs.allOff?_t("проверка суммы ECU выкл."):cs.anyOff?_t("проверка суммы ECU: частично"):_t("проверка суммы ECU вкл."), cs.anyOff&&!cs.allOff?"bad":"", cs.flagOff?_t("Байт 0x7FF1 = 00 — ECU не проверяет контрольную сумму"):bi.p0l?_t("Байт 0x7FF1 ≠ 00 — ECU проверяет контрольную сумму"):_t("Проверки суммы в коде: при старте 0x09DB и во время работы 0x0D22 (см. «Быстрые настройки»)"));
+    pill(cs.allOff?_t("проверка суммы ECU выкл."):cs.anyOff?_t("проверка суммы ECU: частично"):_t("проверка суммы ECU вкл."), cs.anyOff&&!cs.allOff?"bad":"", cs.flagOff?_t("Байт 0x7FF1 = 00 — ECU не проверяет контрольную сумму"):_t(`Проверки суммы в коде: при старте 0x{0} и во время работы 0x{1} (см. «Быстрые настройки»)`,hex(CRC.sites[0].a),hex(CRC.sites[1].a)));
     let changed=0; for(let i=0;i<ROMSIZE;i++) if(S.cur[i]!==S.orig[i]) changed++;
     if(changed) pill(_t(`изменено байт: {0}`,changed),"chg");
     if(S.ref) pill(_t(`эталон: {0}`,S.refName),"",_t("Отличия от эталона отмечены фиолетовым"));
   }
   $("#faults").disabled=$("#bench").disabled=$("#passport").disabled=$("#saveBtn").disabled=!S.cur;
-  // P0L: these tools simulate or read the P13 code and RAM
+  // P0L: these tools simulate the P13 code and RAM
   const p13only=!!S.cur&&!fullRom();
-  for(const id of ["faults","bench","passport","liveBtn"]){ const b=$("#"+id);
-    if(p13only&&(id!=="liveBtn"||LV.state==="off"||LV.state==="error")){ if(!b.dataset.p0l) b.dataset.title0=b.title; b.disabled=true; b.dataset.p0l="1"; b.title=_t("Для P0L пока недоступно: инструмент работает по коду и RAM P13"); }
-    else if(b.dataset.p0l){ delete b.dataset.p0l; b.title=b.dataset.title0||""; if(id==="liveBtn") b.disabled=false; } }
+  for(const id of ["faults","bench"]){ const b=$("#"+id);
+    if(p13only){ if(!b.dataset.p0l) b.dataset.title0=b.title; b.disabled=true; b.dataset.p0l="1"; b.title=_t("Для P0L пока недоступно: инструмент работает по коду и RAM P13"); }
+    else if(b.dataset.p0l){ delete b.dataset.p0l; b.title=b.dataset.title0||""; } }
   $("#undoBtn").disabled=!S.undo.length;
   $("#redoBtn").disabled=!S.redo.length;
   $("#refLbl").style.opacity = S.cur ? "" : ".5";
@@ -5643,7 +5731,7 @@ function mboxPane(preview){
   };
   pn.append(lab);
   const hint=document.createElement("p"); hint.className="axisnote"; hint.style.margin="10px 0 0";
-  hint.textContent=`0x${hex(MBOX.site.a)}: 00 00 00 (NOP NOP NOP) → 32 00 59 (CAL 0x5900)`;
+  hint.textContent=`0x${hex(MBOX.site.a)}: 00 00 00 (NOP NOP NOP) → ${MBOX.site.off.map(x=>hex(x,2)).join(" ")} (CAL 0x${hex(MBOX.code)})`;
   pn.append(hint);
   wrap.append(pn);
   return wrap;
@@ -5925,11 +6013,16 @@ function renderPane(){
     m.textContent=_t("В этой прошивке контроль детонации отключён. Вы можете разобрать кадры платы, но ЭБУ не будет менять по ним угол зажигания.");
     p.append(m);
   }
-  if(t.feat){ p.append(t.pane(false)); if(model)p.append(model); p.append(sidePanels(t)); return; }
+  if(t.feat){
+    if(t.p0lFeat){ const m=document.createElement("div"); m.className="msg p0lFeat";
+      m.textContent=_t("P0L: настройка перенесена на код P0L, байты 0x{0}. Описание и адреса в тексте ниже — по коду P13.",[...new Set(t.bytes)].map(x=>hex(x)).join(", 0x"));
+      p.append(m); }
+    p.append(t.pane(false)); if(model)p.append(model); p.append(sidePanels(t)); return; }
   p.append(infoBlock(t,false));
   if(!fullRom()){ // P0L: table editors only, no models or simulations of the P13 code
     const L=layout(t);
     p.append(L.kind==="grid"?gridEditor(t,L):L.kind==="words"?wordsEditor(t,L):L.kind==="row"?rowEditor(t,L):L.kind==="pts"?ptsEditor(t,L):hexEditor(t.a,t.n,t));
+    if(t.id==="60AA") p.append(tunePanel(t)); // autotune: main block and port PIDs are the same as on P13
     p.append(sidePanels(t));
     return;
   }
@@ -7082,7 +7175,7 @@ function sidePanels(t){
   const ck=document.createElement("div"); ck.className="panel"; ck.innerHTML=_t("<h2>Контрольная сумма</h2>");
   const s=sum(S.cur);
   const kv=document.createElement("dl"); kv.className="kv mono";
-  kv.innerHTML=_t(`<dt>сумма байт</dt><dd>{0} {1}</dd><dt>байт 0x3A</dt><dd>{2}{3}</dd><dt>0x7FF1</dt><dd>{4}{5}</dd><dt>код</dt><dd>{6}</dd>`,hex(s,2),s===0?"(OK)":_t("(должна быть 00)"),hex(S.cur[CKSUM_FIX],2),S.cur[CKSUM_FIX]!==S.orig[CKSUM_FIX]?_t(" (было ")+hex(S.orig[CKSUM_FIX],2)+")":"",hex(S.cur[CKSUM_FLAG],2),S.cur[CKSUM_FLAG]?"":_t(" — проверка выключена флагом"),fullRom()?CRC.sites.map((z,i)=>z.name+": "+({on:_t("проверка"),off:_t("обход"),unknown:"?"})[crcState(S.cur).st[i]]).join(", "):_t("P0L: проверка по флагу 0x7FF1"));
+  kv.innerHTML=_t(`<dt>сумма байт</dt><dd>{0} {1}</dd><dt>байт 0x3A</dt><dd>{2}{3}</dd><dt>0x7FF1</dt><dd>{4}{5}</dd><dt>код</dt><dd>{6}</dd>`,hex(s,2),s===0?"(OK)":_t("(должна быть 00)"),hex(S.cur[CKSUM_FIX],2),S.cur[CKSUM_FIX]!==S.orig[CKSUM_FIX]?_t(" (было ")+hex(S.orig[CKSUM_FIX],2)+")":"",hex(S.cur[CKSUM_FLAG],2),S.cur[CKSUM_FLAG]?"":_t(" — проверка выключена флагом"),CRC.sites.map((z,i)=>z.name+": "+({on:_t("проверка"),off:_t("обход"),unknown:"?"})[crcState(S.cur).st[i]]).join(", "));
   ck.append(kv);
   const lab=document.createElement("label"); lab.className="toggle"; lab.style.marginTop="8px";
   lab.innerHTML=_t(`<input type="checkbox" id="fixCk" {0}> Исправлять сумму при скачивании (байт 0x3A)`,S.fixCk?"checked":"");
@@ -7211,6 +7304,7 @@ function inspectRom(b){
   return issues;
 }
 function boardReport(b){
+  if(boardInfo(b).p0l) return p0lBoardReport(b);
   const bi=boardInfo(b),cs=crcState(b),rows=bi.variants.map(v=>{
     const a=SPD.cfg+4*v,m=b[a+2]&b[CFGM.a],hw=b[a+3];
     return [v,BOARD_MODEL[b[a]]||"ID "+b[a],hw&1?_t("Да"):_t("Нет"),hw&2?_t("Да"):_t("Нет"),m&4?_t("Да"):_t("Нет"),m&16?_t("Да"):_t("Нет"),b[a+1]&1?_t("Да"):_t("Нет")];
@@ -7225,6 +7319,25 @@ function boardReport(b){
     <h3>Какие функции разрешены</h3><p>{1}</p><div class="scroll"><table class="pts"><thead><tr>{2}</tr></thead>
     <tbody>{3}</tbody></table></div>
     <p class="sparkHint">«Да» означает, что прошивка разрешает функцию. Наличие оборудования нужно проверить на машине. Для ограничения скорости важны также пороги скорости и оборотов.</p>`,stats.map(([title,v])=>`<div>${title}<br><b>${v}</b></div>`).join(""),rows.length>1?_t("Прошивка подходит для нескольких вариантов платы. Найдите номер своего варианта в первом столбце. Только по файлу определить, какая строка относится к машине, нельзя."):rows.length?_t("В файле найден один вариант платы."):_t("Не удалось определить вариант платы. Проверьте кодировку в таблице 0x6D56 и флаг 0x7FF1."),["№",_t("ЭБУ"),"VTEC",_t("Детонация"),"ELD","TCS",_t("Лимит скорости")].map(x=>"<th>"+x+"</th>").join(""),rows.map(r=>"<tr>"+r.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join(""));
+}
+// P0L passport: 5-byte variants (p0lBoard); the feature bits of bytes 1, 2 and 4 are not mapped yet, so the bytes are shown as they are
+function p0lBoardReport(b){
+  const bi=boardInfo(b),cs=crcState(b),changed=b.reduce((n,x,i)=>n+(x!==S.orig[i]),0);
+  const rows=bi.variants.map(v=>{ const e=Array.from(b.slice(bi.cfg+5*v,bi.cfg+5*v+5));
+    return [v,"0x"+hex(bi.cfg+5*v),e.map(x=>hex(x,2)).join(" "),e[3]&1?_t("Да"):_t("Нет")]; });
+  const stats=[[_t("Модель ЭБУ"),"P0L "+p0lBuild(b)],
+    [_t("Как выбран вариант"),b[CKSUM_FLAG]===0?_t("Задан в файле"):_t("По сигналам платы")],
+    [_t("Изменённых байтов"),changed],[_t("Сумма до и после экспорта"),hex(sum(b),2)+" → "+hex(S.fixCk?0:sum(b),2)],
+    [_t("Проверка суммы в ЭБУ"),cs.flagOff?_t("Выключена флагом"):cs.unknown?_t("Код изменён"):cs.allOff?_t("Выключена"):cs.anyOff?_t("Частичная"):_t("Включена")],
+    [_t("Контроль детонации"),_t("Нет в коде")]];
+  return _t(`<div class="egrTimers">{0}</div>
+    <h3>Варианты платы</h3><p>{1}</p><div class="scroll"><table class="pts"><thead><tr>{2}</tr></thead>
+    <tbody>{3}</tbody></table></div>
+    <p class="sparkHint">Байты варианта: 1 → 0x221, 2 → 0x222 (бит 0 — МКПП/АКПП), 3 → 0x223 (бит 0 — VTEC), 4 → 0x224. Назначение остальных битов у P0L пока не разобрано.</p>`,
+    stats.map(([title,v])=>`<div>${title}<br><b>${v}</b></div>`).join(""),
+    bi.variants.length?_t("Допустимые варианты по кодировке платы:"):_t("Допустимых вариантов нет: ЭБУ остановится с кодом 0x56."),
+    [_t("Вариант"),_t("Адрес"),_t("Байты 0–4"),"VTEC"].map(x=>`<th>${x}</th>`).join(""),
+    rows.map(r=>"<tr>"+r.map(x=>`<td class="mono">${x}</td>`).join("")+"</tr>").join(""));
 }
 // Read-only DTC scenario. Inputs are requests at 0x98..0x9D, not voltages.
 // 1118–1131. Distinguish entry from retention at the same engine speed.
@@ -11383,7 +11496,7 @@ function showTools(tab=_t("Паспорт"),warnings=null,seed={}){
   const d=$("#romTools"),body=d.querySelector("section"),nav=d.querySelector("nav");
   d.querySelector("h2").textContent=S.name;
   nav.replaceChildren();
-  const tabs=warnings?[_t("Проверка")]:[_t("Паспорт"),_t("Эмулятор"),_t("Проверка"),_t("Холостой ход"),_t("Впрыск"),_t("Неисправности"),_t("Динамика"),_t("Пуск"),_t("Цилиндры"),_t("Генератор")];
+  const tabs=warnings?[_t("Проверка")]:!fullRom()?[_t("Паспорт"),_t("Проверка")]:[_t("Паспорт"),_t("Эмулятор"),_t("Проверка"),_t("Холостой ход"),_t("Впрыск"),_t("Неисправности"),_t("Динамика"),_t("Пуск"),_t("Цилиндры"),_t("Генератор")];
   for(const name of tabs){
     const btn=document.createElement("button");btn.textContent=name;btn.className="btn"+(tab===name?" primary":"");
     btn.onclick=()=>showTools(name);nav.append(btn);
@@ -11559,6 +11672,13 @@ async function findOstrich(ports){
   }
   return null;
 }
+// Tables of the open file for Live: data/code split of the session (code bytes wait for ignition off) and the trace window.
+// Called on connect and when a file of another code family (P13 ↔ P0L) is opened while connected.
+function liveCatalog(){
+  if(LV.sess){ LV.sess.catalog=CATALOG; LV.sess.mask=LIVE.dataMask(CATALOG); }
+  const tabs=CATALOG.filter(t=>t.a>=0x5000);
+  LV.win=[Math.min(...tabs.map(t=>t.a)),Math.min(0x7FFF,Math.max(...tabs.map(t=>t.a+t.n-1)))];
+}
 async function liveConnect(pick){
   if(!liveOk()) return toast(_t("Live работает в Chrome, Edge и других браузерах на Chromium: в этом браузере нет Web Serial"));
   if(LV.state==="connecting") return;
@@ -11587,8 +11707,7 @@ async function liveConnect(pick){
       s.ost.io.drain();
     }
     }
-    const tabs=CATALOG.filter(t=>t.a>=0x5000);
-    LV.win=[Math.min(...tabs.map(t=>t.a)),Math.min(0x7FFF,Math.max(...tabs.map(t=>t.a+t.n-1)))];
+    liveCatalog();
     LV.poll=setInterval(livePoll,1000);
     liveTimer();
     // after a link error with the same file open: resume and send what is pending, unless the device now differs in code

@@ -312,6 +312,26 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
     const dl2 = path.join(tmp, "dl2.bin");
     execFileSync("python3", [TOOL, "-p", sim.paths[0], "download", dl2], {stdio: "pipe"});
     assert.deepEqual(arr(fs.readFileSync(dl2)), arr(L.target(B.b, true)), "other ROM written"); checks++;
+
+    // ---------------------------------------------------------- P0L (Accord F20): same Live path, its own tables
+    const P0L = path.join(romDir, "related-code", "P0L-G00.bin");
+    if (fs.existsSync(P0L)) {
+      await page.click("#liveBtn"); await waitState("live");
+      await page.setInputFiles("#fileIn", P0L);
+      await waitState("diff");
+      // the session now splits data and code by the P0L catalogue: rev limiter table 0x5AA3 is data, not code
+      assert.equal(await page.evaluate(() => [S.kind, LV.sess.mask[0x5AA3], LV.sess.mask[0x5403]].join()), "P0L,1,0"); checks++;
+      await page.click('#liveBar button[data-lv="push"]'); await waitState("live");
+      await page.evaluate(() => { S.sel = "60AA"; refresh(); applyEdits([{a: 0x5AA3, w: 2, v: 280}, {a: 0x60AA + 12, w: 1, v: (S.cur[0x60AA + 12] + 5) & 255}], "p0l"); });
+      assert.equal(await page.locator(".tunePanel").count(), 1, "autotune under the P0L fuel map"); checks++;
+      await page.waitForFunction(() => !LV.flushing, null, {timeout: 5000}); await sleep(300);
+      const want3 = await page.evaluate(() => Array.from(LIVE.target(S.cur, S.fixCk)));
+      await page.click('#liveBar button[data-lv="off"]'); await waitState("off");
+      const dl3 = path.join(tmp, "dl3.bin");
+      execFileSync("python3", [TOOL, "-p", sim.paths[0], "download", dl3], {stdio: "pipe"});
+      assert.deepEqual(arr(fs.readFileSync(dl3)), want3, "P0L image and its edits reach the device"); checks++;
+      assert.equal(fs.readFileSync(dl3).readUInt16LE(0x5AA3), 280);
+    } else console.log("P0L-G00.bin not found — P0L part skipped");
     sim.proc.kill(); await sleep(100);
 
     // ---------------------------------------------------------- ignition on: code refused, tables go

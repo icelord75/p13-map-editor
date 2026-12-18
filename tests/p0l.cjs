@@ -21,6 +21,31 @@ const SPOT = {"0C21": [0x0BBB, 0x0BCD], "5403": [0x5A9F, 0x5A9F], "502C": [0x562
   "51C1": [0x5801, 0x5801], "51EB": [0x582B, 0x582B], "5207": [0x5839, 0x5839], "5803": [0x56CE, 0x56CE], "580D": [0x56C4, 0x56C4],
   "5547": [0x5BD7, 0x5BD7], "6902": [0x5CA6, 0x5CA6], "6C4F": [0x7D70, 0x7D70]};
 
+// asm662 builds of the P0L mailbox (G50 hook) and of the code clear by ignition cycles (G50 and G10), when oki66k-tools is next to the project
+let asmBuild = null;
+const cclBuild = {};
+{
+  const asm = path.join(__dirname, "..", "..", "oki66k-tools", "src", "asm", "asm662");
+  const src = path.join(__dirname, "..", "docs", "patches", "mailbox_p0l.asm");
+  if (fs.existsSync(asm)) {
+    const out = path.join(fs.mkdtempSync(path.join(require("node:os").tmpdir(), "mbox0-")), "m.bin");
+    require("node:child_process").execFileSync(asm, ["-m", "66911", src, out]);
+    asmBuild = fs.readFileSync(out);
+    assert.deepEqual([...asmBuild.subarray(0x0BEC, 0x0BEF)], [0x32, 0x00, 0x69]);
+    const ccl = fs.readFileSync(path.join(__dirname, "..", "docs", "patches", "ignition_code_clear_p0l.asm"), "utf8");
+    const g10src = ccl.replace(/^CCL_CLEAR(\s+)EQU(\s+)04941h/m, "CCL_CLEAR$1EQU$204b3ah").replace(/^CCL_RUNJ(\s+)EQU(\s+)0109ah/m, "CCL_RUNJ$1EQU$201081h")
+      .replace("org 089bh", "org 08adh").replace("org 0fefh", "org 0fcdh");
+    assert.notEqual(g10src, ccl);
+    const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "ccl0-"));
+    fs.writeFileSync(path.join(dir, "g10.asm"), g10src);
+    for (const [b, src] of [["G50", path.join(__dirname, "..", "docs", "patches", "ignition_code_clear_p0l.asm")], ["G10", path.join(dir, "g10.asm")]]) {
+      const out = path.join(dir, b + ".bin");
+      require("node:child_process").execFileSync(asm, ["-m", "66911", src, out]);
+      cclBuild[b] = fs.readFileSync(out);
+    }
+  } else console.log("oki66k-tools not found — asm662 comparison skipped");
+}
+
 async function check(browser, editor) {
   const page = await browser.newPage({locale: "ru-RU", viewport: {width: 1600, height: 1000}});
   const errors = [];
@@ -38,11 +63,13 @@ async function check(browser, editor) {
     assert.equal(await page.locator("#pane .msg.err").count(), 0, name + ": opens");
     assert.equal(await page.evaluate(() => S.kind), "P0L", name);
     const g10 = name.includes("G10") ? 1 : 0;
-    const cat = await page.evaluate(() => CATALOG.map(t => ({id: t.id, a: t.a, n: t.n, p13: t.p13a, bytes: t.bytes || null})));
+    const all = await page.evaluate(() => CATALOG.map(t => ({id: t.id, a: t.a, n: t.n, p13: t.p13a, bytes: t.bytes || null, feat: !!t.feat})));
+    const cat = all.filter(t => !t.feat), feats = all.filter(t => t.feat).map(t => t.id).sort();
     assert.equal(cat.length, 159, name + ": 13 main maps + 146 calibrations");
+    assert.deepEqual(feats, (g10 ? ["52DF", "AFTER", "C43", "CCL", "CEL", "CRC", "MBOX", "PHASE", "RATIO"] : ["52DF", "AFTER", "C43", "CCL", "CEL", "CRC", "ELD", "MBOX", "PHASE", "RATIO"]).sort(), name + ": quick settings ported to P0L");
     for (const id of MAIN) assert(cat.some(t => t.id === id && t.p13 === t.a), name + " " + id);
     // no high-cam table; "hi" on a point table (5094, 50B0) means high load and is kept, on a row or map it would mean the empty axis 0x6028
-    assert.equal(await page.evaluate(() => CATALOG.filter(t => t.feat || HICAM.has(String(t.p13a.toString(16).toUpperCase().padStart(4, "0"))) || (t.hi && ["row", "grid", "grid11"].includes(t.f))).length), 0);
+    assert.equal(await page.evaluate(() => CATALOG.filter(t => !t.feat && HICAM.has(String(t.p13a.toString(16).toUpperCase().padStart(4, "0"))) || !t.feat && (t.hi && ["row", "grid", "grid11"].includes(t.f))).length), 0);
     assert.equal(new Set(cat.map(t => t.id)).size, cat.length, name + ": unique ids");
     for (const t of cat) {
       assert(t.a + t.n <= 0x8000 && t.p13 != null, name + " " + t.id);
@@ -70,8 +97,16 @@ async function check(browser, editor) {
     const forced = await page.evaluate(([cfg]) => { const b = S.cur.slice(); b[0x7FF1] = 0; b[0x7FF2] = 3; b[cfg + 5 * 3 + 3] |= 1; const x = boardInfo(b); return [x.variants, x.vtec]; }, [bi.cfg]);
     assert.deepEqual(forced, [[3], true], name + ": 0x7FF2 variant");
     assert(pills.includes("сумма OK"), name);
-    for (const id of ["faults", "bench", "passport", "liveBtn"]) assert(await page.locator("#" + id).isDisabled(), name + " " + id);
-    assert(!await page.locator("#ecuBtn").isDisabled(), name + ": ECU port stays");
+    for (const id of ["faults", "bench"]) assert(await page.locator("#" + id).isDisabled(), name + " " + id + ": simulations of the P13 code");
+    for (const id of ["passport", "liveBtn", "ecuBtn"]) assert(!await page.locator("#" + id).isDisabled(), name + " " + id);
+    // passport: only the passport and the check, 5-byte variants of P0L
+    await page.click("#passport");
+    assert.deepEqual(await page.locator("#romTools nav button").allInnerTexts(), ["Паспорт", "Проверка"], name);
+    const pass = await page.locator("#romTools section").innerText();
+    assert(pass.includes("P0L " + (g10 ? "G10" : "G50")) && pass.includes(g10 ? "03 20 08 0C 89" : "03 20 08 04 89"), name + ": " + pass.slice(0, 200));
+    await page.locator("#romTools nav button", {hasText: "Проверка"}).click();
+    assert.equal(await page.locator("#romTools h3").first().innerText(), "Проверка пройдена", name);
+    await page.evaluate(() => document.querySelector("#romTools").close());
 
     // axes straight from the ROM bytes: 20 periods at 0x6000 (500…8012 rpm), 10 load columns at 0x6050
     const want = Array.from({length: 20}, (_, i) => Math.round(1875000 / img.readUInt16LE(0x6000 + 2 * i)));
@@ -81,7 +116,7 @@ async function check(browser, editor) {
     // warm idle 750 rpm, MAP 28 kPa -> ignition map ≈ 93 -> zero 29 (P13 rule would give 0x63F8 − 64 = 27)
     assert.equal(await page.evaluate(() => ignZero(S.cur)), 29, name + ": ignition zero");
 
-    for (const {id} of cat) {
+    for (const {id} of all) {
       await select(id);
       assert.equal(await page.locator("#pane h1").count(), 1, name + " " + id);
     }
@@ -91,8 +126,63 @@ async function check(browser, editor) {
       assert.equal(await page.locator("#gridTable tbody tr").count(), 20, name + " " + id + ": 20 rows");
       assert.equal(await page.locator("#gridTable tbody tr").first().locator("td").count(), 10, name + " " + id + ": 10 columns");
       assert.equal(await page.evaluate(([a]) => +document.querySelector('#gridTable td[data-r="3"][data-c="4"]').dataset.ra, [a]), a + 34, name + " " + id + ": cell address");
-      assert.equal(await page.locator(".spark, .egrSim, .tunePanel, .model").count(), 0, name + " " + id + ": no P13 simulations");
+      assert.equal(await page.locator(".spark, .egrSim, .model").count(), 0, name + " " + id + ": no P13 simulations");
+      assert.equal(await page.locator(".tunePanel").count(), id === "60AA" ? 1 : 0, name + " " + id + ": autotune under the fuel map");
     }
+
+    // quick settings on P0L code: stock state, then patches with P0L targets, undo back to stock
+    const st = () => page.evaluate(() => [crcState(S.cur).allOff, c29State(S.cur), celOk(S.cur), hex(celMask(S.cur), 8)].join());
+    assert.equal(await st(), "false,on,true,1431FBFD", name + ": stock quick settings");
+    const crcOff = g10 ? {0x0978: [0xCB], 0x0CA2: [0x03, 0xB6, 0x0C, 0x00]} : {0x0966: [0xCB], 0x0C90: [0x03, 0xA4, 0x0C, 0x00]};
+    const c43Off = g10 ? {0x15E4: [0xCB, 0x2A]} : {0x15EF: [0xCB, 0x2A]};
+    await page.evaluate(([c, k]) => { applyEdits(Object.entries({...c, ...k}).flatMap(([a, v]) => v.map((x, i) => ({a: +a + i, w: 1, v: x}))), "t");
+      applyEdits(celEdits(celMask(S.cur) & ~1), "t"); }, [crcOff, c43Off]);
+    assert.equal(await st(), "true,off,true,1431FBFC", name + ": checksum check and code 43 off, O2 code off the lamp");
+    for (const id of ["CRC", "C43", "CEL"]) { await select(all.find(t => t.id === id).id); assert.equal(await page.locator(".p0lFeat").count(), 1, name + " " + id); }
+    await page.evaluate(() => { while (S.undo.length) undo(); });
+    assert.equal(await st(), "false,on,true,1431FBFD", name + ": back to stock");
+    if (!g10) assert.equal(await page.evaluate(() => [hex(CFGM.a), eldState(S.cur), JSON.stringify(eldCfg(S.cur))].join()), "0F34,on,{\"on\":0,\"off\":1}", name + ": ELD mask in G50 (stock variant 7 has no ELD bit)");
+    // mailbox datalog on P0L: hook in the background-loop NOPs, code = asm662 build of docs/patches/mailbox_p0l.asm
+    const mb = await page.evaluate(() => ({st: mboxState(S.cur), site: MBOX.site.a, code: MBOX.code, body: MBOX.body, items: MBOX.items}));
+    assert.equal(mb.st, "off", name + ": stock has no mailbox");
+    assert.equal(mb.site, g10 ? 0x0BFE : 0x0BEC, name);
+    assert.deepEqual([...img.subarray(mb.site, mb.site + 6)], [0, 0, 0, 0, 0, 0], name + ": six NOPs at the hook");
+    assert(img.subarray(0x6900, 0x6C00).every(x => x === 255), name + ": code and windows are free");
+    if (asmBuild) {
+      assert.deepEqual([...asmBuild.subarray(0x6900, 0x6900 + mb.body.length)], mb.body, name + ": editor bytes = asm662 build");
+      mb.items.forEach(([ram], i) => assert.equal(asmBuild[0x6980 + i] | asmBuild[0x69C0 + i] << 8, ram));
+    }
+    // items are the RAM pointers of the P0L parameter table (PID 0x26 is a subroutine there: RAM 0x242)
+    for (const [ram, pid] of mb.items) if (pid !== 0x26) assert.equal(img.readUInt16LE(0x7BF0 + 2 * pid), ram, name + " PID " + pid);
+    await page.evaluate(() => applyEdits(mboxEdits(true), "mbox"));
+    assert.equal(await page.evaluate(() => mboxState(S.cur)), "on");
+    assert.deepEqual(await page.evaluate(a => Array.from(S.cur.slice(a, a + 3)), mb.site), [0x32, 0x00, 0x69]);
+    await page.evaluate(() => { while (S.undo.length) undo(); });
+
+    // code clear by ignition cycles on P0L: stock off; editor bytes = asm662 build; install with N = 5 sets both hooks
+    const cc = await page.evaluate(() => ({st: cclState(S.cur), sites: CCL.sites, code: CCL.code, body: CCL.body}));
+    assert.equal(cc.st, "off", name + ": CCL stock");
+    for (const x of cc.sites) assert.deepEqual([...img.subarray(x.a, x.a + x.on.length)], x.on, name + " hook " + x.a.toString(16));
+    assert(img.subarray(0x6C00, 0x6C40).every(v => v === 255), name + ": CCL code area is free");
+    const cb = cclBuild[g10 ? "G10" : "G50"];
+    if (cb) {
+      assert.deepEqual([...cb.subarray(cc.code, cc.code + cc.body.length)], cc.body, name + ": CCL bytes = asm662 build");
+      for (const x of cc.sites) assert.deepEqual([...cb.subarray(x.a, x.a + x.off.length)], x.off, name + ": CCL hook = asm662 build");
+    }
+    await select("CCL");
+    await page.evaluate(() => { const ed = []; for (const x of CCL.sites) x.off.forEach((v, i) => ed.push({a: x.a + i, w: 1, v}));
+      CCL.body.forEach((v, i) => ed.push({a: CCL.code + i, w: 1, v: i === CCL.nIdx ? 5 : v})); applyEdits(ed, "ccl"); });
+    assert.equal(await page.evaluate(() => cclState(S.cur)), "on", name + ": CCL installed");
+    assert.equal(await page.evaluate(() => S.cur[CCL.code + CCL.nIdx]), 5);
+    await page.evaluate(() => { while (S.undo.length) undo(); });
+
+    // a panel through its form: after-start decay, the slow step 0x2B3A of P13 is 0x28B3 / 0x293B here
+    await select("AFTER");
+    const slow = g10 ? 0x293B : 0x28B3;
+    assert.equal(await page.locator("#AFTER-" + slow.toString(16).toUpperCase()).inputValue(), String(img.readUInt16LE(slow)), name + ": AFTER reads P0L bytes");
+    await page.fill("#AFTER-" + slow.toString(16).toUpperCase(), "512"); await page.click("form button[type=submit]");
+    assert.equal(await page.evaluate(a => S.cur[a] | S.cur[a + 1] << 8, slow), 512, name + ": AFTER writes P0L bytes");
+    await page.evaluate(() => { while (S.undo.length) undo(); });
 
     // a reference of another code family is refused
     await page.setInputFiles("#refIn", path.join(romDir, "P13.bin"));
