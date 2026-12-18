@@ -1,13 +1,13 @@
 # Honda P13/P14/P39 Map Editor
 
-Браузерный редактор карт для ЭБУ **Honda Prelude P13** (H22A, OKI M66911, 32 КБ ROM), а также P14 и P39 на том же коде.
+Браузерный редактор карт для ЭБУ **Honda Prelude P13** (H22A, OKI M66911, 32 КБ ROM), а также P14 и P39 на том же коде и **P0L** (Accord F20, 37820-P0L-G50 и G10).
 Откройте образ `.bin`, поправьте карты топлива и зажигания, VTEC и ограничители — и скачайте прошивку с уже исправленной контрольной суммой.
 
 **▶ [Открыть редактор](https://icelord75.github.io/p13-map-editor/)** — ничего не нужно устанавливать, файл прошивки никуда не отправляется и обрабатывается прямо в браузере.
 
 **Язык интерфейса: русский или английский.** Переключатель стоит на верхней панели перед кнопкой «Открыть .bin». Выбор запоминается. При первом запуске язык берётся из настроек браузера: для русского, украинского, белорусского и казахского открывается русский, для остальных английский. При переключении открытая прошивка, эталон и история правок сохраняются.
 
-> **English.** A browser map editor for the Honda Prelude **P13** ECU (H22A, OKI M66911, 32 KB ROM) and the P14/P39 boards that run the same code. Open a `.bin`, edit fuel and ignition maps, VTEC and limiters, and download the ROM with the checksum already fixed. The interface is available in English: pick **English** in the language selector on the top bar (it follows your browser language on first start). Nothing is uploaded; the file is processed in your browser. For offline use, download [index.html](index.html). The research notes in `docs/` are in Russian.
+> **English.** A browser map editor for the Honda Prelude **P13** ECU (H22A, OKI M66911, 32 KB ROM) and the P14/P39 boards that run the same code, plus **P0L** (Accord F20, G50 and G10). Open a `.bin`, edit fuel and ignition maps, VTEC and limiters, and download the ROM with the checksum already fixed. The interface is available in English: pick **English** in the language selector on the top bar (it follows your browser language on first start). Nothing is uploaded; the file is processed in your browser. For offline use, download [index.html](index.html). The research notes in `docs/` are in Russian.
 
 ## С чего начать
 
@@ -266,7 +266,15 @@
 
 ## Совместимость
 
-Адреса таблиц одинаковы для всех изученных прошивок P13: сток JDM и USDM, а также распространённые тюны (17 образцов). На том же коде работают **P14 и P39** (проверены P14-jdm, P14-g50, P39-N50): у них нет VTEC. Модель и состав платы редактор определяет по таблице вариантов конфигурации и показывает в заголовке («P14 · без VTEC»); таблицы высоких кулачков и порогов VTEC в такой прошивке помечены «нет VTEC» — код их не читает. **P0L** (Accord F20, 37820-P0L-G50 и G10) — переработка того же кода с другими адресами: редактор узнаёт её и пока показывает только основной блок карт 0x6000–0x67FF (оси, топливо, зажигание, EGR), он лежит по тем же адресам, что у P13; подробности — `docs/P13_maps.md`, раздел «P0L». Прошивки других ЭБУ Honda (P28, P30, P72 и т. п.) имеют другую раскладку и **не поддерживаются**: редактор проверяет сигнатуры кода и не откроет чужой образ.
+Адреса таблиц одинаковы для всех изученных прошивок P13: сток JDM и USDM, а также распространённые тюны (17 образцов). На том же коде работают **P14 и P39** (проверены P14-jdm, P14-g50, P39-N50): у них нет VTEC. Модель и состав платы редактор определяет по таблице вариантов конфигурации и показывает в заголовке («P14 · без VTEC»); таблицы высоких кулачков и порогов VTEC в такой прошивке помечены «нет VTEC» — код их не читает. **P0L** (Accord F20, 37820-P0L-G50 и G10) — переработка того же кода с другими адресами, без VTEC и без контроля детонации. Редактор узнаёт её (в заголовке «P0L · без VTEC · без контроля детонации») и поддерживает:
+- основной блок карт 0x6000–0x67FF (оси, топливо, зажигание, EGR) и около 150 калибровок, найденных сопоставлением кода с P13;
+- варианты конфигурации платы и паспорт прошивки;
+- Live и автотюн топлива (адреса ОЗУ P0L), проверку перед скачиванием;
+- быстрые настройки: проверка CRC, код 43, лампа CEL, ELD (только G50), затухание обогащения после запуска, фаза впрыска, переходные режимы TPS для МКПП, множители каналов впрыска, датлог через эмулятор (почтовый ящик, код в 0x6900) и сброс кодов циклами зажигания (код в 0x6C00).
+
+Для P0L не перенесены ограничитель скорости, EGR, впуск, O2 и поправка на переходные режимы (у P0L другой код), детонация и TCS (их нет), а также симулятор неисправностей и эмулятор Prelude. Вставки кода (почтовый ящик, сброс кодов) сверены со сборкой asm662, но в машине и на интерпретаторе не запускались. Как проверять — [`docs/P0L_test_20261218.md`](docs/P0L_test_20261218.md), подробности по адресам — `docs/P13_maps.md`, раздел «P0L».
+
+Прошивки других ЭБУ Honda (P28, P30, P72 и т. п.) имеют другую раскладку и **не поддерживаются**: редактор проверяет сигнатуры кода и не откроет чужой образ.
 
 Таблицы, назначение которых пока не установлено, в списке скрыты; их можно править через «Произвольный адрес».
 
@@ -283,7 +291,7 @@
 
 ## English summary
 
-**Honda P13/P14/P39 Map Editor** is a single-page, in-browser editor for the Honda Prelude **P13** ECU ROM (H22A, OKI M66911, 32 KB) and for the **P14** and **P39** ECUs that run the same code without VTEC (the editor detects the board model and marks the unused high-cam tables). P0L (Accord F20) ROMs open too, with the main map block only (axes, fuel, ignition, EGR maps) for now.
+**Honda P13/P14/P39 Map Editor** is a single-page, in-browser editor for the Honda Prelude **P13** ECU ROM (H22A, OKI M66911, 32 KB) and for the **P14** and **P39** ECUs that run the same code without VTEC (the editor detects the board model and marks the unused high-cam tables). P0L (Accord F20, G50 and G10) ROMs open too: main maps, about 150 calibrations, board variants and passport, Live and fuel autotune, and part of the quick settings (CRC, code 43, CEL, ELD, mailbox, code clearing). The bench, fault simulator, speed limiter, EGR and knock/TCS settings are P13-only.
 Load a `.bin`, edit fuel and ignition maps, VTEC and limiter settings, rev and speed limits, and download the result with the checksum fixed automatically (sum of all bytes = 0, compensator at `0x3A`).
 Quick settings patch the code with one switch: speed limiter on/off and limit, EGR, ELD and TCS disable, trouble code 43 disable, choosing which trouble codes light the CEL, checksum check disable, and clearing stored trouble codes by 3–10 ignition cycles without starting the engine.
 Values are shown in physical units (ignition in °BTDC = x·60/256, fuel multipliers, RPM, °C, km/h); maps get heat colouring and charts; you can compare against a reference ROM, undo/redo, and copy/paste with Excel.
