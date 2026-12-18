@@ -11329,7 +11329,7 @@ async function save(approved=false){
 /* ---------- Live: user interface (Web Serial port, bar under the header, trace highlight, ECU data) ---------- */
 const LV={wb:null,wbOff:true,wbT:0,wbCal:null,state:"off",msg:"",sess:null,io:null,port:null,curRef:null,flushing:false,again:false,held:0,codeOk:false,
   trace:true,hits:new Map(),win:null,poll:null,hl:null,traceRun:false,traceGen:0,bad:0,
-  ecu:{io:null,port:null,run:false,gen:0,baud:9600,echo:false,last:null,t0:0,n:0,err:0,hz:0,rec:null,errMsg:""}};
+  ecu:{io:null,port:null,run:false,gen:0,baud:9600,echo:(()=>{ try{ return localStorage.getItem("p13-ecu-echo")==="on"; }catch(e){ return false; } })(),last:null,t0:0,n:0,err:0,hz:0,rec:null,errMsg:""}};
 const liveOk=()=>"serial" in navigator;
 async function openSerial(port,baud){
   await port.open({baudRate:baud,bufferSize:65536});
@@ -11771,7 +11771,7 @@ async function liveAction(act,el,ev){
   if(act==="trace"){ LV.trace=el.checked; if(!LV.trace) LV.hits.clear(); return; }
   if(act==="ecu"){ LV.ecuPick=!!(ev&&ev.shiftKey); return ecuConnect(); }
   if(act==="baud"){ LV.ecu.baud=+el.value; return; }
-  if(act==="echo"){ LV.ecu.echo=el.checked; return; }
+  if(act==="echo"){ LV.ecu.echo=el.checked; try{ localStorage.setItem("p13-ecu-echo",el.checked?"on":"off"); }catch(e){} return; }
   if(act==="rec") return ecuRecord();
   if(act==="wb0"||act==="wb5") return;
   if(act==="wbset"){

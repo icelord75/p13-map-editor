@@ -91,7 +91,20 @@ const FAKE_ECU = () => {
   await p.click("#ecuBtn");
   await p.waitForFunction(()=>!LV.ecu.run);
 
+  // 5. echo: off by default (the P13Live bridge strips it), the choice is remembered across reloads
+  const echo='#liveBar input[data-lv="echo"]';
+  assert.equal(await p.locator(echo).isChecked(),false);
+  await p.check(echo);
+  assert.equal(await p.evaluate(()=>[LV.ecu.echo,localStorage.getItem("p13-ecu-echo")].join()),"true,on");
+  await p.reload();
+  await p.waitForFunction(()=>typeof LV!=="undefined");
+  assert.equal(await p.evaluate(()=>LV.ecu.echo),true);
+  await p.evaluate(()=>{LV.ecuBar=true;renderLiveBar();});
+  assert.equal(await p.locator(echo).isChecked(),true);
+  await p.uncheck(echo);
+  assert.equal(await p.evaluate(()=>localStorage.getItem("p13-ecu-echo")),"off");
+
   assert.deepEqual(errors,[]);
-  console.log("ecu-port: datalog without emulator, stop, baud change and restart, busy port");
+  console.log("ecu-port: datalog without emulator, stop, baud change and restart, busy port, echo remembered");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
