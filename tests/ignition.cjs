@@ -1,4 +1,5 @@
 // Run with node tests/ignition.cjs /path/to/ROM [editor.html ...]. ROMs stay local.
+// Angles in the preview are absolute: (x − z)·60/256 with z = idle cell 0x63F8 − 64 (ignZero), so the idle cell itself reads 15°.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -21,6 +22,7 @@ async function check(browser, editor) {
     await page.setInputFiles("#fileIn",path.join(romDir,name));
     await page.waitForFunction(n=>S.name===n,name);
     const vtec=await page.evaluate(()=>boardInfo(S.cur).vtec);
+    const z=await page.evaluate(()=>ignZero(S.cur));
     for(const id of ["63F8","64C0","652E","659C","6664","66D2"]){
       await select(id);
       const panel=page.locator(".spark");
@@ -32,7 +34,7 @@ async function check(browser, editor) {
       const addr=parseInt(id,16)+33, high=addr>=0x659c;
       const row=["63F8","659C"].includes(id)?3:7;
       const b=fs.readFileSync(path.join(romDir,name));
-      const deg=x=>(x*60/256).toFixed(2)+"°";
+      const deg=x=>((x-z)*60/256).toFixed(2)+"°";
       const values=()=>panel.locator("strong").allTextContents();
       assert.equal((await values())[0],deg(b[addr]));
       await panel.locator("details").evaluate(d=>d.open=true);
@@ -50,7 +52,8 @@ async function check(browser, editor) {
     if(name==="P13.bin"){
       await select("63F8");
       await page.evaluate(()=>applyEdits([{a:0x63f8,w:1,v:100}],"test"));
-      assert.equal(await page.locator(".spark strong").first().textContent(),"23.44°");
+      // the edited byte is the idle cell, which also moves the zero: it reads 15° whatever its value
+      assert.equal(await page.locator(".spark strong").first().textContent(),"15.00°");
       await page.evaluate(()=>undo());
       assert.equal(await page.evaluate(()=>S.cur.every((v,i)=>v===S.orig[i])),true);
     }

@@ -16,6 +16,7 @@ const BOARDS = {
   "P14-jdm.bin": {model: "P14", vtec: false, knock: true, pill: "P14 · без VTEC"},
   "P14-g50.bin": {model: "P14", vtec: false, knock: false, pill: "P14 · без VTEC · без контроля детонации"},
   "P39-N50.bin": {model: "P39", vtec: false, knock: false, pill: "P39 · без VTEC · без контроля детонации"},
+  "P39-N51.bin": {model: "P39", vtec: false, knock: false, pill: "P39 · без VTEC · без контроля детонации"},  // N50 + revision 51 fixes
 };
 
 async function check(browser, editor) {

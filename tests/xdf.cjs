@@ -80,7 +80,7 @@ function expected(E, t) {
   const val = (raw) => (t.u === "ect" ? raw : E.dispNum(t, raw));   // XDF keeps ECT raw (no ln in TunerPro equations)
   const cell = (a, w, rpm = false) => ({a, w, rpm, v: buf => (rpm ? E.per2rpm(E.rd(buf, a, w)) : val(E.rd(buf, a, w)))});
   const rpmB = t.u === "rpmb";
-  const xConv = x => (t.x === "RPMb" ? E.rpmB(x) : t.x === "MAP" || t.x === "BARO" ? E.mapKpa(x) : t.x === "VBAT" ? x / 12 : x);
+  const xConv = x => (t.x === "RPMb" ? E.rpmB(x) : t.x === "MAP" || t.x === "BARO" ? E.mapKpa(x) : t.x === "VBAT" ? x / E.VBAT_DIV : x);
   const rpmRow = (hi, i) => ({a: (hi ? 0x6028 : 0x6000) + 2 * i, w: 2, rpm: true, v: buf => E.per2rpm(E.rd(buf, (hi ? 0x6028 : 0x6000) + 2 * i, 2))});
   switch (L.kind) {
     case "grid": {

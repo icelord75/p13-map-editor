@@ -15,7 +15,7 @@ cpuCode=cpuCode.replace(anchor,"if(globalThis.__step)globalThis.__step(s.pc,m);"
 const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\n",i);
   return html.slice(i,html[e-1]==="}"?e+1:html.indexOf("\n}\n",i)+3);};
 const ctx={_t:s=>s};
-const run=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",ctx);
+const run=vm.runInNewContext("var VBAT_DIV="+/const VBAT_DIV=([0-9.]+);/.exec(html)[1]+";\n"+helper("ectRaw")+helper("mapRawKpa")+helper("kpaMapRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",ctx);
 const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 const word=(m,i)=>m[i]|m[i+1]<<8;
 const vectors=new Set(Array.from({length:16},(_,i)=>8+2*i).map(v=>rom[v]|rom[v+1]<<8));   // interrupt vectors 0008…0026

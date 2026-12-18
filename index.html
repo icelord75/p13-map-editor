@@ -783,6 +783,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "TCS: отключение":"TCS: disable",
 "Отключение антипробуксовки: бит 0x10 байта 0x0FF1 сбрасывает бит конфигурации r_cfg.4 — ЭБУ не принимает запросы блока TCS и не проверяет его линии":"Disables traction control: bit 0x10 of byte 0x0FF1 clears configuration bit r_cfg.4, so the ECU does not accept requests from the TCS unit and does not check its lines",
 "термистор по графику мануала + подтяжка в ЭБУ 1.46 кОм (измерено: D13/D15 → +5 В, сборка RM8); точность определяется графиком мануала, ±2–3 °C":"thermistor per the manual's chart + 1.46 kΩ pull-up in the ECU (measured: D13/D15 → +5 V, assembly RM8); accuracy is limited by the manual's chart, ±2–3 °C",
+"угол до ВМТ = (x − z)·60/256° (0.234°/ед.), z = значение карты 0x63F8 в точке тёплого ХХ (750 об/мин, MAP 28 кПа) − 64: с перемычкой SCS трамблёр выставляют на 15°. Сток P0L: z = 29":"timing BTDC = (x − z)·60/256° (0.234°/unit), z = value of map 0x63F8 at the warm idle point (750 rpm, MAP 28 kPa) − 64: with SCS jumped the distributor is set to 15°. Stock P0L: z = 29",
 "множитель":"multiplier",
 "градусы":"degrees",
 "разность угла = x·60/256° (0.234°/ед.), без сдвига нуля":"timing difference = x·60/256° (0.234°/unit), no zero offset",
@@ -1063,6 +1064,19 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 " мс без ограничений фазы.":" ms without phase limits.",
 "<p>Только просмотр. Индексы каналов 0…3 не обозначают номера цилиндров.</p><div class=\"scroll\"><table class=\"pts\"><thead><tr><th>Зуб</th><th>ROM</th><th>Байт</th><th>Фаза A</th><th>Канал A</th><th>Фаза B</th><th>Канал B</th></tr></thead><tbody></tbody></table></div>":"<p>View only. Channel indices 0…3 do not denote cylinder numbers.</p><div class=\"scroll\"><table class=\"pts\"><thead><tr><th>Tooth</th><th>ROM</th><th>Byte</th><th>Phase A</th><th>Channel A</th><th>Phase B</th><th>Channel B</th></tr></thead><tbody></tbody></table></div>",
 "0. Константы":"0. Constants",
+"P0L: адрес и формат те же, что у P13 — код P0L читает эту таблицу так же (сопоставлено по дизассемблеру). Подробности ниже — по коду P13; адреса RAM и других таблиц у P0L другие. ":"P0L: same address and format as P13, the P0L code reads this table the same way (matched in the disassembly). The details below follow the P13 code; RAM and other table addresses differ in P0L. ",
+"Ось RPM (20 точек, период → об/мин)":"RPM axis (20 points, period → rpm)",
+"Базовая длительность впрыска: наклон по нагрузке":"Base injector pulse width: slope by load",
+"Базовая длительность впрыска: смещение (−0x80, ×2)":"Base injector pulse width: offset (−0x80, ×2)",
+"Топливо (VE), 20×10":"Fuel (VE), 20×10",
+"Множитель топлива EGR (строки 4–14), 11×10 — АКПП":"EGR fuel multiplier (rows 4–14), 11×10 — A/T",
+"Множитель топлива EGR (строки 4–14), 11×10 — МКПП":"EGR fuel multiplier (rows 4–14), 11×10 — M/T",
+"Зажигание, 20×10":"Ignition, 20×10",
+"Зажигание, карта EGR (строки 4–14), 11×10 — АКПП":"Ignition, EGR map (rows 4–14), 11×10 — A/T",
+"Зажигание, карта EGR (строки 4–14), 11×10 — МКПП":"Ignition, EGR map (rows 4–14), 11×10 — M/T",
+"EGR: целевой подъём клапана — АКПП":"EGR: target valve lift — A/T",
+"EGR: целевой подъём клапана — МКПП":"EGR: target valve lift — M/T",
+" Ноль угла у P0L: зона ХХ карты неровная (85…97), поэтому z = значение карты в точке тёплого ХХ (750 об/мин, MAP 28 кПа по логу P0L) − 64, сток 29.":" Timing zero on P0L: the idle area of the map is not flat (85…97), so z = map value at the warm idle point (750 rpm, MAP 28 kPa from a P0L log) − 64, stock 29.",
 "верхний":"upper",
 "нижний":"lower",
 "Нужно число: правка не применена":"A number is required: the edit was not applied",
@@ -1103,6 +1117,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Загружено: {0}":"Loaded: {0}",
 "Не удалось прочитать эталон":"Could not read the reference ROM",
 "Эталон не подходит: ":"Reference ROM does not fit: ",
+"Эталон не подходит: это прошивка другого семейства кода (P13 и P0L сравнивать нельзя)":"Reference rejected: it is a ROM of another code family (P13 and P0L cannot be compared)",
 "Эталон: {0}":"Reference: {0}",
 "Файл не загружен":"No file loaded",
 "сумма OK":"checksum OK",
@@ -1110,6 +1125,8 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "сумма {0}":"checksum {0}",
 "Будет исправлена при скачивании через байт 0x3A":"Will be fixed on download via byte 0x3A",
 "ECU с включённой проверкой не запустится (код 4B)":"An ECU with the check enabled will not start (code 4B)",
+"P0L · без VTEC":"P0L · no VTEC",
+"Прошивка P0L (Accord F20): показаны основные карты 0x6000–0x67FF. Таблицы высоких кулачков пустые (FF). Быстрые настройки, «Неисправности», «Эмулятор», «Паспорт», Live и симуляции кода P13 для P0L пока недоступны.":"P0L ROM (Accord F20): the main maps 0x6000–0x67FF are shown. The high cam tables are empty (FF). Quick settings, Faults, Emulator, Passport, Live and the P13 code simulations are not available for P0L yet.",
 "плата: несколько моделей":"board: several models",
 "плата":"board",
 "без VTEC":"no VTEC",
@@ -1119,10 +1136,12 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "проверка суммы ECU: частично":"ECU checksum check: partial",
 "проверка суммы ECU вкл.":"ECU checksum check on",
 "Байт 0x7FF1 = 00 — ECU не проверяет контрольную сумму":"Byte 0x7FF1 = 00: the ECU does not check the checksum",
+"Байт 0x7FF1 ≠ 00 — ECU проверяет контрольную сумму":"Byte 0x7FF1 ≠ 00: the ECU checks the checksum",
 "Проверки суммы в коде: при старте 0x09DB и во время работы 0x0D22 (см. «Быстрые настройки»)":"Checksum checks in code: at startup 0x09DB and during operation 0x0D22 (see \"Quick settings\")",
 "изменено байт: {0}":"bytes changed: {0}",
 "эталон: {0}":"reference: {0}",
 "Отличия от эталона отмечены фиолетовым":"Differences from reference are marked in purple",
+"Для P0L пока недоступно: инструмент работает по коду и RAM P13":"Not available for P0L yet: this tool works from the P13 code and RAM",
 "изменено таблиц: {0}":"tables changed: {0}",
 "отличаются от эталона: {0}":"differ from reference: {0}",
 " — не используется: плата без VTEC":" (not used: board without VTEC)",
@@ -1391,6 +1410,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Вставлено значений: {0}":"Values pasted: {0}",
 "ось высоких кулачков 0x6028":"high cam axis 0x6028",
 "ось низких кулачков 0x6000":"low cam axis 0x6000",
+"ось 0x6000":"axis 0x6000",
 "Показаны сырые байты.":"Raw bytes shown.",
 "Значения — сырые байты; топливо линейно: +10% к байту = +10% длительности впрыска.":"Values are raw bytes; fuel is linear: +10% to a byte = +10% injector pulse width.",
 "<span class=\"mono\">{0}</span><span class=\"ramp\" style=\"background:linear-gradient(90deg,{1})\"></span><span class=\"mono\">{2}</span>\n  <span>· строки — обороты ({3}), столбцы — ось нагрузки 0x6050 в % от полной шкалы (растёт с MAP, 100% ≈ полный газ). {4}</span>":"<span class=\"mono\">{0}</span><span class=\"ramp\" style=\"background:linear-gradient(90deg,{1})\"></span><span class=\"mono\">{2}</span>\n  <span>· rows: RPM ({3}), columns: load axis 0x6050 in % of full scale (rises with MAP, 100% ≈ wide open throttle). {4}</span>",
@@ -2520,7 +2540,7 @@ function restoreLangStash(){
 /* end i18n runtime */
 "use strict";
 // tables whose purpose is not established ("?") are hidden for now; they stay reachable through "Произвольный адрес"
-const CATALOG = [
+let CATALOG = [
 {"a":3105,"f":"w","n":2,"x":"",
   "g":_t("4. VTEC и ограничитель оборотов"),
   "t":_t("Ограничитель оборотов: начальный порог возобновления (в коде)"),
@@ -3587,6 +3607,18 @@ const CATALOG = [
 ].filter(t => t.c !== "?");
 const ROMSIZE = 0x8000, CKSUM_FIX = 0x3A, CKSUM_FLAG = 0x7FF1;
 const SIG = [[0x0000,[0x83,0x07]],[0x22FF,[0x62,0xF8,0x63]],[0x2322,[0x62,0x9C,0x65]],[0x2CFF,[0x62,0xAA,0x60]],[0x222D,[0x62,0x00,0x60]]];
+// P0L (Accord F20, 37820-P0L-G50; G10 is another build of the same code): reset vector 0x0713 and the code that reads
+// the main maps (MOV DP,#6000h / #63F8h / #60AAh / #6050h). The main block 0x6000–0x67FF sits at the P13 addresses.
+const SIG_P0L = [
+  [[0x0000,[0x13,0x07]],[0x218B,[0x62,0x00,0x60]],[0x2282,[0x62,0xF8,0x63]],[0x2A80,[0x62,0xAA,0x60]],[0x40EF,[0x62,0x50,0x60]]],  // G50
+  [[0x0000,[0x13,0x07]],[0x21C2,[0x62,0x00,0x60]],[0x22B9,[0x62,0xF8,0x63]],[0x2B08,[0x62,0xAA,0x60]],[0x42CF,[0x62,0x50,0x60]]]]; // G10
+function sigOk(buf,sig){ return sig.every(([a,b]) => b.every((v,i) => buf[a+i]===v)); }
+// Code family of an image: "P13" (P13/P14/P39, full catalogue), "P0L" (main maps only) or null
+function romKind(buf){
+  if(!buf||buf.length!==ROMSIZE) return null;
+  if(sigOk(buf,SIG)) return "P13";
+  return SIG_P0L.some(s=>sigOk(buf,s)) ? "P0L" : null;
+}
 const XIN = {dTPS:"ΔTPS 0xE9",RPMb:_t("RPM-байт 0x179"),ECT:_t("ECT 0xD9 (ОЖ, сырые ед.)"),IAT:_t("IAT 0xD8 (воздух, сырые ед.)"),BARO:"BARO 0xE0",MAP:"MAP 0xE1",VSS:_t("скорость 0xDF, км/ч"),VBAT:_t("напряжение 0xDB, В ≈ x/10.45"),TPS:"TPS 0xE7/0xE9",ROW:_t("строка оси RPM")};
 const CONF = {"✔":_t("подтверждено кодом"),"~":_t("вероятно"),"?":_t("назначение не установлено")};
 const FMT = {schedule:_t("24 зуба CKP"),grid:_t("карта 20×10"),grid11:_t("карта 11×10 (строки 4–14)"),v0:_t("точки x→y (байт/байт)"),v2:_t("2 точки x→y, с ограничением"),v2b:_t("2 точки x→y, с ограничением"),x2:_t("2 порога MAP (байты a и a+2), y из регистров"),v1:_t("точки x→y (байт/слово)"),v3:_t("2 точки x→y16, с ограничением"),w16:_t("точки x16→y16"),wrpm:_t("ось RPM (период)"),w:_t("слова"),row:_t("20 значений по строкам RPM"),raw:_t("байты")};
@@ -3601,7 +3633,10 @@ CATALOG.push({a:SPD.rpm, n:SPD.lim-SPD.rpm+1, f:"feat", x:"", g:G_FEAT, t:_t("О
 const CRC = { sites:[ {a:0x09DB, on:[0xC9], off:[0xCB], name:_t("при старте"), on_s:"JEQ 0x09EA", off_s:"SJ 0x09EA"},
                       {a:0x0D22, on:[0x90,0x9D,0xF1,0x7F], off:[0x03,0x36,0x0D,0x00], name:_t("во время работы"), on_s:"LCB A, 0x7FF1", off_s:"J 0x0D36"} ] };
 function crcSite(buf,s){ const m=k=>s[k].every((v,i)=>buf[s.a+i]===v); return m("on")?"on":m("off")?"off":"unknown"; }
-function crcState(buf){ const st=CRC.sites.map(s=>crcSite(buf,s)); const flagOff=buf[CKSUM_FLAG]===0;
+function crcState(buf){ const flagOff=buf[CKSUM_FLAG]===0;
+  // P0L: the check sites are elsewhere in its code; only the 0x7FF1 flag is read
+  if(romKind(buf)==="P0L") return {st:[], flagOff, unknown:false, allOff:flagOff, anyOff:flagOff};
+  const st=CRC.sites.map(s=>crcSite(buf,s));
   return {st, flagOff, unknown:st.includes("unknown"), allOff: flagOff || st.every(x=>x==="off"), anyOff: st.includes("off")}; }
 CATALOG.push({a:0x09DB, n:1, f:"feat", x:"", g:G_FEAT, t:_t("Проверка контрольной суммы (CRC)"), c:"✔", u:"", hi:false, id:"CRC", feat:true,
   bytes:CRC.sites.flatMap(s=>s.on.map((_,i)=>s.a+i)), pane:crcPane,
@@ -3694,6 +3729,8 @@ function cfgVariants(buf,bit,offset=2){
 const BOARD_MODEL = {2:"P13", 3:"P14", 4:"P39"};
 const CFG_VARIANTS = (SPD.idx-SPD.cfg)>>2;
 function boardInfo(buf){
+  // P0L: one rpm axis, the high-cam tables are FF; its board-variant table (0x7E10) is not mapped yet
+  if(romKind(buf)==="P0L") return {variants:[], models:1, model:"P0L", vtec:false, knock:true, p0l:true};
   const vs=boardVariants(buf);
   const e=vs.map(v=>buf.slice(SPD.cfg+4*v,SPD.cfg+4*v+4));
   const b0=new Set(e.map(x=>x[0]));
@@ -3738,10 +3775,31 @@ function mapKpa(b){ return mapRawKpa(b/2+24); }
 // corrections) and the distributor is set to 15° BTDC. Checked on a P13 block 18.12.2026: SCS jumped, byte 85, timing light 15°.
 function ignZero(b){
   if(!b&&typeof S!=="undefined")b=S.cur;
+  if(b&&romKind(b)==="P0L") return ignZeroIdle(b);
   const z=b&&b.length>0x63F8?b[0x63F8]-64:21;
   return z>=0&&z<=80?z:21;
 }
+// P0L: the idle part of map 0x63F8 is not flat (85…97), so the zero is the map value at the warm idle point
+// (750 rpm, MAP 28 kPa from a P0L log) − 64: rows by period on axis 0x6000, columns by MAP byte on axis 0x6050.
+const P0L_IDLE = {rpm:750, kpa:28};
+function ignZeroIdle(b){
+  const frac=(ax,x)=>{ const dec=ax[0]>ax[ax.length-1];
+    for(let i=0;i<ax.length-1;i++){ const a=ax[i],c=ax[i+1];
+      if(dec?(x<=a&&x>=c):(x>=a&&x<=c)) return i+(c===a?0:(x-a)/(c-a)); }
+    return (dec?x>ax[0]:x<ax[0]) ? 0 : ax.length-1; };
+  const per=Array.from({length:20},(_,i)=>b[0x6000+2*i]|b[0x6001+2*i]<<8), la=Array.from(b.slice(0x6050,0x605A));
+  const r=frac(per,1875000/P0L_IDLE.rpm), c=frac(la,(kpaMapRaw(P0L_IDLE.kpa)-24)*2);
+  const r0=Math.min(18,Math.floor(r)), c0=Math.min(8,Math.floor(c)), fr=r-r0, fc=c-c0, m=(i,j)=>b[0x63F8+10*i+j];
+  const v=(m(r0,c0)*(1-fc)+m(r0,c0+1)*fc)*(1-fr)+(m(r0+1,c0)*(1-fc)+m(r0+1,c0+1)*fc)*fr;
+  const z=Math.round(v)-64;
+  return z>=0&&z<=80?z:29;
+}
 function ignDeg(x,b){ return (x-ignZero(b))*60/256; }
+// Unit note of a table; the ignition zero rule differs on P0L
+function unitNote(t){
+  if(t.u==="ign"&&typeof S!=="undefined"&&S.kind==="P0L") return _t("угол до ВМТ = (x − z)·60/256° (0.234°/ед.), z = значение карты 0x63F8 в точке тёплого ХХ (750 об/мин, MAP 28 кПа) − 64: с перемычкой SCS трамблёр выставляют на 15°. Сток P0L: z = 29");
+  return UNITS[t.u].note;
+}
 const UNITS = {
   fuel128: {k:1/128,d:4,s:"×",name:_t("множитель"),note:"x/128, 128 = ×1.0000"},
   deg:    { k:60/256, d:1, s:"°", name:_t("градусы"),   note:_t("разность угла = x·60/256° (0.234°/ед.), без сдвига нуля") },
@@ -4338,6 +4396,28 @@ function injectionSchedule(){
 const G_CONST = _t("0. Константы");
 CATALOG.forEach(t => { t.lg = (t.f==="w"||t.f==="raw") && t.n<=4 ? G_CONST : t.g; });
 CATALOG.sort((x,y) => (x.lg===G_FEAT?0:1)-(y.lg===G_FEAT?0:1) || x.lg.localeCompare(y.lg, "ru", {numeric:true}) || x.a - y.a);
+/* P0L (Accord F20, no VTEC): only the main block 0x6000–0x67FF for now. Its code reads these tables at the P13 addresses
+   (all 23 references matched instruction by instruction); the high-cam tables are FF and left out. The rest of the
+   P13 catalogue is shifted in P0L and is added once each table is checked against the P0L code. */
+const CATALOG_P13 = CATALOG;
+const P0L_NOTE = _t("P0L: адрес и формат те же, что у P13 — код P0L читает эту таблицу так же (сопоставлено по дизассемблеру). Подробности ниже — по коду P13; адреса RAM и других таблиц у P0L другие. ");
+const P0L_TITLES = {
+  "6000":_t("Ось RPM (20 точек, период → об/мин)"),
+  "605A":_t("Базовая длительность впрыска: наклон по нагрузке"),
+  "606E":_t("Базовая длительность впрыска: смещение (−0x80, ×2)"),
+  "60AA":_t("Топливо (VE), 20×10"),
+  "623A":_t("Множитель топлива EGR (строки 4–14), 11×10 — АКПП"),
+  "62A8":_t("Множитель топлива EGR (строки 4–14), 11×10 — МКПП"),
+  "63F8":_t("Зажигание, 20×10"),
+  "64C0":_t("Зажигание, карта EGR (строки 4–14), 11×10 — АКПП"),
+  "652E":_t("Зажигание, карта EGR (строки 4–14), 11×10 — МКПП"),
+  "6740":_t("EGR: целевой подъём клапана — АКПП"),
+  "67AE":_t("EGR: целевой подъём клапана — МКПП"),
+};
+const P0L_EXTRA = {"63F8":_t(" Ноль угла у P0L: зона ХХ карты неровная (85…97), поэтому z = значение карты в точке тёплого ХХ (750 об/мин, MAP 28 кПа по логу P0L) − 64, сток 29.")};
+const CATALOG_P0L = CATALOG_P13.filter(t => ["6000","6050","605A","606E","60AA","623A","62A8","63F2","63F8","64C0","652E","6740","67AE"].includes(t.id))
+  .map(t => ({...t, t:P0L_TITLES[t.id]||t.t, d:P0L_NOTE+t.d+(P0L_EXTRA[t.id]||"")}));
+const fullRom = () => S.kind!=="P0L";
 const COLLAPSE_KEY = "p13-editor-collapsed";
 function loadCollapsed(){
   try{
@@ -4348,7 +4428,7 @@ function loadCollapsed(){
 }
 function saveCollapsed(){ try{ localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...S.collapsed])); }catch(e){} }
 
-const S = { units:true, orig:null, cur:null, ref:null, name:"", sel:null, undo:[], redo:[], fixCk:true, filters:new Set(), q:"", collapsed:loadCollapsed() };
+const S = { units:true, orig:null, cur:null, ref:null, name:"", kind:null, sel:null, undo:[], redo:[], fixCk:true, filters:new Set(), q:"", collapsed:loadCollapsed() };
 const $ = s => document.querySelector(s);
 const hex = (v,w=4) => v.toString(16).toUpperCase().padStart(w,"0");
 function rpmB(b){ return Math.round(500 * 2 ** Math.floor(b/64) * (1 + (b%64)/64)); }
@@ -4988,6 +5068,7 @@ function readFile(file){
 }
 function checkRom(buf){
   if(buf.length!==ROMSIZE) return _t(`Размер файла {0} байт, а прошивка P13/P14/P39 — ровно 32768 байт (32 КБ).`,buf.length);
+  if(romKind(buf)) return null;
   for(const [a,b] of SIG) for(let i=0;i<b.length;i++) if(buf[a+i]!==b[i])
     return _t(`По адресу 0x{0} ожидался байт {1}, а в файле {2}. Это не прошивка P13/P14/P39 этой версии кода — адреса карт к ней не подходят.`,hex(a+i),hex(b[i],2),hex(buf[a+i],2));
   return null;
@@ -4997,13 +5078,17 @@ async function loadMain(file){
   const err=checkRom(buf);
   if(err) return showError(err);
   S.orig=buf; S.cur=new Uint8Array(buf); S.name=file.name; S.undo=[]; S.redo=[];
-  if(!S.sel) S.sel="63F8";
+  const kind=romKind(buf);
+  if(S.ref&&romKind(S.ref)!==kind){ S.ref=null; S.refName=""; }
+  S.kind=kind; CATALOG = kind==="P0L" ? CATALOG_P0L : CATALOG_P13;
+  if(!S.sel||!CATALOG.some(t=>t.id===S.sel)) S.sel="63F8";
   refresh(); toast(_t(`Загружено: {0}`,file.name));
 }
 async function loadRef(file){
   let buf; try{ buf=await readFile(file); }catch(e){ return toast(_t("Не удалось прочитать эталон")); }
   const err=checkRom(buf);
   if(err) return toast(_t("Эталон не подходит: ")+err);
+  if(S.cur&&romKind(buf)!==S.kind) return toast(_t("Эталон не подходит: это прошивка другого семейства кода (P13 и P0L сравнивать нельзя)"));
   S.ref=buf; S.refName=file.name; refresh(); toast(_t(`Эталон: {0}`,file.name));
 }
 function showError(m){
@@ -5032,15 +5117,21 @@ function renderHeader(){
     if(ck===0) pill(_t("сумма OK"),"ok",_t("Сумма всех байт по модулю 256 равна 0"));
     else pill(_t(`сумма {0}`,hex(ck,2)), S.fixCk?"chg":"bad", S.fixCk?_t("Будет исправлена при скачивании через байт 0x3A"):_t("ECU с включённой проверкой не запустится (код 4B)"));
     const bi=boardInfo(S.cur);
-    if(bi.model || bi.models>1 || !bi.vtec || !bi.knock) pill([bi.model||(bi.models>1?_t("плата: несколько моделей"):_t("плата")), !bi.vtec&&_t("без VTEC"), !bi.knock&&_t("без контроля детонации")].filter(Boolean).join(" · "),"",
+    if(bi.p0l) pill(_t("P0L · без VTEC"),"",_t("Прошивка P0L (Accord F20): показаны основные карты 0x6000–0x67FF. Таблицы высоких кулачков пустые (FF). Быстрые настройки, «Неисправности», «Эмулятор», «Паспорт», Live и симуляции кода P13 для P0L пока недоступны."));
+    else if(bi.model || bi.models>1 || !bi.vtec || !bi.knock) pill([bi.model||(bi.models>1?_t("плата: несколько моделей"):_t("плата")), !bi.vtec&&_t("без VTEC"), !bi.knock&&_t("без контроля детонации")].filter(Boolean).join(" · "),"",
       _t(`Допустимые варианты платы (0x6CFF): {0}. Модель — байт 0 варианта, VTEC и контроль детонации — биты 0 и 1 байта 3`,bi.variants.join(", ")||"—"));
     const cs=crcState(S.cur);
-    pill(cs.allOff?_t("проверка суммы ECU выкл."):cs.anyOff?_t("проверка суммы ECU: частично"):_t("проверка суммы ECU вкл."), cs.anyOff&&!cs.allOff?"bad":"", cs.flagOff?_t("Байт 0x7FF1 = 00 — ECU не проверяет контрольную сумму"):_t("Проверки суммы в коде: при старте 0x09DB и во время работы 0x0D22 (см. «Быстрые настройки»)"));
+    pill(cs.allOff?_t("проверка суммы ECU выкл."):cs.anyOff?_t("проверка суммы ECU: частично"):_t("проверка суммы ECU вкл."), cs.anyOff&&!cs.allOff?"bad":"", cs.flagOff?_t("Байт 0x7FF1 = 00 — ECU не проверяет контрольную сумму"):bi.p0l?_t("Байт 0x7FF1 ≠ 00 — ECU проверяет контрольную сумму"):_t("Проверки суммы в коде: при старте 0x09DB и во время работы 0x0D22 (см. «Быстрые настройки»)"));
     let changed=0; for(let i=0;i<ROMSIZE;i++) if(S.cur[i]!==S.orig[i]) changed++;
     if(changed) pill(_t(`изменено байт: {0}`,changed),"chg");
     if(S.ref) pill(_t(`эталон: {0}`,S.refName),"",_t("Отличия от эталона отмечены фиолетовым"));
   }
   $("#faults").disabled=$("#bench").disabled=$("#passport").disabled=$("#saveBtn").disabled=!S.cur;
+  // P0L: these tools simulate or read the P13 code and RAM
+  const p13only=!!S.cur&&!fullRom();
+  for(const id of ["faults","bench","passport","liveBtn"]){ const b=$("#"+id);
+    if(p13only&&(id!=="liveBtn"||LV.state==="off"||LV.state==="error")){ if(!b.dataset.p0l) b.dataset.title0=b.title; b.disabled=true; b.dataset.p0l="1"; b.title=_t("Для P0L пока недоступно: инструмент работает по коду и RAM P13"); }
+    else if(b.dataset.p0l){ delete b.dataset.p0l; b.title=b.dataset.title0||""; if(id==="liveBtn") b.disabled=false; } }
   $("#undoBtn").disabled=!S.undo.length;
   $("#redoBtn").disabled=!S.redo.length;
   $("#refLbl").style.opacity = S.cur ? "" : ".5";
@@ -5744,7 +5835,7 @@ function renderPane(){
     return;
   }
   if(!t){ if(S.hex!=null) hexPane(S.hex); return; }
-  const model=fuelModel(t.id);
+  const model=fullRom()?fuelModel(t.id):null;
   if(t.id==="KNOCK"&&!boardInfo(S.cur).knock){
     const m=document.createElement("div");m.className="msg warn knockNote";
     m.textContent=_t("В этой прошивке контроль детонации отключён. Вы можете разобрать кадры платы, но ЭБУ не будет менять по ним угол зажигания.");
@@ -5752,6 +5843,12 @@ function renderPane(){
   }
   if(t.feat){ p.append(t.pane(false)); if(model)p.append(model); p.append(sidePanels(t)); return; }
   p.append(infoBlock(t,false));
+  if(!fullRom()){ // P0L: table editors only, no models or simulations of the P13 code
+    const L=layout(t);
+    p.append(L.kind==="grid"?gridEditor(t,L):L.kind==="words"?wordsEditor(t,L):L.kind==="row"?rowEditor(t,L):L.kind==="pts"?ptsEditor(t,L):hexEditor(t.a,t.n,t));
+    p.append(sidePanels(t));
+    return;
+  }
   if(unusedNoVtec(t)){ const m=document.createElement("div"); m.className="msg warn unusedNote";
     m.textContent=_t("Эта прошивка не использует VTEC. Значения таблицы видны для сравнения, но на работу двигателя не влияют. Поэтому 3D-график скрыт.");
     p.append(m); }
@@ -5846,11 +5943,11 @@ function toolbar(onOp, extra, t){
   b.className="btn small";
   b.id="unitBtn";
     b.textContent = S.units ? _t(`Показано: {0} · переключить на сырые`,UNITS[t.u].name) : _t(`Показано: сырые · переключить на {0}`,UNITS[t.u].name);
-    b.title=UNITS[t.u].note; b.onclick=()=>{ S.units=!S.units; refresh(); }; d.append(sep,b); }
+    b.title=unitNote(t); b.onclick=()=>{ S.units=!S.units; refresh(); }; d.append(sep,b); }
   if(extra){
     const s=document.createElement("span");
     s.className="hint";
-    s.textContent=extra + (unitOf(t)?_t(` Значения и ввод — в единицах «{0}»: {1}.`,unitOf(t).name,unitOf(t).note):"");
+    s.textContent=extra + (unitOf(t)?_t(` Значения и ввод — в единицах «{0}»: {1}.`,unitOf(t).name,unitNote(t)):"");
     d.append(s);
   }
   return d;
@@ -6238,14 +6335,14 @@ function gridEditor(t,L){
     if(applyEdits(list,_t(`{0}: вставка`,t.id))) toast(_t(`Вставлено значений: {0}`,list.length));
   });
   const unused=unusedNoVtec(t);
-  if(!unused && [0x63F8,0x64C0,0x652E,0x659C,0x6664,0x66D2].includes(t.a))wrap.prepend(ignitionPreview(t,L,tb),egrPreview(t));
+  if(!unused && fullRom() && [0x63F8,0x64C0,0x652E,0x659C,0x6664,0x66D2].includes(t.a))wrap.prepend(ignitionPreview(t,L,tb),egrPreview(t));
   sc.append(tb);
   const row=document.createElement("div"); row.className="gridRow"; row.append(sc);
   if(!unused) grid3d(t,L,tb,sc,row,axis,loadAx,sel);
   wrap.append(row);
   const lg=document.createElement("div"); lg.className="legend";
   lg.innerHTML=_t(`<span class="mono">{0}</span><span class="ramp" style="background:linear-gradient(90deg,{1})"></span><span class="mono">{2}</span>
-  <span>· строки — обороты ({3}), столбцы — ось нагрузки 0x6050 в % от полной шкалы (растёт с MAP, 100% ≈ полный газ). {4}</span>`,disp(t,lo),[0,.25,.5,.75,1].map(f=>heat(lo+(hi-lo)*f,lo,hi)).join(","),disp(t,hi),t.hi?_t("ось высоких кулачков 0x6028"):_t("ось низких кулачков 0x6000"),unitOf(t)?unitOf(t).note:(t.u?_t("Показаны сырые байты."):_t("Значения — сырые байты; топливо линейно: +10% к байту = +10% длительности впрыска.")));
+  <span>· строки — обороты ({3}), столбцы — ось нагрузки 0x6050 в % от полной шкалы (растёт с MAP, 100% ≈ полный газ). {4}</span>`,disp(t,lo),[0,.25,.5,.75,1].map(f=>heat(lo+(hi-lo)*f,lo,hi)).join(","),disp(t,hi),t.hi?_t("ось высоких кулачков 0x6028"):fullRom()?_t("ось низких кулачков 0x6000"):_t("ось 0x6000"),unitOf(t)?unitNote(t):(t.u?_t("Показаны сырые байты."):_t("Значения — сырые байты; топливо линейно: +10% к байту = +10% длительности впрыска.")));
   wrap.append(lg);
   requestAnimationFrame(()=>{ if(document.activeElement===document.body) tb.focus({preventScroll:true}); });
   return wrap;
@@ -7000,7 +7097,7 @@ function inspectRom(b){
   const warn=(a,msg)=>issues.push("0x"+hex(a)+" · "+msg);
   const sig=checkRom(b);
   if(sig)issues.push(sig);
-  if(!bi.variants.length)warn(0x6CFF,_t("Не найден допустимый вариант платы"));
+  if(!bi.variants.length&&!bi.p0l)warn(0x6CFF,_t("Не найден допустимый вариант платы"));
   if(sum(b)&&!S.fixCk&&!crcState(b).allOff)warn(CKSUM_FIX,_t("Сумма не равна нулю. Автоисправление выключено"));
   for(const a of [0x6000,0x6028]){
     if(a===0x6028&&!bi.vtec)continue;
@@ -10500,13 +10597,15 @@ function resetCrankEngine(b,engine={rpm:300}){
 }
 
 // ROM run engine: H22A 2157 cm³, petrol 43 MJ/kg, indicated efficiency at MBT below.
-// Injector: 0.745 g/cm³, 4 µs/tick. The flow is calibrated, not measured: 310 cm³/min gives λ ≈ 1 at a warm
-// open-loop idle of the stock P13.bin (the JS bench keeps 345). The ROM sets O2 ready (0218.0) only after the
+// Injector: 0.745 g/cm³, 4 µs/tick. The flow is calibrated, not measured: 440 cm³/min gives λ ≈ 1 at a warm
+// open-loop idle of the stock P13.bin (the JS bench keeps 345). It was 310 with the manual's MAP line; on the HOPE
+// line the ROM reads a lower MAP byte at the same pressure (60 instead of 89 at 34 kPa) and injects less, and 440
+// brings back the same idle (680 rpm, λ 0.99, EACV ≈ 4760), flare after start (≈ 900 rpm) and O2 trim 0160 ≈ ×1.00. The ROM sets O2 ready (0218.0) only after the
 // sensor reads lean (00DA <= 19h, 1750), so a rich model never closes the O2 loop.
 // Efficiency 0.24 with 1.2 bar of idle friction balances a warm idle at 680 rpm near 35 kPa.
 // acTorque: A/C compressor, N·m, fitted to the ROM A/C share of the EACV command (0244 = 55D0 x 0242, 600h at
 // idle): with it the idle loop integral 0254 stays about where it was before the compressor came on. Not measured.
-const romEngine={displacement:2.157e-3,heating:43e6,efficiency:.24,mbt:30,injectorFlow:310,acTorque:6};
+const romEngine={displacement:2.157e-3,heating:43e6,efficiency:.24,mbt:30,injectorFlow:440,acTorque:6};
 function romInjectedFuel(width,deadtime){return Math.max(0,width-deadtime)*.004*romEngine.injectorFlow*.745/60;}
 // Work of one combustion event, J: burned fuel is limited by the cylinder air (stoichiometric 14.7).
 // Advance away from MBT loses torque quadratically: 16° of retard costs about 13 %.

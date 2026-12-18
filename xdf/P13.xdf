@@ -156,7 +156,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="X/12">
+      <MATH equation="X/10.45">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -822,12 +822,12 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x510A" mmedelementsizebits="8" mmedrowcount="1" mmedcolcount="20" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -865,12 +865,12 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x511E" mmedelementsizebits="8" mmedrowcount="1" mmedcolcount="20" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -908,12 +908,12 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x5132" mmedelementsizebits="8" mmedrowcount="1" mmedcolcount="20" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -951,12 +951,12 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x5146" mmedelementsizebits="8" mmedrowcount="1" mmedcolcount="20" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -2114,7 +2114,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -2372,7 +2372,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -2415,7 +2415,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -2458,7 +2458,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="X/12">
+      <MATH equation="X/10.45">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -2888,7 +2888,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -3060,7 +3060,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -3103,7 +3103,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -3189,7 +3189,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -3576,7 +3576,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -5212,7 +5212,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="((X/2+24)*5/255-0.55)*101.3/2.4">
+      <MATH equation="(X/2+24)*0.716-5">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -5645,7 +5645,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="X/12">
+      <MATH equation="X/10.45">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -5688,7 +5688,7 @@
       <datatype>0</datatype>
       <unittype>0</unittype>
       <DALINK index="0" />
-      <MATH equation="X/12">
+      <MATH equation="X/10.45">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -6912,19 +6912,19 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x63F2" mmedelementsizebits="8" mmedrowcount="1" mmedcolcount="6" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0x374" flags="0x0">
     <title>Ignition, low cam, 20x10</title>
-    <description>0x63F8: result -&gt; 0x2AA. timing ~ x*60/256 deg (0.234 deg/unit): the code splits the value into 30 deg crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 -&gt; TDC) is confirmed with a timing light: 15 deg at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO.</description>
+    <description>0x63F8: result -&gt; 0x2AA. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO.</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -6956,19 +6956,19 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x63F8" mmedelementsizebits="8" mmedrowcount="20" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0xF819" flags="0x0">
     <title>Ignition, low cam, EGR map (rows 4-14), 11x10, A/T</title>
-    <description>0x64C0: The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ x*60/256 deg (0.234 deg/unit): the code splits the value into 30 deg crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 -&gt; TDC) is confirmed with a timing light: 15 deg at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 1 (A/T).</description>
+    <description>0x64C0: The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 1 (A/T).</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -7000,19 +7000,19 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x64C0" mmedelementsizebits="8" mmedrowcount="11" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0xDA73" flags="0x0">
     <title>Ignition, low cam, EGR map (rows 4-14), 11x10, M/T</title>
-    <description>0x652E: The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ x*60/256 deg (0.234 deg/unit): the code splits the value into 30 deg crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 -&gt; TDC) is confirmed with a timing light: 15 deg at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 0 (M/T).</description>
+    <description>0x652E: The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 0 (M/T).</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -7044,19 +7044,19 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x652E" mmedelementsizebits="8" mmedrowcount="11" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0x664F" flags="0x0">
     <title>Ignition, high cam, 20x10</title>
-    <description>0x659C: timing ~ x*60/256 deg (0.234 deg/unit): the code splits the value into 30 deg crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 -&gt; TDC) is confirmed with a timing light: 15 deg at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO.</description>
+    <description>0x659C: timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO.</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -7088,19 +7088,19 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x659C" mmedelementsizebits="8" mmedrowcount="20" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0x2151" flags="0x0">
     <title>Ignition, high cam, EGR map (rows 4-14), 11x10, A/T</title>
-    <description>0x6664: The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ x*60/256 deg (0.234 deg/unit): the code splits the value into 30 deg crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 -&gt; TDC) is confirmed with a timing light: 15 deg at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 1 (A/T).</description>
+    <description>0x6664: The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 1 (A/T).</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -7132,19 +7132,19 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x6664" mmedelementsizebits="8" mmedrowcount="11" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0x2FAC" flags="0x0">
     <title>Ignition, high cam, EGR map (rows 4-14), 11x10, M/T</title>
-    <description>0x66D2: The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ x*60/256 deg (0.234 deg/unit): the code splits the value into 30 deg crank teeth and 1/256 of a tooth. Scale from the code; the scale zero (x=0 -&gt; TDC) is confirmed with a timing light: 15 deg at idle. Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 0 (M/T).</description>
+    <description>0x66D2: The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 0 (M/T).</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -7176,12 +7176,12 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x66D2" mmedelementsizebits="8" mmedrowcount="11" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -7696,12 +7696,12 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x6988" mmedelementsizebits="8" mmedrowcount="1" mmedcolcount="20" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -7739,12 +7739,12 @@
     </XDFAXIS>
     <XDFAXIS id="z">
       <EMBEDDEDDATA mmedaddress="0x699C" mmedelementsizebits="8" mmedrowcount="1" mmedcolcount="20" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>deg</units>
+      <units>deg BTDC</units>
       <decimalpl>1</decimalpl>
       <min>0.000000</min>
       <max>255.000000</max>
       <outputtype>1</outputtype>
-      <MATH equation="X*60/256">
+      <MATH equation="(X-21)*60/256">
         <VAR id="X" />
       </MATH>
     </XDFAXIS>
@@ -8512,7 +8512,7 @@
   </XDFTABLE>
   <XDFTABLE uniqueid="0xD5B0" flags="0x0">
     <title>Port: parameter table, pointers (128 words)</title>
-    <description>0x6ACF: Pointer to a diagnostic link parameter by number 0-0x7F (code 0x4BFD): RAM/ROM address or subroutine; the type is in table 0x6BCF</description>
+    <description>0x6ACF: Pointer to a diagnostic link parameter by number 0-0x7F (code 0x4BFD): RAM/ROM address or subroutine; the type is in table 0x6BCF. Timing: PID 0x26 is RAM byte 0x282 (timing after all corrections), PID 0x27 is subroutine 0x4C43, which returns -0x2B4 (knock retard from the board or from backup 6A02/6A16; 0 means no retard)</description>
     <CATEGORYMEM index="0" category="8" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedelementsizebits="8" mmedmajorstridebits="0" mmedminorstridebits="0" />

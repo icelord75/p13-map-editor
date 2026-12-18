@@ -8,7 +8,7 @@ const physics=html.slice(html.indexOf("const transmissions="),html.indexOf("func
 const cpuCode=html.slice(html.indexOf("function resetInputCodes("),html.indexOf("function setupResetLab("));
 const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\n",i);
   return html.slice(i,html[e-1]==="}"?e+1:html.indexOf("\n}\n",i)+3);};
-const run=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",{_t:s=>s});
+const run=vm.runInNewContext("var VBAT_DIV="+/const VBAT_DIV=([0-9.]+);/.exec(html)[1]+";\n"+helper("ectRaw")+helper("mapRawKpa")+helper("kpaMapRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",{_t:s=>s});
 const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
 const framesOf=cpu=>Array.from(cpu.crank.torqueFrames).filter(frame=>frame.rom&&frame.started);

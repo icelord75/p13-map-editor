@@ -32,13 +32,15 @@ function rpmbEq(x = "X") {
   }
   return parts.join("+");
 }
-// MAP/BARO, кПа: ((b/2+24)·5/255 − 0.55)·101.3/2.4 — линейно по b
-const MAP_EQ = "((X/2+24)*5/255-0.55)*101.3/2.4";
+// MAP/BARO, кПа: сырое АЦП·0.716 − 5 (формула HOPE), сырое = b/2 + 24 — как mapKpa в редакторе
+const MAP_EQ = "(X/2+24)*0.716-5";
 
 const UNIT_EQ = {
   "": {eq: "X", d: 0, unit: ""},
   deg: {eq: "X*60/256", d: 1, unit: "deg"},
   degs: {eq: "(X-128)*60/256", d: 1, unit: "deg"},
+  // абсолютный угол до ВМТ (x − z)·60/256; формула TunerPro не читает клетку ХХ 0x63F8 из образа, поэтому z = 21 (сток P13, клетка 85)
+  ign: {eq: "(X-21)*60/256", d: 1, unit: "deg BTDC"},
   fuel128: {eq: "X/128", d: 4, unit: "x"},
   mul128: {eq: "X/128", d: 2, unit: "x"},
   mul256: {eq: "X/256", d: 2, unit: "x"},
@@ -52,7 +54,7 @@ const X_EQ = {
   RPMb: {eq: rpmbEq(), d: 0, unit: "rpm"},
   MAP: {eq: MAP_EQ, d: 1, unit: "kPa"},
   BARO: {eq: MAP_EQ, d: 1, unit: "kPa"},
-  VBAT: {eq: "X/12", d: 1, unit: "V"},
+  VBAT: {eq: "X/10.45", d: 1, unit: "V"},
   VSS: {eq: "X", d: 0, unit: "km/h"},
   ECT: {eq: "X", d: 0, unit: "ECT raw"},
   IAT: {eq: "X", d: 0, unit: "IAT raw"},

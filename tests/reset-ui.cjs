@@ -49,8 +49,9 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
   assert.match(await p.innerText("#cpuDriveReport"),/· N · 0\.0 км\/ч · ROM видит MAP \d+, ECT 160, TPS 120 .*0098\/0099 = 0000/);
   await p.check("#cpuDriveNoIgf");
   await p.click("#cpuDrive");
-  // Without IGF the ROM sets code 15 (0210.14), cuts fuel and the engine stops.
-  assert.match(await p.innerText("#cpuDriveReport"),/Двигатель остановился · фронтов CKP 122 · .*0210\/0212 = 4000\/0000/);
+  // Without IGF the ROM sets code 15 (0210.14), cuts fuel and the engine stops (edge 136 since the HOPE MAP line and the
+  // 440 cm³/min model injector: the shaft runs a little faster before the cut; it was edge 122).
+  assert.match(await p.innerText("#cpuDriveReport"),/Двигатель остановился · фронтов CKP 136 · .*0210\/0212 = 4000\/0000/);
   assert.deepEqual(errors,[]);console.log("PASS reset UI");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

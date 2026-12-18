@@ -15,7 +15,7 @@ cpuCode=cpuCode.replace(anchor,"if(globalThis.__step)globalThis.__step(s.pc,a,m,
 const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\n",i);
   return html.slice(i,html[e-1]==="}"?e+1:html.indexOf("\n}\n",i)+3);};
 const ctx={_t:s=>s};
-const run=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",ctx);
+const run=vm.runInNewContext("var VBAT_DIV="+/const VBAT_DIV=([0-9.]+);/.exec(html)[1]+";\n"+helper("ectRaw")+helper("mapRawKpa")+helper("kpaMapRaw")+helper("benchAir")+physics+cpuCode+"\nresetDriveEngine",ctx);
 const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 
 // MOVB ACCH,#imm (C5 07 98 imm) at these addresses runs with DD = 1 in P13.bin.

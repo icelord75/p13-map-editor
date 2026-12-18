@@ -8,14 +8,15 @@ const cpuCode=html.slice(html.indexOf("function resetInputCodes("),html.indexOf(
 const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\n",i);
   return html.slice(i,html[e-1]==="}"?e+1:html.indexOf("\n}\n",i)+3);};
 const slice=html.slice(html.indexOf("function okiSlice("),html.indexOf("function okiOxygen("));
-const [run,okiSlice]=vm.runInNewContext(helper("ectRaw")+helper("benchAir")+helper("rd")+physics+cpuCode+slice+
+const [run,okiSlice]=vm.runInNewContext("var VBAT_DIV="+/const VBAT_DIV=([0-9.]+);/.exec(html)[1]+";\n"+helper("ectRaw")+helper("mapRawKpa")+helper("kpaMapRaw")+helper("benchAir")+helper("rd")+physics+cpuCode+slice+
   "\n[resetDriveEngine,okiSlice]",{_t:s=>s});
 const rom=fs.readFileSync(path.join(testRomDir,"P13.bin"));
 const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
 const pulsesOf=run=>Array.from(run.crank.outputs).filter(e=>e.kind==="injectEnd");
 const sparksOf=run=>Array.from(run.crank.outputs).filter(e=>e.kind==="spark");
-// A full injector pulse carries fuel; deadtime alone is about 140 ticks at 13.7 V.
-const fullPulses=run=>pulsesOf(run).filter(e=>e.width>1000);
+// A full injector pulse carries fuel; deadtime alone is about 140 ticks at 13.7 V, the old LC bug gave 224-tick pulses.
+// On the HOPE MAP line the ROM reads a lower load byte during the run-up, so warm pulses are 750…1900 ticks (was 1000…1900).
+const fullPulses=run=>pulsesOf(run).filter(e=>e.width>500);
 function checkSynchronizedRun(run,label){
   const teeth=Array.from(run.crank.teeth),locked=teeth.findIndex(t=>t.path.includes(0x0355));
   assert.equal(run.m[0xd4],0x63,label);

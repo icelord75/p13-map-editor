@@ -33,7 +33,8 @@ async function check(browser, editor) {
       assert(await page.locator("#pane .model").count(),id);
     }
     await select("KNOCK");
-    const alternate=["P13ORG50751.bin","P13SKU85005.BIN","P13_xs.bin","P13-J51-E6.bin"].includes(name);
+    // revision-51 code (0x7000–0x715F patches): USDM P13, P13-J51-E6 and P39-N51
+    const alternate=["P13ORG50751.bin","P13SKU85005.BIN","P13_xs.bin","P13-J51-E6.bin","P39-N51.bin"].includes(name);
     await page.evaluate(alt=>{
       const branch=txBranch(S.cur);
       if(branch!==(alt?"70E0":"20D5"))throw Error("Unexpected variant "+branch);

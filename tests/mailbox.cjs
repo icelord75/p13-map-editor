@@ -19,7 +19,7 @@ const helper = name => { const i = html.indexOf("function " + name + "("), e = h
   return html.slice(i, html[e - 1] === "}" ? e + 1 : html.indexOf("\n}\n", i) + 3); };
 const mbox = ["MBOX", "mboxState", "mboxEdits"].map(n => grab(html, n).replace(/^const\s/, "var ")).join("\n");
 const ctx = vm.createContext({_t: s => s, HOOK: {}});
-vm.runInContext(helper("ectRaw") + helper("benchAir") + physics + mbox + "\n" + cpuCode + `
+vm.runInContext("var VBAT_DIV=" + /const VBAT_DIV=([0-9.]+);/.exec(html)[1] + ";\n" + helper("ectRaw") + helper("mapRawKpa") + helper("kpaMapRaw") + helper("benchAir") + physics + mbox + "\n" + cpuCode + `
 var __crank = resetCrankEngine;
 resetCrankEngine = function (b, e) {
   return __crank(b, {...e, codeRead: HOOK.codeRead || null,

@@ -59,6 +59,7 @@ const {chromium}=require("playwright-core");
       const frame=benchParseCsv([liveHeader,benchCsvRow(state,u,0,0)].join("\n"))[0];
       check(frame.p[17]===ectRaw(80),"CSV IAT");
       const lerp=(x,y,w)=>x+Math.trunc((y-x)*w/65536);
+      // carMap gives the absolute angle (x − z)·60/256, z = ignZero(b); compare the raw map value
       for(const high of [false,true]){
         const axis=i=>rd(b,(high?0x6028:0x6000)+2*i,2);
         for(let x=0;x<256;x++){
@@ -70,7 +71,7 @@ const {chromium}=require("playwright-core");
           const wx=Math.floor(65536*(x-b[0x6050+c])/(b[0x6051+c]-b[0x6050+c]+(c===8)));
           const wy=Math.floor(65536*(Math.min(period,axis(0)-1)-axis(r+1))/(axis(r)-axis(r+1)));
           check(p.r===r&&p.c===c&&p.xCol===wx/65536&&p.xRow===1-wy/65536,"axis "+[x,r,c,p.r,p.c,wx,wy,p.xCol,p.xRow]);
-          for(const [base,val] of [[high?0x6172:0x60aa,p.ve],[high?0x659c:0x63f8,p.ign*256/60]]){
+          for(const [base,val] of [[high?0x6172:0x60aa,p.ve],[high?0x659c:0x63f8,Math.round(p.ign*256/60)+ignZero(b)]]){
             const a=base+r*10+c;
             const expected=lerp(lerp(b[a+10],b[a+11],wx),lerp(b[a],b[a+1],wx),wy);
             check(val===expected,"map "+[x,high,base,val,expected]);
