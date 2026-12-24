@@ -1,11 +1,13 @@
-// Run with: node tests/xdf.cjs [romDir]   (default romDir: ../ROM; ROMs stay local)
-// Checks xdf/P13.xdf against the editor itself, without a browser:
+// Run with: node tests/xdf.cjs [romDir]   (default romDir: ../ROM; ROMs stay local, P0L images in ROM/related-code)
+// Checks xdf/P13.xdf, xdf/P0L-G50.xdf and xdf/P0L-G10.xdf against the editor itself, without a browser:
 //  - the file on disk is what tools/xdf.mjs generates now (no stale XDF);
 //  - every cell of every table and every constant: the address TunerPro reads
 //    (EMBEDDEDDATA address, size, row/column counts, strides) is the address the editor's layout() uses,
-//    and the value of the XDF equation equals the editor's displayed value, on every ROM that passes SIG;
+//    and the value of the XDF equation equals the editor's displayed value, on every ROM of that code
+//    (P13: SIG; P0L: SIG_P0L of the build, ignition zero taken from the image as the editor does);
 //  - axes: RPM periods, load %, RPM byte, MAP kPa, battery volts, as the editor shows them;
-//  - CEL flags give the editor's stock mask, patch entries carry the editor's stock/patched bytes.
+//  - CEL flags give the editor's stock mask, patch entries carry the editor's stock/patched bytes;
+//  - P0L: the stock image holds the stock bytes of every patch, and settings the build does not have are left out.
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -77,8 +79,9 @@ const readVal = (buf, a, bits) => (bits === 16 ? buf[a] | (buf[a + 1] << 8) : bu
 function expected(E, t) {
   // [{a, w, v(buf), round}] for cells; axes {x: [...], y: [...]}
   const L = E.layout(t);
-  const val = (raw) => (t.u === "ect" ? raw : E.dispNum(t, raw));   // XDF keeps ECT raw (no ln in TunerPro equations)
-  const cell = (a, w, rpm = false) => ({a, w, rpm, v: buf => (rpm ? E.per2rpm(E.rd(buf, a, w)) : val(E.rd(buf, a, w)))});
+  // XDF keeps ECT raw (no ln in TunerPro equations); P0L angles: zero from the image, as with S.cur in the editor
+  const val = (raw, buf) => (t.u === "ect" ? raw : t.u === "ign" && E.kind === "P0L" ? E.ignDeg(raw, buf) : E.dispNum(t, raw));
+  const cell = (a, w, rpm = false) => ({a, w, rpm, v: buf => (rpm ? E.per2rpm(E.rd(buf, a, w)) : val(E.rd(buf, a, w), buf))});
   const rpmB = t.u === "rpmb";
   const xConv = x => (t.x === "RPMb" ? E.rpmB(x) : t.x === "MAP" || t.x === "BARO" ? E.mapKpa(x) : t.x === "VBAT" ? x / E.VBAT_DIV : x);
   const rpmRow = (hi, i) => ({a: (hi ? 0x6028 : 0x6000) + 2 * i, w: 2, rpm: true, v: buf => E.per2rpm(E.rd(buf, (hi ? 0x6028 : 0x6000) + 2 * i, 2))});
@@ -108,17 +111,17 @@ const close = (got, want, rounded) => (rounded ? Math.abs(got - want) <= 0.5 + 1
 
 // ---------------------------------------------------------------- run
 
-(async () => {
-  const E = loadEditor();
-  const {generate, buildPatches} = await import(pathToFileURL(path.join(ROOT, "tools", "xdf.mjs")).href);
-  const xml = fs.readFileSync(path.join(ROOT, "xdf", "P13.xdf"), "utf8");
-  assert.equal(xml, generate(E, true), "xdf/P13.xdf is stale: run node tools/xdf.mjs");
-  assert.doesNotMatch(xml, /[^\x00-\x7F]/, "xdf/P13.xdf must be plain ASCII");
+function check({file, opts}, {generate, buildPatches}, images) {
+  const E = loadEditor(undefined, opts), p0l = E.kind === "P0L";
+  const xml = fs.readFileSync(path.join(ROOT, "xdf", file), "utf8");
+  // not assert.equal: its diff of two 200 KB strings is unreadable
+  assert(xml === generate(E, true), `xdf/${file} is stale: run node tools/xdf.mjs`);
+  assert.doesNotMatch(xml, /[^\x00-\x7F]/, `xdf/${file} must be plain ASCII`);
   const X = readXdf(xml);
 
-  const roms = fs.readdirSync(romDir).filter(f => /\.bin$/i.test(f)).map(f => ({f, buf: fs.readFileSync(path.join(romDir, f))}))
-    .filter(r => r.buf.length === E.ROMSIZE && E.SIG.every(([a, b]) => b.every((v, i) => r.buf[a + i] === v)));
-  assert(roms.length > 0, `no P13 ROMs in ${romDir}`);
+  const sig = p0l ? E.SIG_P0L[["G50", "G10"].indexOf(E.build)] : E.SIG;
+  const roms = images.filter(r => r.buf.length === E.ROMSIZE && sig.every(([a, b]) => b.every((v, i) => r.buf[a + i] === v)));
+  assert(roms.length > 0, `no ROMs for ${file} in ${romDir}`);
 
   const byAddr = new Map();
   for (const it of [...X.tables.map(t => ({...t, kind: "table"})), ...X.consts.map(c => ({...c, kind: "const"}))]) {
@@ -195,14 +198,18 @@ const close = (got, want, rounded) => (rounded ? Math.abs(got - want) <= 0.5 + 1
       assert.equal(!!(buf[fl.addr] & fl.mask), !!((mask >>> (bit - 1)) & 1), `${f}: CEL code ${code}`);
     }
   }
-  // ELD / TCS flags sit on the config mask byte
+  // ELD / TCS flags sit on the config mask byte; P0L: ELD only in G50 (G10 has no mask block), no TCS code
+  const has = {ELD: !p0l || E.build === "G50", TCS: !p0l};
   for (const [name, bit] of [["ELD", E.ELD.bit], ["TCS", E.TCS.bit]]) {
     const fl = X.flags.find(x => x.title.startsWith(name));
+    if (!has[name]) { assert(!fl, `${name} flag must not be in ${file}`); continue; }
     assert(fl && fl.addr === E.CFGM.a && fl.mask === bit, `${name} flag`);
+    if (p0l) for (const {f, buf} of roms) assert(buf[fl.addr - 1] === E.CFGM.op && buf[fl.addr] === E.CFGM.stock, `${f}: config mask operand`);
   }
   // patches: the editor's bytes, and which ROMs are stock / already patched
   const P = buildPatches(E);
   assert.equal(X.patches.length, P.length);
+  assert.deepEqual(P.map(p => p.key), p0l ? ["CRC", "C43", "CCL"] : ["CRC", "EGR", "C43", "VMAX", "CCL"], `${file}: set of patches`);
   const report = [];
   P.forEach((p, k) => {
     const xp = X.patches[k];
@@ -210,10 +217,19 @@ const close = (got, want, rounded) => (rounded ? Math.abs(got - want) <= 0.5 + 1
     assert.deepEqual(plain(xp.entries.map(e => [e.a, e.base, e.patch])), plain(p.entries.map(e => [e.a, e.base, e.patch])), `patch ${p.key}`);
     xp.entries.forEach(e => assert.equal(e.size, e.patch.length));
     const is = (buf, key) => xp.entries.every(e => e[key].every((v, i) => buf[e.a + i] === v));
+    if (p0l) for (const {f, buf} of roms) assert(is(buf, "base"), `${f}: patch ${p.key} does not find the stock bytes`);
     report.push(`${p.key}: stock ${roms.filter(r => is(r.buf, "base")).length}, patched ${roms.filter(r => is(r.buf, "patch")).length}, other ${roms.filter(r => !is(r.buf, "base") && !is(r.buf, "patch")).length}`);
   });
 
-  console.log(`xdf: ${X.tables.length} tables, ${X.consts.length} constants, ${X.flags.length} flags, ${X.patches.length} patches; ` +
+  console.log(`${file}: ${X.tables.length} tables, ${X.consts.length} constants, ${X.flags.length} flags, ${X.patches.length} patches; ` +
     `${roms.length} ROMs, ${cells} cells and ${axisPts} axis points match the editor`);
-  console.log("patches on these ROMs — " + report.join("; "));
+  console.log("  patches on these ROMs — " + report.join("; "));
+}
+
+(async () => {
+  const gen = await import(pathToFileURL(path.join(ROOT, "tools", "xdf.mjs")).href);
+  assert.deepEqual(gen.FILES.map(f => f.file), ["P13.xdf", "P0L-G50.xdf", "P0L-G10.xdf"]);
+  const images = [romDir, path.join(romDir, "related-code")].filter(d => fs.existsSync(d))
+    .flatMap(d => fs.readdirSync(d).filter(f => /\.bin$/i.test(f)).map(f => ({f, buf: fs.readFileSync(path.join(d, f))})));
+  for (const f of gen.FILES) check(f, gen, images);
 })().catch(e => { console.error(e.message || e); process.exit(1); });

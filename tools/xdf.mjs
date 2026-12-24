@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // XDF для TunerPro RT из определений редактора (CATALOG и быстрые настройки в index.html).
-//   node tools/xdf.mjs                 → xdf/P13.xdf (на английском: TunerPro — для всех)
+//   node tools/xdf.mjs                 → xdf/P13.xdf, xdf/P0L-G50.xdf, xdf/P0L-G10.xdf (на английском: TunerPro — для всех)
 //   node tools/xdf.mjs --no-patches    → без блоков XDFPATCH (если TunerPro на них спотыкается)
 // Синтаксис XDF — по определениям, которые сохранял сам TunerPro (образец: VIRUXE/honda-obd1-rom-research,
 // public domain). Таблицы, адреса и формулы — только из редактора.
@@ -39,8 +39,6 @@ const UNIT_EQ = {
   "": {eq: "X", d: 0, unit: ""},
   deg: {eq: "X*60/256", d: 1, unit: "deg"},
   degs: {eq: "(X-128)*60/256", d: 1, unit: "deg"},
-  // абсолютный угол до ВМТ (x − z)·60/256; формула TunerPro не читает клетку ХХ 0x63F8 из образа, поэтому z = 21 (сток P13, клетка 85)
-  ign: {eq: "(X-21)*60/256", d: 1, unit: "deg BTDC"},
   fuel128: {eq: "X/128", d: 4, unit: "x"},
   mul128: {eq: "X/128", d: 2, unit: "x"},
   mul256: {eq: "X/256", d: 2, unit: "x"},
@@ -50,6 +48,10 @@ const UNIT_EQ = {
   // термистор: нужен логарифм; формулы TunerPro его не обещают — показываем сырые единицы
   ect: {eq: "X", d: 0, unit: "ECT raw"},
 };
+// абсолютный угол до ВМТ (x − z)·60/256; формула TunerPro не читает карту 0x63F8 из образа, поэтому z — стоковый:
+// P13 — 21 (клетка ХХ 85), P0L G50 и G10 — 29 (карта в точке тёплого ХХ, ignZeroIdle в редакторе)
+export const IGN_ZERO = {P13: 21, P0L: 29};
+const unitEq = (u, kind) => (u === "ign" ? {eq: `(X-${IGN_ZERO[kind]})*60/256`, d: 1, unit: "deg BTDC"} : UNIT_EQ[u] || UNIT_EQ[""]);
 const X_EQ = {
   RPMb: {eq: rpmbEq(), d: 0, unit: "rpm"},
   MAP: {eq: MAP_EQ, d: 1, unit: "kPa"},
@@ -184,7 +186,7 @@ export function buildModel(E) {
   for (const t of E.CATALOG) {
     if (t.c === "?" || t.feat) continue;  // назначение не установлено — в редакторе тоже скрыто
     const L = E.layout(t);
-    const unit = UNIT_EQ[t.u] || UNIT_EQ[""];
+    const unit = unitEq(t.u, E.kind);
     const xin = X_EQ[t.x] || X_EQ[""];
     const base = {key: t.id, t};
     if (t.f === "grid" || t.f === "grid11") {
@@ -222,6 +224,9 @@ export function buildModel(E) {
   return items;
 }
 
+// Есть ли быстрая настройка у этой прошивки (у P0L перенесены не все: P0L_FEAT_IDS в редакторе)
+const hasFeat = (E, id) => !E.featIds || E.featIds.includes(id);
+
 export function buildPatches(E) {
   const P = [];
   P.push({key: "CRC", title: "Checksum check (code 4B): disable",
@@ -235,17 +240,29 @@ export function buildPatches(E) {
   P.push({key: "CCL", title: `Clear trouble codes by ignition cycles (${E.CCL.body[E.CCL.nIdx]} cycles)`,
     entries: [
       ...E.CCL.sites.map(s => ({name: s.off_s, a: s.a, base: s.on, patch: s.off})),
-      {name: "code 0x7F10", a: E.CCL.code, base: E.CCL.body.map(() => 0xFF), patch: E.CCL.body},
+      {name: `code ${hx(E.CCL.code)}`, a: E.CCL.code, base: E.CCL.body.map(() => 0xFF), patch: E.CCL.body},
     ]});
-  return P;
+  return P.filter(p => hasFeat(E, p.key));
 }
 
 // ---------------------------------------------------------------- XDF
+
+// Файлы и их заголовки. P0L загружается с английскими текстами: описания там склеены из частей, и перевести
+// готовую строку по словарю нельзя.
+const HOWTO = "Checksum: all 32 KB must sum to 0, compensator byte 0x3A. TunerPro cannot correct a byte in the middle of the ROM: P13Live corrects it live; for a chip, fix it in p13-map-editor or with p13live.py fixsum. With P13Live/Ostrich the 32 KB image sits at 0x8000-0xFFFF of bank 0.";
+const p0lFile = build => ({file: `P0L-${build}.xdf`, opts: {p0l: build, en: true},
+  title: `Honda P0L-${build} (Accord F20, OKI M66911), 32 KB`, rom: `P0L-${build} ROM, 32 KB`,
+  note: `For 37820-P0L-${build} only: the other P0L build keeps some of these items at other addresses. Ignition angles use the stock zero (${IGN_ZERO.P0L}).`});
+export const FILES = [
+  {file: "P13.xdf", opts: {}, title: "Honda P13 (H22A, OKI M66911), 32 KB", rom: "P13 ROM, 32 KB", note: ""},
+  p0lFile("G50"), p0lFile("G10"),
+];
 
 // XDF на английском (переводы редактора, I18N_EN) и только в ASCII.
 export function generate(E, withPatches) {
   usedIds.clear();
   const tr = s => asciify(E.I18N_EN[s] || s);
+  const F = FILES.find(f => (f.opts.p0l || null) === E.build);
   const items = buildModel(E);
   const groups = [...new Set(items.map(i => i.t.g))].sort((a, b) => a.localeCompare(b, "ru", {numeric: true}));
   const catQuick = groups.length, catCel = groups.length + 1;
@@ -253,11 +270,11 @@ export function generate(E, withPatches) {
   const conf = c => (c === "~" ? " [probable]" : "");
 
   let out = `<XDFFORMAT version="1.50">\n  <XDFHEADER>\n    <flags>0x1</flags>\n    <fileversion>1</fileversion>\n` +
-    `    <deftitle>Honda P13 (H22A, OKI M66911), 32 KB</deftitle>\n` +
-    `    <description>${esc("Generated from p13-map-editor (tools/xdf.mjs). Checksum: all 32 KB must sum to 0, compensator byte 0x3A. TunerPro cannot correct a byte in the middle of the ROM: P13Live corrects it live; for a chip, fix it in p13-map-editor or with p13live.py fixsum. With P13Live/Ostrich the 32 KB image sits at 0x8000-0xFFFF of bank 0.")}</description>\n` +
+    `    <deftitle>${esc(F.title)}</deftitle>\n` +
+    `    <description>${esc(["Generated from p13-map-editor (tools/xdf.mjs).", F.note, HOWTO].filter(Boolean).join(" "))}</description>\n` +
     `    <author>p13-map-editor</author>\n    <baseoffset>0</baseoffset>\n` +
     `    <DEFAULTS datasizeinbits="8" sigdigits="2" outputtype="1" signed="0" lsbfirst="1" float="0" />\n` +
-    `    <REGION type="0xFFFFFFFF" startaddress="0x0" size="0x8000" regionflags="0x0" name="Binary File" desc="P13 ROM, 32 KB" />\n` +
+    `    <REGION type="0xFFFFFFFF" startaddress="0x0" size="0x8000" regionflags="0x0" name="Binary File" desc="${esc(F.rom)}" />\n` +
     cats.map((c, i) => `    <CATEGORY index="${hx(i)}" name="${esc(c)}" />\n`).join("") +
     `  </XDFHEADER>\n`;
 
@@ -278,7 +295,7 @@ export function generate(E, withPatches) {
   const fl = [
     {key: "ELD", bit: E.ELD.bit, title: "ELD enabled (clear: run without the load sensor)"},
     {key: "TCS", bit: E.TCS.bit, title: "TCS enabled (clear: traction control off)"},
-  ];
+  ].filter(f => hasFeat(E, f.key));
   for (const f of fl) out += flag(f.key, f.title, `${hx(E.CFGM.a, 4)} & ${hx(f.bit, 2)}`, catQuick, E.CFGM.a, f.bit);
   for (const [bit, code, name] of E.CEL_CODES) {
     const i = bit - 1, a = E.CELM.a[i >> 3], m = 1 << (i & 7);
@@ -304,9 +321,9 @@ export function asciify(s) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const withPatches = !process.argv.includes("--no-patches");
-  const E = loadEditor();
   fs.mkdirSync(OUT_DIR, {recursive: true});
-  for (const file of ["P13.xdf"]) {
+  for (const {file, opts} of FILES) {
+    const E = loadEditor(undefined, opts);
     const xml = generate(E, withPatches);
     if (/[^\x00-\x7F]/.test(xml)) throw new Error("non-ASCII characters left in the XDF");
     fs.writeFileSync(path.join(OUT_DIR, file), xml);
