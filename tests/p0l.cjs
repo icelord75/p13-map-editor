@@ -66,7 +66,7 @@ async function check(browser, editor) {
     const all = await page.evaluate(() => CATALOG.map(t => ({id: t.id, a: t.a, n: t.n, p13: t.p13a, bytes: t.bytes || null, feat: !!t.feat})));
     const cat = all.filter(t => !t.feat), feats = all.filter(t => t.feat).map(t => t.id).sort();
     assert.equal(cat.length, 159, name + ": 13 main maps + 146 calibrations");
-    assert.deepEqual(feats, (g10 ? ["52DF", "AFTER", "C43", "CCL", "CEL", "CRC", "MBOX", "PHASE", "RATIO"] : ["52DF", "AFTER", "C43", "CCL", "CEL", "CRC", "ELD", "MBOX", "PHASE", "RATIO"]).sort(), name + ": quick settings ported to P0L");
+    assert.deepEqual(feats, (g10 ? ["52DF", "AFTER", "C43", "CCL", "CEL", "CRC", "MBOX", "EGR", "O2", "TRANSIENT", "VMAX", "PHASE", "RATIO"] : ["52DF", "AFTER", "C43", "CCL", "CEL", "CRC", "ELD", "MBOX", "EGR", "O2", "TRANSIENT", "VMAX", "PHASE", "RATIO"]).sort(), name + ": quick settings ported to P0L");
     for (const id of MAIN) assert(cat.some(t => t.id === id && t.p13 === t.a), name + " " + id);
     // no high-cam table; "hi" on a point table (5094, 50B0) means high load and is kept, on a row or map it would mean the empty axis 0x6028
     assert.equal(await page.evaluate(() => CATALOG.filter(t => !t.feat && HICAM.has(String(t.p13a.toString(16).toUpperCase().padStart(4, "0"))) || !t.feat && (t.hi && ["row", "grid", "grid11"].includes(t.f))).length), 0);
@@ -97,13 +97,14 @@ async function check(browser, editor) {
     const forced = await page.evaluate(([cfg]) => { const b = S.cur.slice(); b[0x7FF1] = 0; b[0x7FF2] = 3; b[cfg + 5 * 3 + 3] |= 1; const x = boardInfo(b); return [x.variants, x.vtec]; }, [bi.cfg]);
     assert.deepEqual(forced, [[3], true], name + ": 0x7FF2 variant");
     assert(pills.includes("сумма OK"), name);
-    for (const id of ["faults", "bench"]) assert(await page.locator("#" + id).isDisabled(), name + " " + id + ": simulations of the P13 code");
-    for (const id of ["passport", "liveBtn", "ecuBtn"]) assert(!await page.locator("#" + id).isDisabled(), name + " " + id);
-    // passport: only the passport and the check, 5-byte variants of P0L
+    assert(await page.locator("#faults").isDisabled(), name + ": simulation of the P13 code");
+    for (const id of ["bench", "passport", "liveBtn", "ecuBtn"]) assert(!await page.locator("#" + id).isDisabled(), name + " " + id);
+    // passport: only the passport, the run of the P0L code (tests/p0l-panel.cjs) and the check, 5-byte variants of P0L
     await page.click("#passport");
-    assert.deepEqual(await page.locator("#romTools nav button").allInnerTexts(), ["Паспорт", "Проверка"], name);
+    assert.deepEqual(await page.locator("#romTools nav button").allInnerTexts(), ["Паспорт", "Прогон кода", "Проверка"], name);
     const pass = await page.locator("#romTools section").innerText();
     assert(pass.includes("P0L " + (g10 ? "G10" : "G50")) && pass.includes(g10 ? "03 20 08 0C 89" : "03 20 08 04 89"), name + ": " + pass.slice(0, 200));
+    assert(pass.includes(g10 ? "N7Y9501L" : "N7Y9403G") && pass.includes(g10 ? "MAR 23,1995" : "FEB 18,1993") && pass.includes("Satoru Ohtsuka"), name + ": Honda text block");
     await page.locator("#romTools nav button", {hasText: "Проверка"}).click();
     assert.equal(await page.locator("#romTools h3").first().innerText(), "Проверка пройдена", name);
     await page.evaluate(() => document.querySelector("#romTools").close());

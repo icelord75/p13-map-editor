@@ -209,7 +209,7 @@ function check({file, opts}, {generate, buildPatches}, images) {
   // patches: the editor's bytes, and which ROMs are stock / already patched
   const P = buildPatches(E);
   assert.equal(X.patches.length, P.length);
-  assert.deepEqual(P.map(p => p.key), p0l ? ["CRC", "C43", "CCL"] : ["CRC", "EGR", "C43", "VMAX", "CCL"], `${file}: set of patches`);
+  assert.deepEqual(P.map(p => p.key), p0l ? ["CRC", "EGR", "C43", "CCL"] : ["CRC", "EGR", "C43", "VMAX", "CCL"], `${file}: set of patches`);
   const report = [];
   P.forEach((p, k) => {
     const xp = X.patches[k];

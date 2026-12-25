@@ -54,7 +54,7 @@
   </XDFCONSTANT>
   <XDFCONSTANT uniqueid="0xC609">
     <title>Speed limiter: minimum RPM</title>
-    <description>0x2C6B: P0L: address 0x2C6B, on P13 0x2EA4. The P0L code that reads this table is matched with P13 in the disassembly. The details below follow the P13 code; RAM addresses differ in P0L. LB A,#imm; CMPB A,0x179 (0x2EA3): while the RPM byte is &lt;= this value, the speed limiter does not trigger and its delay is reset. JDM: 200 ~ 4500 rpm; USDM: 255 (limiter fully disabled: the RPM byte is never greater than 255). The most reliable way to remove the limiter is to set 255</description>
+    <description>0x2C6B: P0L: address 0x2C6B, on P13 0x2EA4. The P0L code that reads this table is matched with P13 in the disassembly. On P0L the limiter is turned on in the quick settings: besides the thresholds it needs bit 4 in byte 4 of the board variant, which is clear in stock. The details below follow the P13 code; RAM addresses differ in P0L. LB A,#imm; CMPB A,0x179 (0x2EA3): while the RPM byte is &lt;= this value, the speed limiter does not trigger and its delay is reset. JDM: 200 ~ 4500 rpm; USDM: 255 (limiter fully disabled: the RPM byte is never greater than 255). The most reliable way to remove the limiter is to set 255</description>
     <CATEGORYMEM index="0" category="4" />
     <EMBEDDEDDATA mmedaddress="0x2C6B" mmedelementsizebits="8" mmedmajorstridebits="0" mmedminorstridebits="0" />
     <units>rpm</units>
@@ -69,7 +69,7 @@
   </XDFCONSTANT>
   <XDFCONSTANT uniqueid="0x9B8E">
     <title>Speed limiter, km/h</title>
-    <description>0x2C73: P0L: address 0x2C73, on P13 0x2EAC. The P0L code that reads this table is matched with P13 in the disassembly. The details below follow the P13 code; RAM addresses differ in P0L. CMPB 0xDF,#imm (0x2EA9). Fuel cut if speed &gt;= threshold for longer than 20 ticks (counter 0x1E3) with RPM above 0x2EA4; after the speed drops, the cut is held for 2 more ticks (0x1E4). Works only in configuration variants with bit 0x11F.0 = 1 (table 0x6CFF): enabled in JDM, disabled in USDM. JDM: 180 km/h, USDM and tunes: 255 (effectively disabled)</description>
+    <description>0x2C73: P0L: address 0x2C73, on P13 0x2EAC. The P0L code that reads this table is matched with P13 in the disassembly. On P0L the cut delay is 5 ticks and the hold is 3. It needs bit 4 in byte 4 of the board variant, clear in stock: see the speed limiter in the quick settings. The details below follow the P13 code; RAM addresses differ in P0L. CMPB 0xDF,#imm (0x2EA9). Fuel cut if speed &gt;= threshold for longer than 20 ticks (counter 0x1E3) with RPM above 0x2EA4; after the speed drops, the cut is held for 2 more ticks (0x1E4). Works only in configuration variants with bit 0x11F.0 = 1 (table 0x6CFF): enabled in JDM, disabled in USDM. JDM: 180 km/h, USDM and tunes: 255 (effectively disabled)</description>
     <CATEGORYMEM index="0" category="4" />
     <EMBEDDEDDATA mmedaddress="0x2C73" mmedelementsizebits="8" mmedmajorstridebits="0" mmedminorstridebits="0" />
     <units>km/h</units>
@@ -5670,8 +5670,8 @@
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0x2C56" flags="0x0">
-    <title>EGR fuel multiplier (rows 4-14), 11x10 - A/T</title>
-    <description>0x623A: P0L: same address and format as P13, the P0L code reads this table the same way (matched in the disassembly). The details below follow the P13 code; RAM and other table addresses differ in P0L. With 118.4 (copy 218.4) main map 193 is replaced by 128. On rows 4...13 this map sets multiplier 18F, otherwise 18F = 128 (x1). Code 12 by itself does not enable the fuel map. Columns ED/C6. A/T * 120.0 = 1</description>
+    <title>EGR fuel multiplier (rows 3-13), 11x10 - A/T</title>
+    <description>0x623A: P0L: same address as P13, but the map starts at row 3 (byte 0x681C), not 4. The P0L code uses it on rows 3...12, row 13 is only needed for interpolation. The rest of the description follows the P13 code; RAM and other table addresses differ in P0L. With 118.4 (copy 218.4) main map 193 is replaced by 128. On rows 3...12 this map sets multiplier 18F, otherwise 18F = 128 (x1). Code 12 by itself does not enable the fuel map. Columns ED/C6. A/T * 120.0 = 1</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -5688,7 +5688,7 @@
       </MATH>
     </XDFAXIS>
     <XDFAXIS id="y" uniqueid="0x0">
-      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6008" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6006" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
       <units>rpm</units>
       <indexcount>11</indexcount>
       <decimalpl>0</decimalpl>
@@ -5714,8 +5714,8 @@
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0xADD3" flags="0x0">
-    <title>EGR fuel multiplier (rows 4-14), 11x10 - M/T</title>
-    <description>0x62A8: P0L: same address and format as P13, the P0L code reads this table the same way (matched in the disassembly). The details below follow the P13 code; RAM and other table addresses differ in P0L. With 118.4 (copy 218.4) main map 193 is replaced by 128. On rows 4...13 this map sets multiplier 18F, otherwise 18F = 128 (x1). Code 12 by itself does not enable the fuel map. Columns ED/C6. M/T * 120.0 = 0</description>
+    <title>EGR fuel multiplier (rows 3-13), 11x10 - M/T</title>
+    <description>0x62A8: P0L: same address as P13, but the map starts at row 3 (byte 0x681C), not 4. The P0L code uses it on rows 3...12, row 13 is only needed for interpolation. The rest of the description follows the P13 code; RAM and other table addresses differ in P0L. With 118.4 (copy 218.4) main map 193 is replaced by 128. On rows 3...12 this map sets multiplier 18F, otherwise 18F = 128 (x1). Code 12 by itself does not enable the fuel map. Columns ED/C6. M/T * 120.0 = 0</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -5732,7 +5732,7 @@
       </MATH>
     </XDFAXIS>
     <XDFAXIS id="y" uniqueid="0x0">
-      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6008" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6006" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
       <units>rpm</units>
       <indexcount>11</indexcount>
       <decimalpl>0</decimalpl>
@@ -5849,8 +5849,8 @@
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0xF819" flags="0x0">
-    <title>Ignition, EGR map (rows 4-14), 11x10 - A/T</title>
-    <description>0x64C0: P0L: same address and format as P13, the P0L code reads this table the same way (matched in the disassembly). The details below follow the P13 code; RAM and other table addresses differ in P0L. The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 1 (A/T).</description>
+    <title>Ignition, EGR map (rows 3-13), 11x10 - A/T</title>
+    <description>0x64C0: P0L: same address as P13, but the map starts at row 3 (byte 0x681C), not 4. The P0L code uses it on rows 3...12, row 13 is only needed for interpolation. The rest of the description follows the P13 code; RAM and other table addresses differ in P0L. The EGR map replaces the main map on rows 3...12 on request 218.4 or with code 12. Row 13 is needed for interpolation. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 1 (A/T).</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -5867,7 +5867,7 @@
       </MATH>
     </XDFAXIS>
     <XDFAXIS id="y" uniqueid="0x0">
-      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6008" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6006" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
       <units>rpm</units>
       <indexcount>11</indexcount>
       <decimalpl>0</decimalpl>
@@ -5893,8 +5893,8 @@
     </XDFAXIS>
   </XDFTABLE>
   <XDFTABLE uniqueid="0xDA73" flags="0x0">
-    <title>Ignition, EGR map (rows 4-14), 11x10 - M/T</title>
-    <description>0x652E: P0L: same address and format as P13, the P0L code reads this table the same way (matched in the disassembly). The details below follow the P13 code; RAM and other table addresses differ in P0L. The EGR map replaces the main map on rows 4...13 on request 218.4 or with code 12. Row 14 is needed for interpolation. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 0 (M/T).</description>
+    <title>Ignition, EGR map (rows 3-13), 11x10 - M/T</title>
+    <description>0x652E: P0L: same address as P13, but the map starts at row 3 (byte 0x681C), not 4. The P0L code uses it on rows 3...12, row 13 is only needed for interpolation. The rest of the description follows the P13 code; RAM and other table addresses differ in P0L. The EGR map replaces the main map on rows 3...12 on request 218.4 or with code 12. Row 13 is needed for interpolation. timing ~ (x - z)*60/256 deg (0.234 deg/unit): the slope is from the code (the value is split into 30 deg crank teeth and 1/256 of a tooth), the zero is set by the distributor. With SCS jumped the ECU uses the idle cells of this map (stock 85), which are set to 15 deg BTDC, so z = idle cell - 64 (stock 21). Columns EC/C8 on axis 6050, usually MAP 288, sometimes BARO. Used when 0x220.0 = 0 (M/T).</description>
     <CATEGORYMEM index="0" category="1" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -5911,7 +5911,7 @@
       </MATH>
     </XDFAXIS>
     <XDFAXIS id="y" uniqueid="0x0">
-      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6008" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6006" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
       <units>rpm</units>
       <indexcount>11</indexcount>
       <decimalpl>0</decimalpl>
@@ -5938,7 +5938,7 @@
   </XDFTABLE>
   <XDFTABLE uniqueid="0x3087" flags="0x0">
     <title>EGR: target valve lift - A/T [probable]</title>
-    <description>0x6740: P0L: same address and format as P13, the P0L code reads this table the same way (matched in the disassembly). The details below follow the P13 code; RAM and other table addresses differ in P0L. Target EGR valve lift in lift sensor units (~19.6 mV per unit above the closed position). Code 0x3522/0x353A: map by RPM row and load -&gt; (+ correction 0x290) x coefficient 0x195 -&gt; 0x294 -&gt; solenoid duty cycle (TMR3). Active on a warm engine (ECT byte &lt; 0x46 ~ 62  degC), with MAP and vacuum above the thresholds and RPM byte below 0xC5-0xC8 (~4400 rpm); 0 means the valve is closed. Used when 0x220.0 = 1 (A/T).</description>
+    <description>0x6740: P0L: same address as P13, but the map starts at row 3 (byte 0x681C), not 4. The P0L code uses it on rows 3...12, row 13 is only needed for interpolation. The rest of the description follows the P13 code; RAM and other table addresses differ in P0L. Target EGR valve lift in lift sensor units (~19.6 mV per unit above the closed position). Code 0x3522/0x353A: map by RPM row and load -&gt; (+ correction 0x290) x coefficient 0x195 -&gt; 0x294 -&gt; solenoid duty cycle (TMR3). Active on a warm engine (ECT byte &lt; 0x46 ~ 62  degC), with MAP and vacuum above the thresholds and RPM byte below 0xC5-0xC8 (~4400 rpm); 0 means the valve is closed. Used when 0x220.0 = 1 (A/T).</description>
     <CATEGORYMEM index="0" category="9" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -5955,7 +5955,7 @@
       </MATH>
     </XDFAXIS>
     <XDFAXIS id="y" uniqueid="0x0">
-      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6008" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6006" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
       <units>rpm</units>
       <indexcount>11</indexcount>
       <decimalpl>0</decimalpl>
@@ -5982,7 +5982,7 @@
   </XDFTABLE>
   <XDFTABLE uniqueid="0xE919" flags="0x0">
     <title>EGR: target valve lift - M/T [probable]</title>
-    <description>0x67AE: P0L: same address and format as P13, the P0L code reads this table the same way (matched in the disassembly). The details below follow the P13 code; RAM and other table addresses differ in P0L. Target EGR valve lift in lift sensor units (~19.6 mV per unit above the closed position). Code 0x3522/0x353A: map by RPM row and load -&gt; (+ correction 0x290) x coefficient 0x195 -&gt; 0x294 -&gt; solenoid duty cycle (TMR3). Active on a warm engine (ECT byte &lt; 0x46 ~ 62  degC), with MAP and vacuum above the thresholds and RPM byte below 0xC5-0xC8 (~4400 rpm); 0 means the valve is closed. Used when 0x220.0 = 0 (M/T).</description>
+    <description>0x67AE: P0L: same address as P13, but the map starts at row 3 (byte 0x681C), not 4. The P0L code uses it on rows 3...12, row 13 is only needed for interpolation. The rest of the description follows the P13 code; RAM and other table addresses differ in P0L. Target EGR valve lift in lift sensor units (~19.6 mV per unit above the closed position). Code 0x3522/0x353A: map by RPM row and load -&gt; (+ correction 0x290) x coefficient 0x195 -&gt; 0x294 -&gt; solenoid duty cycle (TMR3). Active on a warm engine (ECT byte &lt; 0x46 ~ 62  degC), with MAP and vacuum above the thresholds and RPM byte below 0xC5-0xC8 (~4400 rpm); 0 means the valve is closed. Used when 0x220.0 = 0 (M/T).</description>
     <CATEGORYMEM index="0" category="9" />
     <XDFAXIS id="x" uniqueid="0x0">
       <EMBEDDEDDATA mmedaddress="0x6050" mmedelementsizebits="8" mmedcolcount="10" mmedmajorstridebits="0" mmedminorstridebits="0" />
@@ -5999,7 +5999,7 @@
       </MATH>
     </XDFAXIS>
     <XDFAXIS id="y" uniqueid="0x0">
-      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6008" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x6006" mmedelementsizebits="16" mmedrowcount="11" mmedmajorstridebits="0" mmedminorstridebits="0" />
       <units>rpm</units>
       <indexcount>11</indexcount>
       <decimalpl>0</decimalpl>
@@ -7762,6 +7762,12 @@
     <CATEGORYMEM index="0" category="12" />
     <XDFPATCHENTRY name="SJ 0x0987" address="0x978" datasize="0x1" patchdata="CB" basedata="C9" />
     <XDFPATCHENTRY name="J 0x0CB6" address="0xCA2" datasize="0x4" patchdata="03B60C00" basedata="909DF17F" />
+  </XDFPATCH>
+  <XDFPATCH uniqueid="0xD42D">
+    <title>EGR: disable (stock board variant, stock speed limiter)</title>
+    <description>0x7B9F: EGR fitted = 0</description>
+    <CATEGORYMEM index="0" category="12" />
+    <XDFPATCHENTRY name="EGR fitted = 0" address="0x7B9F" datasize="0x1" patchdata="88" basedata="89" />
   </XDFPATCH>
   <XDFPATCH uniqueid="0x4700">
     <title>Code 43: disable</title>

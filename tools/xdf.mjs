@@ -231,11 +231,15 @@ export function buildPatches(E) {
   const P = [];
   P.push({key: "CRC", title: "Checksum check (code 4B): disable",
     entries: E.CRC.sites.map(s => ({name: s.off_s, a: s.a, base: s.on, patch: s.off}))});
-  P.push({key: "EGR", title: "EGR: disable",
+  // P0L: признак «машина с EGR» — бит 0 байта 4 варианта платы. Ограничителя скорости среди патчей P0L нет: его бит лежит в том же
+  // байте, и два патча TunerPro мешали бы друг другу (пороги 0x2BE3/0x2BEB есть среди констант).
+  if (E.kind === "P0L") P.push({key: "EGR", title: "EGR: disable (stock board variant, stock speed limiter)",
+    entries: [{name: "EGR fitted = 0", a: E.p0lVariantByte, base: [0x89], patch: [0x88]}]});
+  else P.push({key: "EGR", title: "EGR: disable",
     entries: E.EGR.patches.map(p => ({name: p.off_s, a: p.a, base: p.on, patch: p.off}))});
   P.push({key: "C43", title: "Code 43: disable",
     entries: [{name: E.C29.off_s, a: E.C29.a, base: E.C29.on, patch: E.C29.off}]});
-  P.push({key: "VMAX", title: "Speed limiter: off (as in USDM)",
+  if (E.kind !== "P0L") P.push({key: "VMAX", title: "Speed limiter: off (as in USDM)",
     entries: [{name: "0x2EA4 = 255", a: E.SPD.rpm, base: [E.SPD.rpmOn], patch: [255]}]});
   P.push({key: "CCL", title: `Clear trouble codes by ignition cycles (${E.CCL.body[E.CCL.nIdx]} cycles)`,
     entries: [

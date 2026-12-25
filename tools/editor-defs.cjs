@@ -72,8 +72,8 @@ function grabCatalogNotes(src) {
 }
 
 // P0L names: catalogue (p0lCatalog) and quick-setting profile (featProfile), in the order index.html needs them
-const P0L_NAMES = ["HICAM", "MBOX", "P0L_CFG", "P0L_NOTE", "P0L_TITLES", "P0L_EXTRA", "P0L_ADDR", "P0L_INFERRED", "P0L_N", "P0L_EXTRA2",
-  "P0L_G10", "P0L_OWN", "P0L_MAIN", "p0lCatalog", "CATALOG_P0L", "p0lBuild", "P0L_FEAT", "P0L_FEAT_IDS", "P0L_CCL", "P0L_MBOX_BODY",
+const P0L_NAMES = ["HICAM", "MBOX", "P0L_CFG", "P0L_NOTE", "P0L_NOTE_EGR", "p0lEgrRows", "P0L_TITLES", "P0L_EXTRA", "P0L_ADDR", "P0L_INFERRED", "P0L_N", "P0L_EXTRA2",
+  "P0L_G10", "P0L_OWN", "P0L_MAIN", "P0L_EGR_ROW0", "p0lCatalog", "CATALOG_P0L", "p0lBuild", "P0L_FEAT", "P0L_FEAT_IDS", "P0L_V4", "P0L_CCL", "P0L_MBOX_BODY",
   "P0L_MBOX", "P0L_PATCH", "P0L_PREFIX", "PREFIXMAP", "P0L_CEL_STOCK", "FEAT_P13", "FEATMAP", "fa", "featProfile"];
 
 // opts.p0l = "G50" | "G10": CATALOG and the quick-setting constants (CRC, C29, CELM, CFGM, CCL) of that P0L build,
@@ -111,7 +111,7 @@ function loadEditor(file = EDITOR, opts = {}) {
   for (const n of names.slice(1)) {
     code += grab(src, n).replace(/^(const|let)\s/, "var ") + "\n";
   }
-  let feat = "null";
+  let feat = "null", v4 = "null";
   if (opts.p0l) {
     if (!["G50", "G10"].includes(opts.p0l)) throw new Error(`unknown P0L build ${opts.p0l}`);
     // index.html: ids are set on CATALOG, CATALOG_P13 is CATALOG without "?" entries (grab() keeps only the array literal)
@@ -119,11 +119,11 @@ function loadEditor(file = EDITOR, opts = {}) {
             grabCatalogNotes(src) + '\nvar CATALOG_P13 = CATALOG.filter(t => t.c !== "?");\n';
     for (const n of P0L_NAMES) code += grab(src, n).replace(/^(const|let)\s/, "var ") + "\n";
     code += `featProfile("P0L", "${opts.p0l}"); CATALOG = CATALOG_P0L["${opts.p0l}"];\n`;
-    feat = `P0L_FEAT_IDS["${opts.p0l}"]`;
+    feat = `P0L_FEAT_IDS["${opts.p0l}"]`; v4 = `P0L_V4["${opts.p0l}"]`;
   }
   code += "var __out = {ROMSIZE, CKSUM_FIX, CKSUM_FLAG, SIG, SIG_P0L, romKind, CATALOG, CEL_CODES, SPD, CRC, EGR, C29, CELM, CCL, CFGM, ELD, TCS," +
           " ectC, ectRaw, VBAT_DIV, mapRawKpa, kpaMapRaw, mapKpa, ignZero, ignZeroIdle, ignDeg, rpmB, rpmToB, per2rpm, rd, sum, layout, UNITS, LIVE, TUNE," +
-          ` featIds: ${feat}};`;
+          ` featIds: ${feat}, p0lVariantByte: ${v4}};`;
   vm.runInContext(code, ctx);
   const out = ctx.__out;
   out.CATALOG.forEach(t => { t.id = t.a.toString(16).toUpperCase().padStart(4, "0"); });

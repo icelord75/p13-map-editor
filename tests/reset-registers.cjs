@@ -9,7 +9,7 @@ const assert=require("node:assert/strict");
 const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
 const physics=html.slice(html.indexOf("const transmissions="),html.indexOf("function carStep("));
 let cpuCode=html.slice(html.indexOf("function resetInputCodes("),html.indexOf("function setupResetLab("));
-const anchor="const at=s.pc,op=next(),dp=read(0x84);";
+const anchor="const raw=s.pc,at=";
 assert.equal(cpuCode.split(anchor).length,2);
 cpuCode=cpuCode.replace(anchor,"if(globalThis.__step)globalThis.__step(s.pc,m);"+anchor);
 const helper=name=>{const i=html.indexOf("function "+name+"("),e=html.indexOf("\n",i);
