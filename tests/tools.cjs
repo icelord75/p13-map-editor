@@ -49,7 +49,8 @@ const rom=testRomDir;
     await page.setInputFiles("#refIn",path.join(rom,"P13SKU85005.BIN"));
     await page.locator(".view3d").getByText("Разница",{exact:true}).click();
     assert.match(await page.locator(".view3d").innerText(),/Δ по индексам/);
-    await page.evaluate(()=>applyEdits([{a:0x6051,w:1,v:0}],"test"));
+    assert.equal(await page.evaluate(()=>applyEdits([{a:0x6051,w:1,v:0}],"test")),false,"an axis the ECU cannot search is refused");
+    await page.evaluate(()=>{S.cur[0x6051]=0;refresh()});   // as in a file that came with such an axis
     await page.click("#saveBtn");
     assert.match(await dialog.innerText(),/6051/);
     await click("Вернуться");

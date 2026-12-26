@@ -33,7 +33,7 @@ const csv = execFileSync(process.execPath, [path.join(__dirname, "autotune.cjs")
     await page.waitForFunction(() => /Источник: лог log\.csv/.test(document.querySelector(".tunePanel .tuneLive").textContent));
     const st = await page.evaluate(() => ({used: TN.tuner.stats.used, btn: document.querySelector('.tunePanel [data-tn="apply"]').textContent,
       sug: TN.tuner.suggestions(S.cur, {maxStep: TN.maxStep, minConf: TN.minConf}).filter(x => x.map === "LOW" && x.new !== x.old).map(x => [x.a, x.old, x.new])}));
-    assert.ok(st.used > 300 && st.sug.length >= 5, JSON.stringify(st).slice(0, 200)); checks++;
+    assert.ok(st.used > 250 && st.sug.length >= 3, JSON.stringify(st).slice(0, 200)); checks++;
     assert.equal(st.btn, `Применить (${st.sug.length})`); checks++;
     assert.match(await page.locator(".tunePanel .tuneLive").innerText(), /отброшено: .*холодный двигатель/); checks++;
     if (process.env.SHOT) {   // README screenshot: the panel with the suggestions of the synthetic log

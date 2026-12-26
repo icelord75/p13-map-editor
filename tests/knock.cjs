@@ -80,13 +80,15 @@ async function check(browser, editor) {
   await edit("6A8B",16,"1.125");
   await edit("5340",0,"0");
   assert.equal(await page.evaluate(()=>S.cur[0x5340]),40);
-  await edit("5340",1,"345");
+  await edit("5340",1,"345");   // above 256 the low byte alone would nearly cut the fuel: refused
+  assert.deepEqual(await page.evaluate(()=>[S.cur[0x5341],S.cur[0x5342]]),await page.evaluate(()=>[S.orig[0x5341],S.orig[0x5342]]));
+  await edit("5340",1,"145");
   const download=page.waitForEvent("download");
   await page.click("#saveBtn");
   const actual=(await downloaded(page,await download));
   const expected=fs.readFileSync(path.join(romDir,"P13.bin"));
   expected[0x545b]=76;expected[0x57b0]=162;expected[0x2d77]=8;expected[0x51a3]=7;expected[0x6a9b]=144;
-  expected.writeUInt16LE(345,0x5341);
+  expected.writeUInt16LE(145,0x5341);
   expected[0x3a]=(expected[0x3a]-expected.reduce((s,x)=>s+x,0))&255;
   assert(actual.equals(expected),"Unexpected changes in export");
   await page.evaluate(()=>{S.cur[0x13ca]=0;S.sel="KNOCK";refresh()});

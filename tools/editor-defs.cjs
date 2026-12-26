@@ -55,6 +55,7 @@ function grab(src, name) {
       depth--;
       if (depth === 0) {
         let end = i + 1;
+        if (/^\s*=>/.test(src.slice(end, end + 8))) return src.slice(start, exprEnd(src, end));  // const f=(a,b)=>…;
         if (src.startsWith("()", end)) end += 2;  // const X=(()=>{…})();
         if (src[end] === ";") end++;
         return src.slice(start, end);
@@ -87,7 +88,11 @@ function loadEditor(file = EDITOR, opts = {}) {
     // данные
     "ROMSIZE", "SIG", "SIG_P0L", "sigOk", "romKind", "CATALOG", "CEL_CODES", "SPD", "CRC", "EGR", "C29", "CELM", "CCL", "CFGM", "ELD", "TCS",
     // пересчёт
-    "ECT_NOTE", "ectC", "ectRaw", "VBAT_DIV", "mapRawKpa", "kpaMapRaw", "mapKpa", "ignZero", "P0L_IDLE", "ignZeroIdle", "ignDeg", "rpmB", "rpmToB", "per2rpm", "rd", "sum", "layout", "UNITS",
+    "ECT_NOTE", "ectC", "ectRaw", "VBAT_DIV", "mapRawKpa", "kpaMapRaw", "mapKpa", "ignZero", "P0L_IDLE", "ignZeroIdle", "ignDeg", "rpmB", "rpmToB", "rpmShown", "per2rpm", "rd", "sum", "UNITS",
+    // когда ЭБУ использует топливные карты; варианты платы; расширенный диапазон и форсунки
+    "BOARD_MODEL", "boardVariants", "CFG_VARIANTS", "P0L_CFG", "p0lBuild", "p0lBoard", "FUEL_CODE", "FUEL_MAPS", "byteCurve", "fuelInfo", "fuelEntry", "fuelMapOn", "fuelRowK", "fuelRowCap", "fuelScaled",
+    "FUELX", "fuelxState", "fuelxRows", "fuelxEdits", "INJ", "injBytes", "injFactor", "scalePulse", "injEdits",
+    "RP_LEVELS", "rpStep", "rpVariant", "layout",
     // Live: протокол Ostrich, синхронизация с эмулятором, пересчёт данных ЭБУ
     "LIVE",
     // автотюн топливных карт по ШДК
@@ -123,6 +128,7 @@ function loadEditor(file = EDITOR, opts = {}) {
   }
   code += "var __out = {ROMSIZE, CKSUM_FIX, CKSUM_FLAG, SIG, SIG_P0L, romKind, CATALOG, CEL_CODES, SPD, CRC, EGR, C29, CELM, CCL, CFGM, ELD, TCS," +
           " ectC, ectRaw, VBAT_DIV, mapRawKpa, kpaMapRaw, mapKpa, ignZero, ignZeroIdle, ignDeg, rpmB, rpmToB, per2rpm, rd, sum, layout, UNITS, LIVE, TUNE," +
+          " fuelInfo, fuelEntry, fuelMapOn, fuelRowK, fuelRowCap, fuelScaled, FUELX, fuelxState, fuelxRows, fuelxEdits, INJ, injFactor, injEdits, rpVariant, boardVariants," +
           ` featIds: ${feat}, p0lVariantByte: ${v4}};`;
   vm.runInContext(code, ctx);
   const out = ctx.__out;

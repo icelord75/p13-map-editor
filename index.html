@@ -114,6 +114,8 @@ table.grid{border-collapse:separate;border-spacing:2px;font-family:var(--f-data)
 table.grid th{font-weight:600;color:var(--muted);padding:3px 6px;text-align:right;white-space:nowrap;font-size:11.5px}
 table.grid thead th{text-align:center}
 table.grid td{min-width:44px;height:28px;text-align:center;border-radius:3px;cursor:cell;position:relative;color:var(--heat-ink);padding:0 4px}
+table.grid td.fOff{opacity:.5}
+table.grid td.fOut{text-decoration:underline dotted 2px;text-underline-offset:3px}
 table.grid td.sel{outline:2px solid var(--ink);outline-offset:-2px;z-index:1}
 table.grid td.cur{outline:2px solid var(--accent);outline-offset:-2px;z-index:2}
 table.grid td.chg::after,table.pts td.chg::after{content:"";position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:var(--changed);box-shadow:0 0 0 1px var(--surface)}
@@ -481,7 +483,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Член по MAP для расчёта впрыска":"MAP term for injection calculation",
 "0x154 = таблица(MAP) × барокоррекция 0x189 + 0x200; входит множителем в длительность впрыска (код 0x30FD)":"0x154 = table(MAP) × barometric correction 0x189 + 0x200; enters the injector pulse width as a multiplier (code 0x30FD)",
 "Время открытия форсунок (dead time) по напряжению":"Injector opening time (dead time) by voltage",
-"0x142 прибавляется к каждой длительности впрыска (коды 0x050F, 0x2A77, 0x32DF, 0x333B). Мс — при шаге таймера форсунок 4 мкс (кварц 16 МГц, оценка)":"0x142 is added to every injector pulse width (code 0x050F, 0x2A77, 0x32DF, 0x333B). ms assumes a 4 µs injector timer step (16 MHz crystal, estimate)",
+"0x142 прибавляется к каждой длительности впрыска (коды 0x050F, 0x2A77, 0x32DF, 0x333B). Мс — при шаге таймера форсунок 4 мкс (оценка, на плате не измерен)":"0x142 is added to every injector pulse width (code 0x050F, 0x2A77, 0x32DF, 0x333B). ms assumes a 4 µs injector timer step (estimate, not measured on the board)",
 "Переходные режимы TPS":"TPS transients",
 "Добавка по ΔTPS · после ХХ при VSS < 5 км/ч":"ΔTPS enrichment · after idle at VSS < 5 km/h",
 "Две точки ΔTPS → добавка 0x146. Выбор при 0x4950, смещение 0x18E. Первая ветка при 0x117.1 и VSS < 5 имеет приоритет. Первая координата X должна быть больше второй.":"Two ΔTPS points → enrichment 0x146. Selected at 0x4950, offset 0x18E. The first branch with 0x117.1 and VSS < 5 has priority. The first X coordinate must be greater than the second.",
@@ -490,7 +492,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Добавка по ΔTPS · RPM-байт ≥ 102, 11A.3 = 0":"ΔTPS enrichment · RPM byte ≥ 102, 11A.3 = 0",
 "Добавка по ΔTPS · RPM-байт ≥ 102, 11A.3 = 1":"ΔTPS enrichment · RPM byte ≥ 102, 11A.3 = 1",
 "Множитель по ΔTPS · RPM-байт < 138, 2A4 ≤ 2":"ΔTPS multiplier · RPM byte < 138, 2A4 ≤ 2",
-"Две точки ΔTPS → слово. Младший байт результата записывается в 0x182, ненулевой байт умножает топливо на x/256, ноль пропускает умножение. Первая координата X должна быть больше второй.":"Two ΔTPS points → word. The low byte of the result is written to 0x182; a nonzero byte multiplies fuel by x/256, zero skips the multiplication. The first X coordinate must be greater than the second.",
+"Две точки ΔTPS → слово. В 0x182 попадает только младший байт результата, топливо умножается на x/256. Допустимые значения 1…256: 256 — подача без изменений, 128 — половина. Ноль и числа больше 256 нельзя: между точками получится почти нулевая подача. Первая координата X должна быть больше второй.":"Two ΔTPS points → word. Only the low byte of the result goes to 0x182, fuel is multiplied by x/256. Allowed values 1…256: 256 leaves the fuel unchanged, 128 is half. Zero and numbers above 256 are not allowed: between the points the fuel would drop to almost nothing. The first X coordinate must be greater than the second.",
 "Множитель по ΔTPS · RPM-байт < 138, 2A4 > 2":"ΔTPS multiplier · RPM byte < 138, 2A4 > 2",
 "Множитель по ΔTPS · RPM-байт ≥ 138, 2A4 ≤ 2":"ΔTPS multiplier · RPM byte ≥ 138, 2A4 ≤ 2",
 "Множитель по ΔTPS · RPM-байт ≥ 138, 2A4 > 2":"ΔTPS multiplier · RPM byte ≥ 138, 2A4 > 2",
@@ -525,10 +527,10 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Ограничитель оборотов, высокие кул.: второй порог":"Rev limiter, high cam: second threshold",
 "Множитель топлива по ступени кодирующего резистора (АЦП 0x3D4)":"Fuel multiplier by coding resistor step (ADC 0x3D4)",
 "слово → 0x162 (множитель в длительности впрыска); если в 0x7FF0 выставлен бит опции, вместо ступеней используется плавное значение IMA (0x162 = 0x8000, поправка → 0x2B3)":"word → 0x162 (multiplier in injector pulse width); if the option bit is set in 0x7FF0, the smooth IMA value is used instead of the steps (0x162 = 0x8000, correction → 0x2B3)",
-"Добавка к управлению EACV по ступени резистора (АЦП 0x3DD) — АКПП":"EACV control adder by resistor step (ADC 0x3DD), A/T",
-"слова → 0x166/0x164, прибавляются к току клапана ХХ (код 0x4775); пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3 Используется при 0x220.0 = 1 (АКПП).":"words → 0x166/0x164, added to the idle valve current (code 0x4775); pairs are selected by the M/T / A/T bit 0x220.0 and flag 0x21F.3. Used when 0x220.0 = 1 (A/T).",
-"Добавка к управлению EACV по ступени резистора (АЦП 0x3DD) — МКПП":"EACV control adder by resistor step (ADC 0x3DD), M/T",
-"слова → 0x166/0x164, прибавляются к току клапана ХХ (код 0x4775); пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3 Используется при 0x220.0 = 0 (МКПП).":"words → 0x166/0x164, added to the idle valve current (code 0x4775); pairs are selected by the M/T / A/T bit 0x220.0 and flag 0x21F.3. Used when 0x220.0 = 0 (M/T).",
+"Добавка к лямбда-коррекции по ступени резистора RP13/RP14 (АЦП 0x3DD) — АКПП":"Adder to the oxygen sensor correction by the RP13/RP14 resistor step (ADC 0x3DD), A/T",
+"Слова → 0x166/0x164: прибавка к скачку текущей коррекции по лямбда-зонду (код 0x4775). К клапану холостого хода не относится. Пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3. Используется при 0x220.0 = 1 (АКПП).":"Words → 0x166/0x164: adder to the step of the current oxygen sensor correction (code 0x4775). Not related to the idle valve. Pairs are selected by the M/T / A/T bit 0x220.0 and flag 0x21F.3. Used when 0x220.0 = 1 (A/T).",
+"Добавка к лямбда-коррекции по ступени резистора RP13/RP14 (АЦП 0x3DD) — МКПП":"Adder to the oxygen sensor correction by the RP13/RP14 resistor step (ADC 0x3DD), M/T",
+"Слова → 0x166/0x164: прибавка к скачку текущей коррекции по лямбда-зонду (код 0x4775). К клапану холостого хода не относится. Пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3. Используется при 0x220.0 = 0 (МКПП).":"Words → 0x166/0x164: adder to the step of the current oxygen sensor correction (code 0x4775). Not related to the idle valve. Pairs are selected by the M/T / A/T bit 0x220.0 and flag 0x21F.3. Used when 0x220.0 = 0 (M/T).",
 "16-битная величина по ECT → 0x260 — МКПП":"16-bit value by ECT → 0x260, M/T",
 "вероятно, параметры холостого хода/IACV для МКПП/АКПП Используется при 0x220.0 = 0 (МКПП).":"probably idle/IACV parameters for M/T / A/T. Used when 0x220.0 = 0 (M/T).",
 "16-битная величина по ECT → 0x260 — АКПП":"16-bit value by ECT → 0x260, A/T",
@@ -541,7 +543,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Порог 0x295 участвует в определении ХХ и выборе ячейки самообучения O₂.":"Threshold 0x295 is used in idle detection and in selecting the O₂ learning cell.",
 "Порог оборотов для ХХ по ECT · 0x216.2 = 0":"Idle RPM threshold by ECT · 0x216.2 = 0",
 "Холостой ход: целевой период по ECT (после выхода из режима запуска)":"Idle: target period by ECT (after leaving cranking mode)",
-"VCAL 1 по ECT (код 0x147C) → r_idle_target_period 0x286 — период оборота, чем больше, тем ниже обороты. Берётся после выхода из режима запуска (0x216.2 = 1) на холодном моторе (ECT-байт ≥ 0x30) и на горячем с АКПП в передаче (r_ext_in8000.5 = 0). На горячем моторе с МКПП и с АКПП в N/P — фиксированно 0xA77 (~700 об/мин); при нагрузке по ELD (r_cfg.2, ECT-байт < 0x38) — 0x945 (~790) и добавка клапану ХХ 0x200":"VCAL 1 by ECT (code 0x147C) → r_idle_target_period 0x286: revolution period, the larger it is, the lower the RPM. Used after leaving cranking mode (0x216.2 = 1) on a cold engine (ECT byte ≥ 0x30) and on a hot engine with A/T in gear (r_ext_in8000.5 = 0). On a hot engine with M/T and with A/T in N/P it is fixed at 0xA77 (~700 rpm); with ELD load (r_cfg.2, ECT byte < 0x38) 0x945 (~790) and idle valve adder 0x200",
+"VCAL 1 по ECT (код 0x147C) → r_idle_target_period 0x286 — период оборота, чем больше, тем ниже обороты. Берётся после выхода из режима запуска (0x216.2 = 1) на холодном моторе (ECT-байт ≥ 0x30) и на горячем с АКПП в передаче (r_ext_in8000.5 = 0). На горячем моторе с МКПП и с АКПП в N/P таблица не действует: там постоянное значение из кода (0x1474), а при нагрузке по ELD — 0x1487 и добавка клапану ХХ 0x200.":"VCAL 1 by ECT (code 0x147C) → r_idle_target_period 0x286: revolution period, the larger it is, the lower the RPM. Used after leaving cranking mode (0x216.2 = 1) on a cold engine (ECT byte ≥ 0x30) and on a hot engine with A/T in gear (r_ext_in8000.5 = 0). On a hot engine with M/T and with A/T in N/P the table is not used: a constant from the code applies (0x1474), and with ELD load 0x1487 plus idle valve adder 0x200.",
 "Холостой ход: целевой период по ECT (послепусковая фаза)":"Idle: target period by ECT (after-start phase)",
 "VCAL 1 по ECT (код 0x144F) → r_idle_target_period 0x286, пока послепусковая фаза не завершена (0x216.2 = 0). Чем больше период, тем ниже обороты":"VCAL 1 by ECT (code 0x144F) → r_idle_target_period 0x286 until the after-start phase has finished (0x216.2 = 0). The larger the period, the lower the RPM",
 "ПИД ХХ: основной набор коэффициентов (P, I, D)":"Idle PID: main coefficient set (P, I, D)",
@@ -572,10 +574,10 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "VCAL 0 по RPM-байту (код 0x3BB1), умножается на АЦП-канал 6 r_adc6 0xDC (~ FR генератора, D9) → вход табл. 0x55AF":"VCAL 0 by RPM byte (code 0x3BB1), multiplied by ADC channel 6 r_adc6 0xDC (~ alternator FR, D9) → input of table 0x55AF",
 "Клапан ХХ: добавка по нагрузке генератора (от FR × масштаб)":"Idle valve: alternator load adder (from FR × scale)",
 "VCAL 1 (код 0x3BC8), вход — r_adc6 × табл. 0x55A5 (насыщение 0xFF); слово → × табл. 0x559B → фильтр 0x258 → r_eacv_alt 0x284 (+0x600, пока идёт толчок 0x298 после скачка ELD)":"VCAL 1 (code 0x3BC8), input is r_adc6 × table 0x55A5 (saturation 0xFF); word → × table 0x559B → filter 0x258 → r_eacv_alt 0x284 (+0x600 during kick 0x298 after an ELD jump)",
-"Клапан ХХ: множитель добавки A/C по IAT → 0x242":"Idle valve: A/C adder multiplier by IAT → 0x242",
-"VCAL 1 по IAT (код 0x1635) → 0x242. Добавка A/C r_eacv_ac 0x244 = табл. 0x55D0(RPM) × 0x242 при включённом A/C (0x22E.5)":"VCAL 1 by IAT (code 0x1635) → 0x242. A/C adder r_eacv_ac 0x244 = table 0x55D0(RPM) × 0x242 with A/C on (0x22E.5)",
-"Клапан ХХ: добавка при включённом A/C по оборотам":"Idle valve: A/C-on adder by RPM",
-"VCAL 0 по RPM-байту (код 0x3C7C) × множитель 0x242 (табл. 0x55C1 по IAT) → r_eacv_ac 0x244 при 0x22E.5, плюс толчок 0x248; после выключения A/C добавка снимается рампой −0x20 за проход":"VCAL 0 by RPM byte (code 0x3C7C) × multiplier 0x242 (table 0x55C1 by IAT) → r_eacv_ac 0x244 with 0x22E.5, plus kick 0x248; after A/C is switched off, the adder is ramped down by −0x20 per pass",
+"Клапан ХХ: добавка при включённом A/C по IAT → 0x242":"Idle valve: A/C-on adder by IAT → 0x242",
+"VCAL 1 по IAT (код 0x1635) → 0x242. Добавка A/C r_eacv_ac 0x244 = 0x242 × табл. 0x55D0(RPM) / 128 при включённом A/C (0x22E.5)":"VCAL 1 by IAT (code 0x1635) → 0x242. A/C adder r_eacv_ac 0x244 = 0x242 × table 0x55D0(RPM) / 128 with A/C on (0x22E.5)",
+"Клапан ХХ: множитель добавки A/C по оборотам":"Idle valve: A/C adder multiplier by RPM",
+"VCAL 0 по RPM-байту (код 0x3C7C): x/128 × добавка 0x242 (табл. 0x55C1 по IAT) → r_eacv_ac 0x244 при 0x22E.5, плюс толчок 0x248; после выключения A/C добавка снимается рампой −0x20 за проход":"VCAL 0 by RPM byte (code 0x3C7C): x/128 × adder 0x242 (table 0x55C1 by IAT) → r_eacv_ac 0x244 with 0x22E.5, plus kick 0x248; after A/C is switched off, the adder is ramped down by −0x20 per pass",
 "16-битная величина по ECT → 0x23E":"16-bit value by ECT → 0x23E",
 "Клапан ХХ: добавка АКПП «в передаче» по целевому периоду ХХ":"Idle valve: A/T \"in gear\" adder by idle target period",
 "interp_ww по r_idle_target_period 0x286 (код 0x3CEB): при АКПП в передаче (r_ext_in8000.5 = 0) r_eacv_at_gear 0x240 = max(0x23E по ECT, значение)":"interp_ww by r_idle_target_period 0x286 (code 0x3CEB): with A/T in gear (r_ext_in8000.5 = 0) r_eacv_at_gear 0x240 = max(0x23E by ECT, value)",
@@ -589,7 +591,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Клапан ХХ: команда → целевой ток":"Idle valve: command → target current",
 "interp_ww (код 0x41B7): r_eacv_cmd → r_eacv_cur_target 0x26E; точки по 4 байта (x, y — слова, x по убыванию). Целевой ток — вход ПИ-регулятора тока клапана и проверки кода 14. При RPM-байте > 0xE0 без регулирования — 0x2000":"interp_ww (code 0x41B7): r_eacv_cmd → r_eacv_cur_target 0x26E; points of 4 bytes (x, y are words, x descending). The target current is the input of the valve current PI controller and of the code 14 check. At RPM byte > 0xE0, without control: 0x2000",
 "Порог нагрузки для включения VTEC в зависимости от оборотов":"VTEC load threshold vs RPM",
-"выход сравнивается с MAP; ниже ≈4810 об/мин — 255 (не включать), выше ≈5750 — 0 (любая нагрузка). Также нужны: обороты > байт 0xCC/0xCF, скорость > 0, нет ошибок":"output is compared with MAP; below ≈4810 rpm 255 (do not engage), above ≈5750 0 (any load). Also required: RPM > byte 0xCC/0xCF, speed > 0, no faults",
+"выход сравнивается с MAP; ниже ≈4810 об/мин — 255 (не включать), выше ≈5750 — 0 (любая нагрузка). Также нужны: обороты выше байта 0xCF (удержание 0xCC), скорость выше 30 км/ч (удержание 25; байты 0x3595 / 0x3590), нет ошибок":"output is compared with MAP; below ≈4810 rpm 255 (do not engage), above ≈5750 0 (any load). Also required: RPM above byte 0xCF (hold 0xCC), speed above 30 km/h (hold 25; bytes 0x3595 / 0x3590), no faults",
 "16-битная величина по ECT → 0x1B0":"16-bit value by ECT → 0x1B0",
 "TCS: снижение угла в режиме отсечки (низк. кул.)":"TCS: timing retard in cut mode (low cam)",
 "TCS: в режиме отсечки по впрыскам (0x21D.0, уровень запроса 2 и выше); значение − 0x80 → r_ign_tcs 0x2C4, прибавляется к углу (код 0x25AB, 0x26F8): 128 = 0°, меньше — снижение угла на (128 − x)·60/256°. Таблица высоких кулачков на 0x14 дальше таблицы низких. В USDM пусто (0xFF)":"TCS: in injection cut mode (0x21D.0, request level 2 and above); value − 0x80 → r_ign_tcs 0x2C4, added to timing (code 0x25AB, 0x26F8): 128 = 0°, less means timing retard by (128 − x)·60/256°. The high cam table is 0x14 after the low cam table. Empty in USDM (0xFF)",
@@ -632,9 +634,9 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Базовая длительность впрыска: наклон по нагрузке, высокие кулачки":"Base pulse width: slope by load, high cam",
 "Базовая длительность впрыска: смещение (−0x80, ×2), высокие кулачки":"Base pulse width: offset (−0x80, ×2), high cam",
 "Топливо (VE), низкие кулачки, 20×10":"Fuel (VE), low cam, 20×10",
-"результат → 0x193. линейный множитель: длительность впрыска ∝ значению (+10% к байту = +10% топлива), дальше умножается на доп. карту (0x18F), член по MAP (0x154), поправки по IAT/ECT/BARO и складывается со временем открытия форсунки 0x142. Перевод в мс требует частоты таймера и пока не выведен":"result → 0x193. linear multiplier: injector pulse width ∝ value (+10% to the byte = +10% fuel), then multiplied by the auxiliary map (0x18F), the MAP term (0x154), the IAT/ECT/BARO corrections, and added to the injector opening time 0x142. Conversion to ms needs the timer frequency and is not derived yet",
+"Результат → 0x193. Действует только в режиме обогащения: MAP выше порога 0x5267 или TPS выше порога 0x6911 (на платах, где в байте 1 варианта стоит бит 0x20, — только по MAP). Вне этого режима ЭБУ берёт множитель 0x180 (×1,0 на прогретом двигателе), смесь тогда держат базовые таблицы 0x605A…0x6096 и лямбда-зонд. В режиме множитель = floor(значение / 2) / 64, но не выше байта 0x6921 (88 = ×1,375), поэтому рабочий диапазон ячейки 130…176: ниже — ×1,0, выше — тот же ×1,375. Дальше результат умножается на доп. карту (0x18F), член по MAP (0x154), поправки по IAT/ECT/BARO и складывается со временем открытия форсунки 0x142. Перевод в мс требует частоты таймера и пока не выведен":"Result → 0x193. Active only in enrichment mode: MAP above threshold 0x5267 or TPS above threshold 0x6911 (MAP only on boards with bit 0x20 in byte 1 of the variant). Outside this mode the ECU takes multiplier 0x180 (×1.0 on a warm engine), and the base tables 0x605A…0x6096 and the oxygen sensor hold the mixture. In this mode the multiplier = floor(value / 2) / 64, but not above byte 0x6921 (88 = ×1.375), so the working range of a cell is 130…176: below it is ×1.0, above it the same ×1.375. The result is then multiplied by the auxiliary map (0x18F), the MAP term (0x154), the IAT/ECT/BARO corrections, and added to the injector opening time 0x142. Conversion to ms needs the timer frequency and is not derived yet",
 "Топливо (VE), высокие кулачки, 20×10":"Fuel (VE), high cam, 20×10",
-"линейный множитель: длительность впрыска ∝ значению (+10% к байту = +10% топлива), дальше умножается на доп. карту (0x18F), член по MAP (0x154), поправки по IAT/ECT/BARO и складывается со временем открытия форсунки 0x142. Перевод в мс требует частоты таймера и пока не выведен":"linear multiplier: injector pulse width ∝ value (+10% to the byte = +10% fuel), then multiplied by the auxiliary map (0x18F), the MAP term (0x154), the IAT/ECT/BARO corrections, and added to the injector opening time 0x142. Conversion to ms needs the timer frequency and is not derived yet",
+"Действует только в режиме обогащения: MAP выше порога 0x5267 или TPS выше порога 0x6911 (на платах, где в байте 1 варианта стоит бит 0x20, — только по MAP). Вне этого режима ЭБУ берёт множитель 0x180 (×1,0 на прогретом двигателе), смесь тогда держат базовые таблицы 0x605A…0x6096 и лямбда-зонд. В режиме множитель = floor(значение / 2) / 64, но не выше байта 0x6921 (88 = ×1,375), поэтому рабочий диапазон ячейки 130…176: ниже — ×1,0, выше — тот же ×1,375. Дальше результат умножается на доп. карту (0x18F), член по MAP (0x154), поправки по IAT/ECT/BARO и складывается со временем открытия форсунки 0x142. Перевод в мс требует частоты таймера и пока не выведен":"Active only in enrichment mode: MAP above threshold 0x5267 or TPS above threshold 0x6911 (MAP only on boards with bit 0x20 in byte 1 of the variant). Outside this mode the ECU takes multiplier 0x180 (×1.0 on a warm engine), and the base tables 0x605A…0x6096 and the oxygen sensor hold the mixture. In this mode the multiplier = floor(value / 2) / 64, but not above byte 0x6921 (88 = ×1.375), so the working range of a cell is 130…176: below it is ×1.0, above it the same ×1.375. The result is then multiplied by the auxiliary map (0x18F), the MAP term (0x154), the IAT/ECT/BARO corrections, and added to the injector opening time 0x142. Conversion to ms needs the timer frequency and is not derived yet",
 "Множитель топлива EGR, карта низкие кул. (строки 4–14), 11×10 — АКПП":"EGR fuel multiplier, low cam map (rows 4–14), 11×10, A/T",
 "При 118.4 (копия 218.4) основная карта 193 заменена на 128. На строках 4…13 эта карта задаёт множитель 18F, иначе 18F = 128 (×1). Код 12 сам по себе карту топлива не включает. Столбцы ED/C6. АКПП · 120.0 = 1":"With 118.4 (copy 218.4) main map 193 is replaced by 128. On rows 4…13 this map sets multiplier 18F, otherwise 18F = 128 (×1). Code 12 by itself does not enable the fuel map. Columns ED/C6. A/T · 120.0 = 1",
 "Множитель топлива EGR, карта низкие кул. (строки 4–14), 11×10 — МКПП":"EGR fuel multiplier, low cam map (rows 4–14), 11×10, M/T",
@@ -778,6 +780,10 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Добавляет в прошивку стирание кодов неисправностей без снятия питания: N циклов (3–10) «включить — выключить зажигание» подряд без запуска двигателя, при следующем включении коды стираются штатной подпрограммой 0x4C9C":"Adds trouble code clearing without disconnecting power to the ROM: N consecutive ignition on/off cycles (3–10) without starting the engine, and on the next ignition on the codes are cleared by the stock subroutine 0x4C9C",
 "Датлог через эмулятор (почтовый ящик)":"Datalog through the emulator (mailbox)",
 "Добавляет в фоновый цикл ЭБУ короткую подпрограмму: за каждый проход ЭБУ читает из ПЗУ два адреса — номер параметра и его значение. Эмулятор (P13Live, Ostrich 2.0) видит их в трассе, и режим Live показывает и пишет данные без провода к диагностическому разъёму":"Adds a short routine to the ECU background loop: on every pass the ECU reads two ROM addresses, the parameter number and its value. The emulator (P13Live, Ostrich 2.0) sees them in its trace, and Live mode shows and logs the data without a wire to the diagnostic connector",
+"Расширенный диапазон топлива":"Extended fuel range",
+"Поднимает потолок топливных карт с ×1,38 до ×3,98 для наддува и форсунок большей производительности: деление ячейки на 2 убрано из кода, карты пересчитаны, предел 0x6921 = 255":"Raises the ceiling of the fuel maps from ×1.38 to ×3.98 for boost and larger injectors: the division of a cell by 2 is removed from the code, the maps are recalculated, limit 0x6921 = 255",
+"Другие форсунки":"Other injectors",
+"Пересчёт топлива под форсунки другой производительности: общий множитель длительности впрыска в коде 0x48F9 и импульсы при пуске 0x537A":"Rescales fuel for injectors of a different flow rate: the overall pulse width multiplier in code 0x48F9 and the cranking pulses 0x537A",
 "ELD: отключение":"ELD: disable",
 "Работа без датчика электрической нагрузки (ELD): бит 0x04 байта 0x0FF1 сбрасывает бит конфигурации r_cfg.2 — ЭБУ ведёт себя как плата без ELD, ошибка ELD не записывается":"Run without the electrical load detector (ELD): bit 0x04 of byte 0x0FF1 clears configuration bit r_cfg.2, so the ECU behaves like a board without ELD and the ELD fault is not stored",
 "TCS: отключение":"TCS: disable",
@@ -789,13 +795,15 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "разность угла = x·60/256° (0.234°/ед.), без сдвига нуля":"timing difference = x·60/256° (0.234°/unit), no zero offset",
 "угол до ВМТ = (x − z)·60/256° (0.234°/ед.), z = клетка ХХ карты 0x63F8 − 64: с перемычкой SCS ЭБУ ставит значение клеток ХХ, а трамблёр выставляют на 15° (мануал 23-105). Сток P13: z = 21":"timing BTDC = (x − z)·60/256° (0.234°/unit), z = idle cell of map 0x63F8 − 64: with SCS jumped the ECU uses the idle cells and the distributor is set to 15° (manual 23-105). Stock P13: z = 21",
 "мс":"ms",
-"мс = значение × 0.004 (шаг таймера форсунок 4 мкс при кварце 16 МГц — оценка)":"ms = value × 0.004 (injector timer step 4 µs with a 16 MHz crystal, estimated)",
+"мс = значение × 0.004 (шаг таймера форсунок 4 мкс — оценка, на плате не измерен)":"ms = value × 0.004 (injector timer step 4 µs, an estimate not measured on the board)",
 "множитель = x/128 (128 = ×1.00)":"multiplier = x/128 (128 = ×1.00)",
+"множитель = x/64 (64 = ×1.00)":"multiplier = x/64 (64 = ×1.00)",
 "множитель = x/256 (255 ≈ ×1.00)":"multiplier = x/256 (255 ≈ ×1.00)",
 "км/ч":"km/h",
 "значение = скорость в км/ч":"value = speed in km/h",
 "об/мин":"rpm",
-"значение — RPM-байт: 0=500, 64=1000, 128=2000, 192=4000 об/мин, линейно внутри октавы":"value is the RPM byte: 0=500, 64=1000, 128=2000, 192=4000 rpm, linear within an octave",
+"в ROM хранится период: об/мин = 1 875 000 / значение":"the ROM stores the period: rpm = 1,875,000 / value",
+"значение — RPM-байт: 0=500, 64=1000, 128=2000, 192=4000 об/мин, линейно внутри октавы. С 7846 до 10 026 об/мин байт стоит на 254; 255 означает «выше 10 000», то есть практически никогда":"value is the RPM byte: 0=500, 64=1000, 128=2000, 192=4000 rpm, linear within an octave. From 7846 to 10,026 rpm the byte stays at 254; 255 means \"above 10,000\", in practice never",
 "поправка угла = (x − 128)·60/256°: 128 = 0°, меньше — снижение угла":"timing correction = (x − 128)·60/256°: 128 = 0°, lower means timing retard",
 "Лямбда-зонд и самообучение":"O2 sensor and fuel trim learning",
 " км/ч · ":" km/h · ",
@@ -882,15 +890,17 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 " отличается от штатного. Правка этой группы заблокирована.":" differs from stock. Editing of this group is locked.",
 "<table class=\"pts\"><thead><tr><th>ROM</th><th>Параметр</th><th>Значение</th><th>Пересчёт</th><th>Исх.</th>":"<table class=\"pts\"><thead><tr><th>ROM</th><th>Parameter</th><th>Value</th><th>Converted</th><th>Orig.</th>",
 "Есть неприменённые изменения. Перед переходом примените их или отмените ввод.":"There are unapplied changes. Apply them or cancel the input before switching.",
+" об/мин":" rpm",
+" км/ч":" km/h",
+" кПа":" kPa",
+"никогда":"never",
 " ед.":" units",
 " км/ч на 1000 об/мин":" km/h per 1000 rpm",
 " зуб.":" teeth",
 " тиков":" ticks",
 "<button class=\"primary\" type=\"submit\">Применить</button><button type=\"button\">Отменить ввод</button>":"<button class=\"primary\" type=\"submit\">Apply</button><button type=\"button\">Cancel input</button>",
-"никогда":"never",
 "всегда":"always",
 "зависит от 0x216.0":"depends on 0x216.0",
-" об/мин":" rpm",
 "Управление впуском":"Intake control",
 "ICV и IAB · пороги переключения":"ICV and IAB · switching thresholds",
 "ICV · рост оборотов":"ICV · RPM rising",
@@ -940,7 +950,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Возврат множителя за проход":"Multiplier return per pass",
 "Кривая 5310 при VSS ниже":"Curve 5310 when VSS below",
 "Верхняя пара кривых от":"Upper curve pair from",
-"ЭБУ учитывает, насколько резко изменилась позиция дросселя. Для расчёта ΔTPS он делит модуль изменения TPS16 на 64, отбрасывает дробную часть и ограничивает результат числом 255. При повторном нажатии может использоваться предыдущая кривая. В таблицах 0x532E…0x5340 коэффициент делится на 256. При нуле ЭБУ пропускает умножение.":"The ECU takes into account how sharply the throttle position changed. To calculate ΔTPS it divides the absolute change of TPS16 by 64, drops the fractional part and limits the result to 255. On a repeated press the previous curve may be used. In tables 0x532E…0x5340 the coefficient is divided by 256. At zero the ECU skips the multiplication.",
+"ЭБУ учитывает, насколько резко изменилась позиция дросселя. Для расчёта ΔTPS он делит модуль изменения TPS16 на 64, отбрасывает дробную часть и ограничивает результат числом 255. При повторном нажатии может использоваться предыдущая кривая. В таблицах 0x532E…0x5340 коэффициент делится на 256. Младший байт 0 ЭБУ понимает как «без изменений», поэтому допустимы коэффициенты от 1 до 256.":"The ECU takes into account how sharply the throttle position changed. To calculate ΔTPS it divides the absolute change of TPS16 by 64, drops the fractional part and limits the result to 255. On a repeated press the previous curve may be used. In tables 0x532E…0x5340 the coefficient is divided by 256. The ECU takes a low byte of 0 as \"no change\", so coefficients from 1 to 256 are allowed.",
 "Порог множителя должен быть меньше порога сброса.":"Multiplier threshold must be lower than the reset threshold.",
 "Шаги возврата должны быть положительными.":"Return steps must be positive.",
 "TCS · спад добавки после пропуска впрыска":"TCS · enrichment decay after skipped injection",
@@ -957,6 +967,30 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 " После интерполяции масштаб (512 + знаковый байт RAM 184) / 512. Основная часть = floor(0x13E × 0x150 / 512), максимум 65535.":" After interpolation the scale is (512 + signed byte RAM 184) / 512. Main part = floor(0x13E × 0x150 / 512), maximum 65535.",
 " Резерв при 0x232.4 или коде 24, если 0x221.1=1 и RPM-байт ≥13. Выбор по 0x21D.1. PID 27 показывает модуль и в резерве.":" Fallback at 0x232.4 or code 24, if 0x221.1=1 and RPM byte ≥13. Selection by 0x21D.1. PID 27 shows the absolute value in fallback too.",
 " При пуске прибавляется после возможного деления на 4. В обычном режиме входит в общую добавку вне канальных множителей.":" During start it is added after the possible division by 4. In normal mode it is part of the common enrichment, outside the channel multipliers.",
+"Холостой ход тёплого двигателя":"Warm engine idle speed",
+"Обороты без нагрузки":"Speed without load",
+"Обороты при нагрузке на электросеть (ELD)":"Speed with electrical load (ELD)",
+"ELD · нагрузка включена ниже":"ELD · load on below",
+"ELD · нагрузка снята от":"ELD · load off from",
+"Целевые обороты прогретого двигателя (МКПП и АКПП в N или P). Обороты вводятся как период: число = 1 875 000 / об/мин, рядом сразу видны обороты. Чем меньше байт ELD, тем больше ток. Пока двигатель холодный, действуют таблицы оборотов по температуре, с кондиционером — отдельные таблицы. На слишком низких оборотах распредвалы с большим перекрытием работают неровно: проверяйте на машине.":"Target speed of a warm engine (M/T, and A/T in N or P). It is entered as a period: number = 1,875,000 / rpm, the rpm is shown next to it. The lower the ELD byte, the higher the current. While the engine is cold, the speed tables by temperature apply; with A/C on, separate tables do. At too low a speed, camshafts with a large overlap run rough: check on the car.",
+"Обороты холостого хода — от 500 до 1500 об/мин.":"Idle speed must be from 500 to 1500 rpm.",
+"Обороты при нагрузке не должны быть ниже обычных.":"The speed with load must not be lower than the normal one.",
+"Порог включения ELD не должен превышать порог снятия.":"The ELD on threshold must not exceed the off threshold.",
+"VTEC: условия включения":"VTEC: engagement conditions",
+"Скорость · включение выше":"Speed · engage above",
+"Скорость · удержание выше":"Speed · hold above",
+"Обороты · включение при нагрузке выше":"RPM · engage under load above",
+"Обороты · удержание при нагрузке выше":"RPM · hold under load above",
+"Обороты · включение без нагрузки выше":"RPM · engage at any load above",
+"Обороты · удержание без нагрузки выше":"RPM · hold at any load above",
+"VTEC включается, когда скорость выше порога и обороты выше первого порога при достаточной нагрузке (таблица 0x56B6) либо выше второго порога при любой нагрузке. Прогрев и исправность соленоида ЭБУ проверяет отдельно. Для стенда без датчика скорости порог скорости можно поставить 0. Масло: на низких оборотах давления для переключения может не хватить, тогда появится код 22.":"VTEC engages when the speed is above its threshold and the RPM is above the first threshold with enough load (table 0x56B6), or above the second threshold at any load. The ECU checks warm-up and the solenoid separately. For a test bench without a speed sensor the speed threshold can be set to 0. Oil: at low RPM the pressure may be too low to switch, then code 22 appears.",
+"Порог удержания не должен превышать порог включения.":"The hold threshold must not exceed the engage threshold.",
+"Порог «без нагрузки» не должен быть ниже порога «при нагрузке».":"The \"any load\" threshold must not be lower than the \"under load\" one.",
+"Датчик MAP: границы исправного сигнала":"MAP sensor: valid signal limits",
+"Ошибка, если сигнал выше":"Fault if the signal is above",
+"Ошибка, если сигнал ниже":"Fault if the signal is below",
+"За этими границами ЭБУ считает датчик давления неисправным и ставит код 3. На заводе верхняя граница около 110 кПа, поэтому при наддуве появляется код 3. Поднятая граница только убирает ошибку: карты ЭБУ рассчитаны до атмосферного давления, а пересчёт в кПа верен для штатного датчика.":"Outside these limits the ECU considers the pressure sensor faulty and sets code 3. The factory upper limit is about 110 kPa, so code 3 appears under boost. A raised limit only removes the fault: the ECU maps are designed up to atmospheric pressure, and the kPa conversion is valid for the stock sensor.",
+"Нижняя граница должна быть меньше верхней.":"The lower limit must be below the upper one.",
 "первая пара должна быть 11":"first pair must be 11",
 "нечётное число единиц на P0IO.":"odd number of ones on P0IO.",
 "резервный код при 0x232.4":"fallback code at 0x232.4",
@@ -1056,6 +1090,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 " для 24, затем ещё ":" for 24, then another ",
 " при сохранении запроса и свободном 0xF1. Отсчёты 0x2FD и 0x2D9 имеют разную частоту.":" while the request remains and 0xF1 is free. Counts 0x2FD and 0x2D9 run at different rates.",
 "<h2>Расчёт Dwell по узлам таблиц</h2><div class=\"tools\"><label>Обороты <select></select></label><label>Напряжение <select></select></label></div><p class=\"note\"></p>":"<h2>Dwell calculation from table points</h2><div class=\"tools\"><label>RPM <select></select></label><label>Voltage <select></select></label></div><p class=\"note\"></p>",
+"выше 10 000":"above 10,000",
 " В":" V",
 "Расчёт ":"Calculation ",
 " (пределы ":" (limits ",
@@ -1077,6 +1112,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Зажигание, карта EGR (строки 3–13), 11×10 — МКПП":"Ignition, EGR map (rows 3–13), 11×10 — M/T",
 "EGR: целевой подъём клапана — АКПП":"EGR: target valve lift — A/T",
 "EGR: целевой подъём клапана — МКПП":"EGR: target valve lift — M/T",
+". У P0L свои адреса: порог MAP 0x5897, порог дросселя 0x58B7, предел 0x58C7. Дроссель включает карту и при бите 0x20, но только ниже ≈3800…4000 об/мин; выше действует один порог MAP.":". P0L has its own addresses: MAP threshold 0x5897, throttle threshold 0x58B7, limit 0x58C7. The throttle switches the map on even with bit 0x20 set, but only below ≈3800…4000 rpm; above that only the MAP threshold counts.",
 " Ноль угла у P0L: зона ХХ карты неровная (85…97), поэтому z = значение карты в точке тёплого ХХ (750 об/мин, MAP 28 кПа по логу P0L) − 64, сток 29.":" Timing zero on P0L: the idle area of the map is not flat (85…97), so z = map value at the warm idle point (750 rpm, MAP 28 kPa from a P0L log) − 64, stock 29.",
 "У P0L ограничитель включают в «Быстрых настройках»: кроме порогов нужен бит 4 в байте 4 варианта платы, в стоке он снят. ":"On P0L the limiter is turned on in the quick settings: besides the thresholds it needs bit 4 in byte 4 of the board variant, which is clear in stock. ",
 "У P0L задержка отсечки 5 отсчётов, удержание 3. Нужен бит 4 в байте 4 варианта платы, в стоке он снят: см. «Ограничитель скорости» в быстрых настройках. ":"On P0L the cut delay is 5 ticks and the hold is 3. It needs bit 4 in byte 4 of the board variant, clear in stock: see the speed limiter in the quick settings. ",
@@ -1098,6 +1134,8 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "P0L: признак «машина с EGR» — бит 0 байта 4 варианта платы (0x{0} у стокового варианта)":"P0L: the \"EGR fitted\" flag is bit 0 of byte 4 of the board variant (0x{0} in the stock variant)",
 "верхний":"upper",
 "нижний":"lower",
+"Ось нагрузки 0x6050: первая точка должна быть 0, последняя — 255, остальные по возрастанию. Иначе ЭБУ читает за пределами карт":"Load axis 0x6050: the first point must be 0, the last 255, the others rising. Otherwise the ECU reads outside the maps",
+"Множитель при закрытии дросселя 0x{0}: допустимо от 1 до 256. 256 — подача без изменений, 0 и значения больше 256 почти отключают топливо":"Throttle closing multiplier 0x{0}: 1 to 256 is allowed. 256 leaves the fuel unchanged, 0 and values above 256 almost cut the fuel",
 "Нужно число: правка не применена":"A number is required: the edit was not applied",
 "Отменено: ":"Undone: ",
 "Повторено: ":"Redone: ",
@@ -1203,6 +1241,33 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Выключение записывает 255 в порог оборотов 0x2EA4: RPM-байт не бывает больше 255, поэтому проверка скорости не выполняется никогда (так сделано в стоковой USDM). Включение возвращает исходный порог (в JDM 200 ≈ 4500 об/мин). Показания скорости — байт датчика VSS 0xDF, км/ч.":"Disabling writes 255 to RPM threshold 0x2EA4: the RPM byte is never greater than 255, so the speed check never runs (this is how stock USDM does it). Enabling restores the original threshold (in JDM 200 ≈ 4500 rpm). The speed reading is VSS sensor byte 0xDF, km/h.",
 "Ни один из вариантов платы не разрешает ограничение скорости, поэтому байты 0x2EA4/0x2EAC на работу не влияют. Тот же бит управляет и другой функцией (код 0x3061), поэтому редактор его не меняет.":"None of the board variants allows the speed limiter, so bytes 0x2EA4/0x2EAC have no effect. The same bit also controls another function (code 0x3061), so the editor does not change it.",
 "Ограничитель разрешён только для части плат. Сверьте вариант своей платы с таблицей в разделе «Паспорт и расчёты».":"The limiter is allowed only for some boards. Check your board variant against the table in the \"Passport and calculations\" section.",
+"<h1>Расширенный диапазон топлива</h1><div class=\"meta mono\"><span>код 0x2CEB, 0x2D0D</span><span>предел 0x6921</span><span>карты 0x60AA, 0x6172</span><span>~ проверено на интерпретаторе, в машине не проверено</span></div>\n  <div class=\"note\">Заводские топливные карты могут добавить не больше 38 % топлива. Для наддува этого мало. С этой настройкой ячейка карты может увеличить подачу почти в четыре раза, а смесь сразу после включения остаётся прежней или чуть богаче. Одна единица ячейки станет вдвое крупнее, около 1 %.</div><details class=\"techNote\"><summary>Как работает ЭБУ</summary><div class=\"note\">Интерполированное значение карты ЭБУ делит на 2 (0x2D0D, SRLB) и ограничивает байтом 0x6921 = 88, то есть ×1,38 при масштабе 64 = ×1,0. Настройка заменяет деление на NOP, постоянную ×1,0 в 0x2CEB с 0x80 на 0x40, делит все 400 ячеек на 2 с округлением вверх и ставит предел 255. Приём известен по патчам CROME, адреса и действие проверены по коду P13.</div></details>":"<h1>Extended fuel range</h1><div class=\"meta mono\"><span>code 0x2CEB, 0x2D0D</span><span>limit 0x6921</span><span>maps 0x60AA, 0x6172</span><span>~ checked on the interpreter, not in a car</span></div>\n  <div class=\"note\">The factory fuel maps can add no more than 38 % of fuel. That is not enough for boost. With this setting a map cell can raise the fuel almost four times, while the mixture right after switching on stays the same or slightly richer. One cell unit becomes twice as large, about 1 %.</div><details class=\"techNote\"><summary>How the ECU works</summary><div class=\"note\">The ECU divides the interpolated map value by 2 (0x2D0D, SRLB) and limits it by byte 0x6921 = 88, that is ×1.38 at the scale 64 = ×1.0. The setting replaces the division by NOP and the ×1.0 constant at 0x2CEB from 0x80 to 0x40, divides all 400 cells by 2 rounding up, and sets the limit to 255. The method is known from CROME patches; the addresses and the effect are checked against the P13 code.</div></details>",
+"Включён: ячейка 64 — без добавки, {0} и выше — ×{1}.":"On: cell 64 adds nothing, {0} and above give ×{1}.",
+"Выключен: рабочий диапазон ячеек 130–176, выше {0} топливо не растёт.":"Off: the working range of cells is 130–176, above {0} the fuel does not grow.",
+"Код топливных карт изменён иначе. Настройка недоступна.":"The fuel map code is changed in another way. The setting is not available.",
+"<input type=\"checkbox\" id=\"fuelxOn\" {0} {1}> Расширенный диапазон включён":"<input type=\"checkbox\" id=\"fuelxOn\" {0} {1}> Extended range on",
+"В картах есть ячейки больше 96. В заводском диапазоне они дадут меньше топлива, чем сейчас. Вернуть заводской диапазон?":"The maps have cells above 96. In the factory range they will give less fuel than now. Return to the factory range?",
+"топливо: расширенный диапазон":"fuel: extended range",
+"топливо: заводской диапазон":"fuel: factory range",
+"Расширенный диапазон включён, карты пересчитаны":"Extended range is on, the maps are recalculated",
+"Заводской диапазон возвращён":"Factory range restored",
+"Предел 0x6921 меньше 255, поэтому потолок карты ниже возможного. Его меняют на странице «Детонация и топливо».":"Limit 0x6921 is below 255, so the map ceiling is lower than it could be. It is changed on the “Knock and fuel” page.",
+"Предел 0x6921 изменён: {0}. Включение поставит 255, выключение вернёт значение из файла.":"Limit 0x6921 was changed: {0}. Switching on sets 255, switching off puts back the value from the file.",
+"Эта прошивка в начале большой нагрузки вместо деления на 2 умножает карту на таблицу 0x6923/0x6937 (128 = половина). После пересчёта карт топлива стало бы вдвое меньше, поэтому включить расширенный диапазон здесь нельзя.":"At the start of heavy load this ROM multiplies the map by table 0x6923/0x6937 (128 = half) instead of dividing it by 2. With the recalculated maps this would give half the fuel, so the extended range cannot be switched on here.",
+"Карту после включения настраивайте заново по широкополосной лямбде. Топливная карта, вставленная из обычной прошивки, даст вдвое больше топлива. В режиме Live карты этой настройки ждут выключения зажигания вместе с кодом. Нижний предел 0x6922 действует как раньше: примерно через 5 минут непрерывной работы выше 6770 об/мин.":"After switching on, tune the map again with a wideband sensor. A fuel map pasted from an ordinary ROM will give twice the fuel. In Live mode the maps of this setting wait for the ignition to be switched off together with the code. The lower limit 0x6922 acts as before: after about 5 minutes of continuous running above 6770 rpm.",
+"<h1>Другие форсунки</h1><div class=\"meta mono\"><span>код 0x48F9–0x4900</span><span>пуск 0x537A</span><span>~ проверено на интерпретаторе, в машине не проверено</span></div>\n  <div class=\"note\">Если форсунки льют больше или меньше заводских, ЭБУ нужно открывать их на другое время. Укажите старую и новую производительность: редактор пересчитает общий множитель впрыска и импульсы при пуске, карты останутся прежними.</div><details class=\"techNote\"><summary>Как работает ЭБУ</summary><div class=\"note\">Код 0x48F6 умножает длительность впрыска на (512 + поправка)/512, где поправка — знаковый байт 0x184 по перемычкам RP7/RP8. Она действует только при 0x7FF1 = 0 и бите 0 байта 0x7FF0 = 1, в заводских прошивках равна 0. Настройка подставляет вместо этой суммы постоянную 512 × старая / новая. Импульсы при пуске (0x537A) — это отдельная таблица времени, она пересчитывается тем же отношением.</div></details>":"<h1>Other injectors</h1><div class=\"meta mono\"><span>code 0x48F9–0x4900</span><span>cranking 0x537A</span><span>~ checked on the interpreter, not in a car</span></div>\n  <div class=\"note\">If the injectors flow more or less than the factory ones, the ECU has to open them for a different time. Enter the old and the new flow rate: the editor recalculates the overall injection multiplier and the cranking pulses, the maps stay the same.</div><details class=\"techNote\"><summary>How the ECU works</summary><div class=\"note\">Code 0x48F6 multiplies the pulse width by (512 + correction)/512, where the correction is the signed byte 0x184 set by jumpers RP7/RP8. It works only with 0x7FF1 = 0 and bit 0 of byte 0x7FF0 = 1, and is 0 in factory ROMs. The setting puts the constant 512 × old / new in place of this sum. The cranking pulses (0x537A) are a separate time table and are rescaled by the same ratio.</div></details>",
+"Код 0x48F6 изменён иначе. Настройка недоступна.":"Code 0x48F6 is changed in another way. The setting is not available.",
+"Заводской код: форсунки не менялись.":"Factory code: the injectors were not changed.",
+"Множитель впрыска ×{0} — форсунки в {1} раза от заводских.":"Injection multiplier ×{0}: injectors are {1} times the factory ones.",
+"<div style=\"display:flex;gap:10px;align-items:center;flex-wrap:wrap\"><label>Старые, см³/мин <input id=\"injOld\" type=\"number\" min=\"50\" max=\"3000\" step=\"1\" value=\"345\" style=\"width:6em\"></label>\n    <label>Новые, см³/мин <input id=\"injNew\" type=\"number\" min=\"50\" max=\"3000\" step=\"1\" value=\"{0}\" style=\"width:6em\"></label></div>\n    <label class=\"toggle\" style=\"margin-top:8px\"><input type=\"checkbox\" id=\"injCrank\" checked> Пересчитать импульсы при пуске</label>\n    <p><button class=\"btn small\" id=\"injSet\">Пересчитать</button> <button class=\"btn small\" id=\"injBack\" {1}>Вернуть заводской код</button></p>":"<div style=\"display:flex;gap:10px;align-items:center;flex-wrap:wrap\"><label>Old, cc/min <input id=\"injOld\" type=\"number\" min=\"50\" max=\"3000\" step=\"1\" value=\"345\" style=\"width:6em\"></label>\n    <label>New, cc/min <input id=\"injNew\" type=\"number\" min=\"50\" max=\"3000\" step=\"1\" value=\"{0}\" style=\"width:6em\"></label></div>\n    <label class=\"toggle\" style=\"margin-top:8px\"><input type=\"checkbox\" id=\"injCrank\" checked> Rescale the cranking pulses</label>\n    <p><button class=\"btn small\" id=\"injSet\">Recalculate</button> <button class=\"btn small\" id=\"injBack\" {1}>Restore the factory code</button></p>",
+"Укажите производительность форсунок, от 50 см³/мин":"Enter the injector flow rate, from 50 cc/min",
+"Форсунки могут быть больше заводских не более чем в 4 раза или меньше не более чем на 20 %":"The injectors can be at most 4 times larger or 20 % smaller than the factory ones",
+"форсунки {0} → {1} см³/мин":"injectors {0} → {1} cc/min",
+"Впрыск пересчитан: ×{0}":"Injection rescaled: ×{0}",
+"Уже так и есть":"Already set",
+"форсунки: заводской код":"injectors: factory code",
+"Заводской код впрыска возвращён":"Factory injection code restored",
+"Производительность берите при одном и том же давлении топлива. Не пересчитываются: время открытия форсунки по напряжению (таблица 0x52FB), добавки при резком открытии дросселя и при возобновлении впрыска. Поправка перемычек RP1/RP2 (до +5 %) действует как раньше. Первый пуск — с широкополосной лямбдой.":"Take both flow rates at the same fuel pressure. Not rescaled: the injector opening time by voltage (table 0x52FB), the additions on quick throttle opening and when injection resumes. The correction of jumpers RP1/RP2 (up to +5 %) keeps working as before. Do the first start with a wideband sensor.",
 "<h1>Проверка контрольной суммы (CRC)</h1><div class=\"meta mono\"><span>патч кода 0x09DB, 0x0D22</span><span>флаг 0x7FF1</span><span>✔ подтверждено кодом</span></div>\n  <div class=\"note\">ЭБУ проверяет контрольную сумму при запуске и во время работы. Этот переключатель управляет обеими проверками. Исправление суммы при скачивании настраивается отдельно.</div><details class=\"techNote\"><summary>Как работает ЭБУ</summary><div class=\"note\">ЭБУ требует, чтобы сумма всех байт ROM была равна 0, и проверяет это в двух местах: при старте после потери питания (0x09DB — отключали АКБ, разъём, меняли чип) и периодически во время работы (0x0D22). При ошибке он перезапускается с кодом 4B. Распространённый патч 03 36 0D 00 в 0x0D22 убирает только вторую проверку — после отключения АКБ такая прошивка с неверной суммой не запустится.</div></details>":"<h1>Checksum check (CRC)</h1><div class=\"meta mono\"><span>code patch 0x09DB, 0x0D22</span><span>flag 0x7FF1</span><span>✔ confirmed in code</span></div>\n  <div class=\"note\">The ECU checks the checksum at startup and during operation. This switch controls both checks. Checksum fixing on download is configured separately.</div><details class=\"techNote\"><summary>How the ECU works</summary><div class=\"note\">The ECU requires the sum of all ROM bytes to be 0 and checks this in two places: at startup after a power loss (0x09DB: battery disconnected, connector unplugged, chip replaced) and periodically during operation (0x0D22). On failure it restarts with code 4B. The common patch 03 36 0D 00 at 0x0D22 removes only the second check; after a battery disconnect such a ROM with a wrong checksum will not start.</div></details>",
 "Загрузите прошивку, чтобы включить или отключить проверку.":"Load a ROM to enable or disable the check.",
 "выключена флагом 0x7FF1 = 0":"disabled by flag 0x7FF1 = 0",
@@ -1328,6 +1393,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Маски лампы CEL — как в стоке":"CEL light masks restored to stock",
 "0x1E6A: L A,0x210 / AND A,#FBFDh / JNE → 0x1E78; L A,0x212 / AND A,#14F1h / JEQ 0x1E7B; 0x1E78: SB 0x233.6. Внутренний код c — бит c − 1: коды 1–16 — в слове 0x1E6D, 17–32 — в слове 0x1E74. Байты одинаковы во всех изученных прошивках P13.":"0x1E6A: L A,0x210 / AND A,#FBFDh / JNE → 0x1E78; L A,0x212 / AND A,#14F1h / JEQ 0x1E7B; 0x1E78: SB 0x233.6. Internal code c is bit c − 1: codes 1–16 are in word 0x1E6D, 17–32 in word 0x1E74. The bytes are the same in all studied P13 ROMs.",
 "Снимая код с лампы, вы перестаёте видеть неисправность во время езды — проверяйте память кодов на сервисном разъёме. Можно и наоборот: добавить на лампу, например, код 20, если ELD установлен. На работу двигателя маски не влияют. В машине не проверялось.":"When you remove a code from the light, you no longer see that fault while driving, so check the code memory on the service connector. The reverse also works: add, for example, code 20 to the light if ELD is installed. The masks do not affect engine operation. Not tested in a car.",
+"Если лампа горит, а кода в памяти нет, причина может быть в самом блоке. Второй микроконтроллер платы посылает на вход P3IO.5 импульсы около 433 Гц. Когда они пропадают примерно на 0,35 с, ЭБУ ставит флаг 0x233.7 и зажигает лампу без кода. Частота — по измерению AwonSawsay, остальное — по коду.":"If the lamp is on but no code is stored, the cause may be in the unit itself. The second microcontroller on the board sends pulses of about 433 Hz to input P3IO.5. When they are lost for about 0.35 s, the ECU sets flag 0x233.7 and lights the lamp without a code. The frequency is measured by AwonSawsay, the rest is from the code.",
 "<h1>EGR: отключение</h1><div class=\"note\">Клапан EGR возвращает часть выхлопных газов во впуск. В прошивке P0L есть штатный признак «машина без EGR». С ним ЭБУ держит клапан закрытым, не опрашивает датчик подъёма, не ставит код 12 и берёт топливо и угол только из основных карт.</div>":"<h1>EGR: turn off</h1><div class=\"note\">The EGR valve returns part of the exhaust gas to the intake. The P0L firmware has a stock \"car without EGR\" flag. With it the ECU keeps the valve closed, does not read the lift sensor, does not set code 12 and takes fuel and advance only from the main maps.</div>",
 "Загрузите прошивку, чтобы отключить или вернуть EGR.":"Load a ROM to disable or restore EGR.",
 "Код EGR отличается от штатного P0L. Правка заблокирована.":"The EGR code differs from the stock P0L code. Editing is locked.",
@@ -1361,11 +1427,12 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Эта прошивка не использует VTEC. Значения таблицы видны для сравнения, но на работу двигателя не влияют. Поэтому 3D-график скрыт.":"This ROM does not use VTEC. The table values are shown for comparison but do not affect engine operation. That is why the 3D graph is hidden.",
 "Выберите обороты по строке и нагрузку по столбцу. В ячейке указан базовый угол до поправок. Под заголовком можно посмотреть, как меняется угол при разных поправках.":"Pick RPM by row and load by column. The cell holds the base timing before corrections. Below the title you can see how the timing changes with different corrections.",
 "В рабочем диапазоне EGR эта карта может заменить основную. Раскройте «Переключение карт EGR», чтобы проверить условия и сравнить углы. Последняя строка нужна для расчёта между соседними точками.":"In the EGR operating range this map can replace the main one. Expand \"EGR map switching\" to check the conditions and compare timing. The last row is used for interpolation between neighboring points.",
-"Эти значения определяют подачу топлива при разных оборотах и нагрузке. При прочих равных увеличение значения на 10 % увеличивает эту часть подачи на 10 %. Полная длительность впрыска зависит и от других поправок.":"These values set fuel delivery at different RPM and load. All else being equal, increasing a value by 10 % increases this part of the fuel delivery by 10 %. The total injector pulse width also depends on other corrections.",
+"Карта задаёт обогащение под нагрузкой. ЭБУ использует её, только когда нагрузка (или дроссель) выше порога; в остальное время он держит смесь по лямбда-зонду, и правка ячеек там ничего не меняет. Внутри рабочего диапазона прибавка 10 % к значению даёт около 10 % топлива. Диапазон и порог указаны под таблицей.":"The map sets the enrichment under load. The ECU uses it only when the load (or the throttle) is above a threshold; the rest of the time it holds the mixture by the oxygen sensor, and editing cells there changes nothing. Within the working range, adding 10 % to a value gives about 10 % more fuel. The range and the threshold are shown below the table.",
 "При активной коррекции EGR ЭБУ подставляет 128 вместо значения основной карты и берёт множитель из этой таблицы. В исходных единицах 128 означает 100 %. Одна только ошибка 12 эту карту не включает.":"With EGR correction active, the ECU substitutes 128 for the main map value and takes the multiplier from this table. In raw units 128 means 100 %. Code 12 alone does not enable this map.",
 "Здесь задан желаемый подъём клапана EGR при разных оборотах и нагрузке. Фактическое положение ЭБУ проверяет по датчику.":"This sets the desired EGR valve lift at different RPM and load. The ECU checks the actual position with the sensor.",
 "Эта ось задаёт обороты для строк сразу нескольких карт. При изменении точки значения в строках останутся прежними, но будут применяться на других оборотах.":"This axis sets the RPM for the rows of several maps at once. If you change a point, the values in the rows stay the same but apply at a different RPM.",
-"Точки этой оси задают нагрузку для столбцов карт. Расположите их от меньшей нагрузки к большей. Изменение оси затронет сразу несколько карт.":"The points of this axis set the load for the map columns. Arrange them from lower to higher load. Changing the axis affects several maps at once.",
+"Точки этой оси задают нагрузку для столбцов карт. Первая точка должна остаться 0, последняя — 255, между ними значения растут: ЭБУ ищет столбец без проверки конца оси. Изменение оси затронет сразу несколько карт.":"The points of this axis set the load for the map columns. The first point must stay 0 and the last 255, with rising values between them: the ECU looks for the column without checking the end of the axis. Changing the axis affects several maps at once.",
+"При закрытии дросселя ЭБУ на короткое время уменьшает подачу. 256 — подача без изменений, 128 — половина. Допустимо от 1 до 256, другие значения редактор не запишет.":"When the throttle closes, the ECU reduces fuel for a short time. 256 leaves the fuel unchanged, 128 is half. 1 to 256 is allowed, the editor will not write other values.",
 "Три числа задают реакцию регулятора холостого хода. Первое отвечает за отклонение от цели, второе за накопленную ошибку, третье за изменение оборотов. Сравните наборы в разделе «Паспорт и расчёты» → «Холостой ход».":"Three numbers set the idle controller response. The first acts on the deviation from target, the second on the accumulated error, the third on the RPM change. Compare the sets in \"Passport and calculations\" → \"Idle\".",
 "Если на холостом ходу обороты выше цели, ЭБУ делает искру позже, чтобы их снизить. По горизонтали указана разница периодов вращения, а не разница в об/мин.":"If idle RPM is above target, the ECU retards the spark to bring it down. The horizontal axis shows the difference in rotation periods, not the difference in rpm.",
 "Если на холостом ходу обороты ниже цели, ЭБУ делает искру раньше, чтобы их поднять. По горизонтали указана разница периодов вращения.":"If idle RPM is below target, the ECU advances the spark to raise it. The horizontal axis shows the difference in rotation periods.",
@@ -1434,11 +1501,27 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Применён минимум":"Minimum applied",
 "Предел 255":"Limit 255",
 "За пределами диапазона":"Out of range",
+"Код расчёта топлива изменён, пояснение ниже может не подходить. ":"The fuel calculation code is changed, the explanation below may not apply. ",
+"Когда работает карта: MAP-байт выше порога {0} (кривая по оборотам)":"The map is in use when the MAP byte is above {0} (curve by RPM)",
+" или TPS выше порога {0}":" or TPS is above {0}",
+" (дроссель — только ниже ≈3800…4000 об/мин)":" (throttle only below ≈3800…4000 rpm)",
+". На платах с битом 0x20 в варианте (в этом файле такие есть) одного открытия дросселя мало":". On boards with variant bit 0x20 (this file has such variants) opening the throttle alone is not enough",
+" и при широко открытом дросселе":" and at wide open throttle",
+"Бледные ячейки лежат на пороге MAP или ниже него: они влияют только через соседние{0}. ":"Pale cells lie at or below the MAP threshold: they act only through their neighbours{0}. ",
+"Рабочий диапазон ячейки {0}…{1} (×{2}…×{3}); меньше — как ×1,000, больше — тот же ×{3}. Подчёркнуты ячейки вне диапазона. ":"The working range of a cell is {0}…{1} (×{2}…×{3}); lower values act as ×1.000, higher ones as the same ×{3}. Cells outside the range are underlined. ",
+"ЭБУ делит значение на 2, поэтому соседние чётное и нечётное дают одно и то же. ":"The ECU divides the value by 2, so neighbouring even and odd values give the same result. ",
+"Включён расширенный диапазон: ×1,0 — это 64. ":"The extended range is on: ×1.0 is 64. ",
+"В начале большой нагрузки вместо деления на 2 работает таблица строк {0}: на высоких оборотах подача меньше, до ×{1} от обычной, и там действуют ячейки до {2}. ":"At the start of a heavy load the row table {0} works instead of the division by 2: at high rpm the fuel is lower, down to ×{1} of the usual, and cells up to {2} have an effect there. ",
+"Числа верны для прогретого двигателя.":"The numbers are valid for a warm engine.",
 "Выделение: клик, Shift+клик или протяжка. Ввод числа — сразу в ячейку, Enter — записать. +/− меняют на 1 сырую единицу, Ctrl+C / Ctrl+V — копирование в Excel и обратно.":"Selection: click, Shift+click or drag. Typing a number goes straight into the cell, Enter writes it. +/− change by 1 raw unit, Ctrl+C / Ctrl+V copy to Excel and back.",
 "<th title=\"0x6050: сырое {0}\">{1}%</th>":"<th title=\"0x6050: raw {0}\">{1}%</th>",
 "<thead><tr><th>об/мин \\ нагрузка</th>{0}</tr></thead><tbody>":"<thead><tr><th>rpm \\ load</th>{0}</tr></thead><tbody>",
 "0x{0} · сырое {1} · было {2}":"0x{0} · raw {1} · was {2}",
 " · эталон {0}":" · reference {0}",
+" · множитель ×{0}":" · multiplier ×{0}",
+" (в начале большой нагрузки ×{0})":" (at the start of a heavy load ×{0})",
+" (вне рабочего диапазона)":" (outside the working range)",
+" · ниже порога MAP {0}":" · below the MAP threshold {0}",
 "Значение ячейки":"Cell value",
 "{0}: ячейка":"{0}: cell",
 "Скопировано в буфер обмена":"Copied to clipboard",
@@ -1449,7 +1532,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "ось низких кулачков 0x6000":"low cam axis 0x6000",
 "ось 0x6000":"axis 0x6000",
 "Показаны сырые байты.":"Raw bytes shown.",
-"Значения — сырые байты; топливо линейно: +10% к байту = +10% длительности впрыска.":"Values are raw bytes; fuel is linear: +10% to a byte = +10% injector pulse width.",
+"Значения — сырые байты.":"Values are raw bytes.",
 "<span class=\"mono\">{0}</span><span class=\"ramp\" style=\"background:linear-gradient(90deg,{1})\"></span><span class=\"mono\">{2}</span>\n  <span>· строки — обороты ({3}), столбцы — ось нагрузки 0x6050 в % от полной шкалы (растёт с MAP, 100% ≈ полный газ). {4}</span>":"<span class=\"mono\">{0}</span><span class=\"ramp\" style=\"background:linear-gradient(90deg,{1})\"></span><span class=\"mono\">{2}</span>\n  <span>· rows: RPM ({3}), columns: load axis 0x6050 in % of full scale (rises with MAP, 100% ≈ wide open throttle). {4}</span>",
 "<header><b>3D</b><button type=\"button\" class=\"btn small\">Исходный вид</button><button type=\"button\" class=\"btn small\">Скрыть</button></header>\n    <canvas tabindex=\"0\" role=\"img\"></canvas>\n    <div class=\"hint\">Потяните мышью, чтобы повернуть карту. Колесо меняет масштаб. Щелчок выбирает ячейку, двойной щелчок возвращает исходный вид. С клавиатуры используйте стрелки и +/−.</div>":"<header><b>3D</b><button type=\"button\" class=\"btn small\">Reset view</button><button type=\"button\" class=\"btn small\">Hide</button></header>\n    <canvas tabindex=\"0\" role=\"img\"></canvas>\n    <div class=\"hint\">Drag with the mouse to rotate the map. The wheel zooms. A click selects a cell, a double-click resets the view. On the keyboard use the arrow keys and +/−.</div>",
 "Поверхность таблицы 0x{0}: строки — обороты, столбцы — нагрузка, высота — значение":"Surface of table 0x{0}: rows are RPM, columns are load, height is the value",
@@ -1463,6 +1546,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "сырое":"raw",
 "нагрузка":"load",
 "{0} об/мин · {1}% · {2}{3}{4}":"{0} rpm · {1}% · {2}{3}{4}",
+"255 (выше 10 000 об/мин)":"255 (above 10,000 rpm)",
 "{0} ({1} об/мин)":"{0} ({1} rpm)",
 "{0} (≈{1} кПа)":"{0} (≈{1} kPa)",
 "{0} (≈{1} В)":"{0} (≈{1} V)",
@@ -1505,6 +1589,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Пока ничего не изменено.":"Nothing changed yet.",
 "Сбросить эту таблицу":"Reset this table",
 "{0}: сброс":"{0}: reset",
+"Эти байты меняет быстрая настройка «{0}». Сбросьте её на её странице.":"These bytes belong to the quick setting “{0}”. Reset it on its own page.",
 "В этой таблице нет изменений":"No changes in this table",
 "<h2>Контрольная сумма</h2>":"<h2>Checksum</h2>",
 "(должна быть 00)":"(should be 00)",
@@ -1525,9 +1610,32 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Ось RPM ":"RPM axis ",
 " · нужны убывающие ненулевые периоды":" · needs decreasing non-zero periods",
 "Ось нагрузки должна возрастать":"Load axis must increase",
+"Ось нагрузки должна начинаться с 0 и заканчиваться 255: иначе ЭБУ читает за пределами карт":"The load axis must start at 0 and end at 255: otherwise the ECU reads outside the maps",
+"Множитель при закрытии дросселя {0}: допустимо 1…256":"Throttle closing multiplier {0}: 1…256 is allowed",
 " · верхний порог должен быть больше нижнего":" · upper threshold must be greater than lower",
 " · проверьте порядок изменённых точек X":" · check the order of the changed X points",
 "Изменена неактивная таблица без VTEC · ":"Inactive table changed (no VTEC) · ",
+"Область заполнена: файл сохраняла другая программа (так делает CROME). Проверьте, что именно она меняла":"The area is filled: the file was saved by another program (CROME does this). Check what exactly it changed",
+"Вектор прерывания последовательного порта указывает на 0x{0} вместо 0x0043: в файл встроен чужой датлог":"The serial port interrupt vector points to 0x{0} instead of 0x0043: third-party datalogging is built into the file",
+"Отключена проверка зависания программы: при сбое ЭБУ не перезапустится сам":"The program hang check is disabled: after a failure the ECU will not restart by itself",
+"только нечётный (5 В)":"only the odd one (5 V)",
+"только чётный (0 В)":"only the even one (0 V)",
+"оба одинаковые (2,5 В)":"both, equal (2.5 V)",
+"оба, 1,25 В":"both, 1.25 V",
+"оба, 3,75 В":"both, 3.75 V",
+"Вариант {0} задан в файле (0x7FF1 = 0), перемычки не действуют.":"Variant {0} is set in the file (0x7FF1 = 0), the jumpers have no effect.",
+"Индекс {0}: такого варианта в файле нет. ЭБУ не запустится, код сброса 0x56.":"Index {0}: the file has no such variant. The ECU will not start, reset code 0x56.",
+"Индекс {0} → вариант {1} ({2}). Прошивка подходит к плате.":"Index {0} → variant {1} ({2}). The ROM fits the board.",
+"поправка топлива до +5 % (0x5413)":"fuel correction up to +5 % (0x5413)",
+"поправка зажигания при нагрузке, знак задаёт J7":"ignition correction under load, the sign is set by J7",
+"добавка топлива 0x18B":"fuel adder 0x18B",
+"цель EGR (0x6A46)":"EGR target (0x6A46)",
+"RP11 — АКПП, RP12 — МКПП":"RP11 is A/T, RP12 is M/T",
+"добавка к лямбда-коррекции":"adder to the oxygen sensor correction",
+"вариант платы, строка таблицы 0x6D56":"board variant, row of table 0x6D56",
+"вариант платы, столбец таблицы 0x6D56":"board variant, column of table 0x6D56",
+"протокол порта: J8 — штатный":"port protocol: J8 is the factory one",
+"<h3>Перемычки на плате</h3><p>Резистор с нечётным номером подтягивает вход к 5 В, с чётным — к земле. Посмотрите, что впаяно на вашей плате, и проверьте, подойдёт ли к ней этот файл.</p>\n    <p style=\"display:flex;gap:12px;flex-wrap:wrap\"><label>RP15 / RP16 <select id=\"rpRow\">{0}</select></label><label>RP17 / RP18 <select id=\"rpCol\">{1}</select></label></p>\n    <p id=\"rpOut\" role=\"status\"><b>{2}</b></p>\n    <details class=\"techNote\"><summary>Все перемычки</summary><div class=\"scroll\"><table class=\"pts\"><thead><tr><th>Перемычки</th><th>АЦП</th><th>Что задают</th></tr></thead><tbody>{3}</tbody></table></div>\n    <p class=\"note\">Назначение ячеек проверено по коду, соответствие резисторов — по записям AwonSawsay и фотографиям плат, без прозвонки.</p></details>":"<h3>Jumpers on the board</h3><p>A resistor with an odd number pulls the input to 5 V, with an even number to ground. Look at what is soldered on your board and check whether this file fits it.</p>\n    <p style=\"display:flex;gap:12px;flex-wrap:wrap\"><label>RP15 / RP16 <select id=\"rpRow\">{0}</select></label><label>RP17 / RP18 <select id=\"rpCol\">{1}</select></label></p>\n    <p id=\"rpOut\" role=\"status\"><b>{2}</b></p>\n    <details class=\"techNote\"><summary>All jumpers</summary><div class=\"scroll\"><table class=\"pts\"><thead><tr><th>Jumpers</th><th>ADC</th><th>What they set</th></tr></thead><tbody>{3}</tbody></table></div>\n    <p class=\"note\">The purpose of the cells is checked against the code; the resistor numbers are from AwonSawsay's notes and board photos, not traced with a meter.</p></details>",
 "Да":"Yes",
 "Нет":"No",
 "Модель ЭБУ":"ECU model",
@@ -1636,7 +1744,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "MAP · до подтверждения сохраняется прошлое давление.":"MAP · the previous pressure is held until confirmation.",
 "MAP · по TPS получаем ":"MAP · derived from TPS: ",
 "неизвестное значение":"unknown value",
-". Для оси нагрузки берётся BARO, разрежение заменено на 160.":". BARO is used for the load axis, vacuum replaced with 160.",
+". По нему считаются топливо и базовая длительность впрыска. Столбец карт зажигания берётся по BARO, разрежение заменено на 160.":". Fuel and the base pulse width are calculated from it. The ignition map column uses BARO, vacuum is replaced with 160.",
 "BARO · подставлено ":"BARO · substituted ",
 ", разрежение заменено на 160.":", vacuum replaced with 160.",
 "IAT · около ":"IAT · about ",
@@ -1853,7 +1961,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Пороги загрузки таймера обнулены.":"Timer load thresholds are zeroed.",
 "вкл":"on",
 "выкл":"off",
-"<details><summary>Бензонасос · {0} / FAN H · {1} / 2D1 · {2} → {3}</summary>\n      <p>При обычном включении питания 2EF получает {4}. Реле насоса включается при ненулевом таймере, сигнале стартера или вращении. {5} При текущем коде таймер 2D1 обнуляется. Показаны логические команды ЭБУ.</p></details>":"<details><summary>Fuel pump · {0} / FAN H · {1} / 2D1 · {2} → {3}</summary>\n      <p>At normal power-on, 2EF gets {4}. The pump relay turns on with a nonzero timer, a starter signal or rotation. {5} With a current code, timer 2D1 is zeroed. Logical ECU commands are shown.</p></details>",
+"<details><summary>Бензонасос · {0} / Выход 0x225.6 · {1} / 2D1 · {2} → {3}</summary>\n      <p>При обычном включении питания 2EF получает {4}. Реле насоса включается при ненулевом таймере, сигнале стартера или вращении. {5} При текущем коде таймер 2D1 обнуляется. Показаны логические команды ЭБУ.</p></details>":"<details><summary>Fuel pump · {0} / Output 0x225.6 · {1} / 2D1 · {2} → {3}</summary>\n      <p>At normal power-on, 2EF gets {4}. The pump relay turns on with a nonzero timer, a starter signal or rotation. {5} With a current code, timer 2D1 is zeroed. Logical ECU commands are shown.</p></details>",
 "База":"Base",
 "K периода":"Period K",
 "После ×K":"After ×K",
@@ -1865,6 +1973,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "ОЖ":"Coolant",
 "ECT в расчёте":"ECT in calculation",
 "Прямая запись":"Direct write",
+"Выход 0x225.6":"Output 0x225.6",
 "Обогащение, шагов":"Enrichment, steps",
 "начальное слово ":"initial word ",
 ", три стадии спада ":", three decay stages ",
@@ -2087,7 +2196,6 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Двигатель остановился · фронтов CKP {0}":"Engine stopped · CKP edges {0}",
 "{0} → {1} об/мин · фронтов CKP: {2} · фаза сохранена · впрыск {3} · искра {4}":"{0} → {1} rpm · CKP edges: {2} · phase held · injections {3} · sparks {4}",
 "Разгон ROM завершился без устойчивой фазы.":"The ROM run-up ended without a stable phase.",
-" км/ч":" km/h",
 " · ROM видит MAP {0}, ECT {1}, TPS {2} · средний импульс {3} тиков · 0098/0099 = {4}":" · ROM sees MAP {0}, ECT {1}, TPS {2} · mean pulse {3} ticks · 0098/0099 = {4}",
 "замкнут":"closed",
 "разомкнут":"open",
@@ -2341,6 +2449,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "<div class=\"dtc\"><h3>Прогон кода P0L</h3>\n    <p>Редактор выполняет код из открытого файла вместе с вашими правками: самопроверку, запуск и холостой ход. Процессор и датчики смоделированы. Мотор взят из стенда P13 (H22A, 2,2 л), поэтому обороты и смесь оценочные. Прогон показывает, что код запускается и не ставит лишних кодов. Пригодность настроек для мотора он не доказывает.</p>\n    <div class=\"sparkFields\"><label>Датчики<select id=\"p0lFault\">{0}</select></label>\n      <label>Охлаждающая жидкость, °C<input type=\"number\" id=\"p0lEct\" min=\"-30\" max=\"110\" step=\"1\" required value=\"88\"></label>\n      <label>Воздух, °C<input type=\"number\" id=\"p0lIat\" min=\"-30\" max=\"60\" step=\"1\" required value=\"25\"></label></div>\n    <div class=\"dtcActions\"><button class=\"btn primary\" id=\"p0lGo\">Запустить мотор</button>\n      <button class=\"btn\" id=\"p0lCcl\">Проверить сброс кодов</button></div>\n    <p class=\"sparkHint\">Почтовый ящик: {1}. Сброс кодов циклами зажигания: {2}. Во время расчёта страница на несколько секунд перестаёт отвечать.</p>\n    <div id=\"p0lOut\" role=\"status\" aria-live=\"polite\"></div></div>":"<div class=\"dtc\"><h3>P0L code run</h3>\n    <p>The editor runs the code of the open file with your edits: self-test, start and idle. The processor and sensors are modelled. The engine comes from the P13 bench (H22A, 2.2 l), so the rpm and mixture are estimates. The run shows that the code starts and sets no unwanted codes. It does not prove that the settings suit the engine.</p>\n    <div class=\"sparkFields\"><label>Sensors<select id=\"p0lFault\">{0}</select></label>\n      <label>Coolant, °C<input type=\"number\" id=\"p0lEct\" min=\"-30\" max=\"110\" step=\"1\" required value=\"88\"></label>\n      <label>Intake air, °C<input type=\"number\" id=\"p0lIat\" min=\"-30\" max=\"60\" step=\"1\" required value=\"25\"></label></div>\n    <div class=\"dtcActions\"><button class=\"btn primary\" id=\"p0lGo\">Start the engine</button>\n      <button class=\"btn\" id=\"p0lCcl\">Check the code clear</button></div>\n    <p class=\"sparkHint\">Mailbox: {1}. Code clear by ignition cycles: {2}. The page does not respond for a few seconds during the calculation.</p>\n    <div id=\"p0lOut\" role=\"status\" aria-live=\"polite\"></div></div>",
 "Сначала включите «Сброс кодов циклами зажигания» в быстрых настройках":"First turn on the code clear by ignition cycles in the quick settings",
 "Считаю…":"Calculating…",
+"Код G10 ждёт разрешения запуска на входе P0IO.1 и до него не включает зажигание и впрыск. Ожидание включено байтами 0x7FF1 = 0 и 0x7FF3 (бит 2 = 1). Модель этот сигнал не подаёт, поэтому прогон с мотором для такого файла невозможен.":"The G10 code waits for a start permission on input P0IO.1 and keeps ignition and injection off until then. The wait is enabled by 0x7FF1 = 0 and 0x7FF3 (bit 2 = 1). The model does not give this signal, so the engine run is not possible for this file.",
 "ЭБУ остановился при самопроверке, код {0}.":"The ECU stopped during the self-test, code {0}.",
 "Сумма байтов файла не равна нулю.":"The byte sum of the file is not zero.",
 "В файле нет варианта платы для такой кодировки.":"The file has no board variant for this coding.",
@@ -2439,7 +2548,8 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "сохранений во флешь: {0}":"flash saves: {0}",
 "потери трассы: {0}":"trace drops: {0}",
 "почтовый ящик в образе: данные ЭБУ идут через трассу":"mailbox in the image: ECU data comes through the trace",
-"Ждут выключения зажигания: {0} байт кода":"Waiting for ignition off: {0} code bytes",
+"Ждут выключения зажигания: {0} байт":"Waiting for ignition off: {0} bytes",
+"Зажигание выключено — записать":"Ignition is off: write",
 "Файл не открыт":"No file open",
 "Байт в таблицах: {0}{1}; байт кода: {2}":"Table bytes: {0}{1}; code bytes: {2}",
 "Записать файл в эмулятор":"Write the file to the emulator",
@@ -2490,10 +2600,17 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "дроссель менялся":"throttle changing",
 "ЭБУ читал другую карту":"ECU read the other map",
 "AFR вне разумного":"AFR out of reason",
+"карта не в работе: нагрузка ниже порога обогащения":"map not in use: load below the enrichment threshold",
+"карта не в работе: действует лямбда-коррекция":"map not in use: oxygen sensor correction is active",
+"ОЖ около 100 °C и выше":"coolant about 100 °C or hotter",
+"дольше 4 минут на высоких оборотах":"over 4 minutes at high rpm",
+"карта ещё не записана в эмулятор":"map not yet written to the emulator",
+"откат угла":"ignition retard",
+"код расчёта топлива изменён":"fuel calculation code changed",
 "карта HIGH":"HIGH map",
 "карта LOW":"LOW map",
 "<h2>Автотюн по ШДК · {0}</h2>":"<h2>Wideband autotune · {0}</h2>",
-"Поправки ячеек по замерам ШДК: множитель = AFR / цель × коррекция O2. Берутся только установившиеся режимы на прогретом двигателе; замер ложится на 4 ячейки по весам интерполяции. Применение — с ограничением шага, через историю правок (Ctrl+Z отменяет).":"Cell corrections from wideband readings: multiplier = AFR / target × O2 trim. Only steady states on a warm engine are used; each reading goes to 4 cells by the interpolation weights. Applying is step limited and goes through the edit history (Ctrl+Z undoes it).",
+"Поправки ячеек по замерам ШДК: множитель = AFR / цель. Берутся только установившиеся режимы на прогретом двигателе и только там, где ЭБУ действительно использует карту: выше порога обогащения. Смесь на малой нагрузке этой картой не настраивается. Замер ложится на 4 ячейки по весам интерполяции, предложения не выходят за рабочий диапазон ячейки. Применение — с ограничением шага, через историю правок (Ctrl+Z отменяет).":"Cell corrections from wideband readings: multiplier = AFR / target. Only steady states on a warm engine are used, and only where the ECU really uses the map: above the enrichment threshold. The mixture at low load is not tuned by this map. Each reading goes to 4 cells by the interpolation weights, suggestions stay within the working range of a cell. Applying is step limited and goes through the edit history (Ctrl+Z undoes it).",
 "Загрузить лог CSV…":"Load CSV log…",
 "Сбросить накопленное":"Reset gathered data",
 "Шаг не больше":"Step at most",
@@ -2501,6 +2618,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Автоприменение на остановке":"Auto-apply at a stop",
 "Целевой AFR (общий для всех файлов, хранится в браузере)":"Target AFR (shared by all files, kept in the browser)",
 "Вернуть цели по умолчанию":"Restore default targets",
+"Карта ещё ждёт выключения зажигания и не записана в эмулятор. Сначала выключите зажигание.":"The map is still waiting for the ignition to be switched off and is not in the emulator yet. Switch the ignition off first.",
 "автотюн: {0}":"autotune: {0}",
 "Автотюн: изменено ячеек {0}":"Autotune: {0} cells changed",
 "Автотюн: нечего применять":"Autotune: nothing to apply",
@@ -2511,6 +2629,8 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Нет данных: загрузите лог CSV из Live с колонкой afr или включите Live с ШДК":"No data: load a Live CSV log with an afr column or run Live with a wideband",
 "; отброшено: {0}":"; rejected: {0}",
 "Внимание: бедно под нагрузкой (AFR > 13,5 при нагрузке > 70 %) — замеров {0}; откат по детонации — замеров {1}":"Warning: lean under load (AFR > 13.5 at load > 70 %) — {0} readings; knock retard — {1} readings",
+"Ячеек на краю рабочего диапазона: {0} (нужно ещё топливо — {1}, нужно меньше — {2}). Картой их больше не поправить":"Cells at the edge of the working range: {0} (need more fuel: {1}, need less: {2}). The map cannot correct them any further",
+". Поднять потолок можно в «Быстрые настройки → Расширенный диапазон топлива»":". The ceiling can be raised in \"Quick settings → Extended fuel range\"",
 ", {0} → {1}":", {0} → {1}",
 "0x{0}: множитель {1}, уверенность {2}{3}":"0x{0}: multiplier {1}, confidence {2}{3}",
 "Красное — бедно, топлива нужно больше; синее — богато. Бледное — мало данных (уверенность меньше порога, такие ячейки не меняются).":"Red: lean, more fuel needed; blue: rich. Pale: little data (confidence below the threshold, such cells are not changed).",
@@ -2533,8 +2653,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Подключить P13Live или Moates Ostrich 2.0 по USB (Chrome, Edge)":"Connect P13Live or a Moates Ostrich 2.0 over USB (Chrome, Edge)",
 "Датлог по линии диагностики ЭБУ без эмулятора: адаптер USB-UART или K-line на D7, протокол как у HOPE (Chrome, Edge). Shift — выбрать порт":"Datalog over the ECU diagnostic line without an emulator: a USB-UART or K-line adapter on D7, the same protocol as HOPE (Chrome, Edge). Shift: choose the port",
 "Список таблиц":"Table list",
-"Поиск: адрес или название (например 63F8, VTEC)":"Search: address or name (e.g. 63F8, VTEC)",
-"Код G10 ждёт разрешения запуска на входе P0IO.1 и до него не включает зажигание и впрыск. Ожидание включено байтами 0x7FF1 = 0 и 0x7FF3 (бит 2 = 1). Модель этот сигнал не подаёт, поэтому прогон с мотором для такого файла невозможен.":"The G10 code waits for a start permission on input P0IO.1 and keeps ignition and injection off until then. The wait is enabled by 0x7FF1 = 0 and 0x7FF3 (bit 2 = 1). The model does not give this signal, so the engine run is not possible for this file."
+"Поиск: адрес или название (например 63F8, VTEC)":"Search: address or name (e.g. 63F8, VTEC)"
 };</script>
 <script>
 /* i18n runtime */
@@ -2910,7 +3029,7 @@ let CATALOG = [
 {"a":21243,"f":"v1","n":21,"x":"VBAT","g":_t("2. Топливо: коррекции"),
   "t":_t("Время открытия форсунок (dead time) по напряжению"),
   "c":"✔",
-  "d":_t("0x142 прибавляется к каждой длительности впрыска (коды 0x050F, 0x2A77, 0x32DF, 0x333B). Мс — при шаге таймера форсунок 4 мкс (кварц 16 МГц, оценка)"),
+  "d":_t("0x142 прибавляется к каждой длительности впрыска (коды 0x050F, 0x2A77, 0x32DF, 0x333B). Мс — при шаге таймера форсунок 4 мкс (оценка, на плате не измерен)"),
   "u":"ms4","hi":false},
 {"a":21264,"f":"v3","n":6,"x":"dTPS","g":_t("Переходные режимы TPS"),
   "t":_t("Добавка по ΔTPS · после ХХ при VSS < 5 км/ч"),
@@ -2940,22 +3059,22 @@ let CATALOG = [
 {"a":21294,"f":"v3","n":6,"x":"dTPS","g":_t("Переходные режимы TPS"),
   "t":_t("Множитель по ΔTPS · RPM-байт < 138, 2A4 ≤ 2"),
   "c":"✔",
-  "d":_t("Две точки ΔTPS → слово. Младший байт результата записывается в 0x182, ненулевой байт умножает топливо на x/256, ноль пропускает умножение. Первая координата X должна быть больше второй."),
+  "d":_t("Две точки ΔTPS → слово. В 0x182 попадает только младший байт результата, топливо умножается на x/256. Допустимые значения 1…256: 256 — подача без изменений, 128 — половина. Ноль и числа больше 256 нельзя: между точками получится почти нулевая подача. Первая координата X должна быть больше второй."),
   "u":"","hi":false},
 {"a":21300,"f":"v3","n":6,"x":"dTPS","g":_t("Переходные режимы TPS"),
   "t":_t("Множитель по ΔTPS · RPM-байт < 138, 2A4 > 2"),
   "c":"✔",
-  "d":_t("Две точки ΔTPS → слово. Младший байт результата записывается в 0x182, ненулевой байт умножает топливо на x/256, ноль пропускает умножение. Первая координата X должна быть больше второй."),
+  "d":_t("Две точки ΔTPS → слово. В 0x182 попадает только младший байт результата, топливо умножается на x/256. Допустимые значения 1…256: 256 — подача без изменений, 128 — половина. Ноль и числа больше 256 нельзя: между точками получится почти нулевая подача. Первая координата X должна быть больше второй."),
   "u":"","hi":false},
 {"a":21306,"f":"v3","n":6,"x":"dTPS","g":_t("Переходные режимы TPS"),
   "t":_t("Множитель по ΔTPS · RPM-байт ≥ 138, 2A4 ≤ 2"),
   "c":"✔",
-  "d":_t("Две точки ΔTPS → слово. Младший байт результата записывается в 0x182, ненулевой байт умножает топливо на x/256, ноль пропускает умножение. Первая координата X должна быть больше второй."),
+  "d":_t("Две точки ΔTPS → слово. В 0x182 попадает только младший байт результата, топливо умножается на x/256. Допустимые значения 1…256: 256 — подача без изменений, 128 — половина. Ноль и числа больше 256 нельзя: между точками получится почти нулевая подача. Первая координата X должна быть больше второй."),
   "u":"","hi":false},
 {"a":21312,"f":"v3","n":6,"x":"dTPS","g":_t("Переходные режимы TPS"),
   "t":_t("Множитель по ΔTPS · RPM-байт ≥ 138, 2A4 > 2"),
   "c":"✔",
-  "d":_t("Две точки ΔTPS → слово. Младший байт результата записывается в 0x182, ненулевой байт умножает топливо на x/256, ноль пропускает умножение. Первая координата X должна быть больше второй."),
+  "d":_t("Две точки ΔTPS → слово. В 0x182 попадает только младший байт результата, топливо умножается на x/256. Допустимые значения 1…256: 256 — подача без изменений, 128 — половина. Ноль и числа больше 256 нельзя: между точками получится почти нулевая подача. Первая координата X должна быть больше второй."),
   "u":"","hi":false},
 {"a":21318,"f":"v2","n":4,"x":"BARO",
   "g":_t("7. Датчики, барокоррекция, служебные таблицы"),
@@ -3060,15 +3179,15 @@ let CATALOG = [
   "u":"","hi":false},
 {"a":21547,"f":"raw","n":24,"x":"",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
-  "t":_t("Добавка к управлению EACV по ступени резистора (АЦП 0x3DD) — АКПП"),
+  "t":_t("Добавка к лямбда-коррекции по ступени резистора RP13/RP14 (АЦП 0x3DD) — АКПП"),
   "c":"~",
-  "d":_t("слова → 0x166/0x164, прибавляются к току клапана ХХ (код 0x4775); пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3 Используется при 0x220.0 = 1 (АКПП)."),
+  "d":_t("Слова → 0x166/0x164: прибавка к скачку текущей коррекции по лямбда-зонду (код 0x4775). К клапану холостого хода не относится. Пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3. Используется при 0x220.0 = 1 (АКПП)."),
   "u":"","hi":false},
 {"a":21571,"f":"raw","n":24,"x":"",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
-  "t":_t("Добавка к управлению EACV по ступени резистора (АЦП 0x3DD) — МКПП"),
+  "t":_t("Добавка к лямбда-коррекции по ступени резистора RP13/RP14 (АЦП 0x3DD) — МКПП"),
   "c":"~",
-  "d":_t("слова → 0x166/0x164, прибавляются к току клапана ХХ (код 0x4775); пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3 Используется при 0x220.0 = 0 (МКПП)."),
+  "d":_t("Слова → 0x166/0x164: прибавка к скачку текущей коррекции по лямбда-зонду (код 0x4775). К клапану холостого хода не относится. Пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3. Используется при 0x220.0 = 0 (МКПП)."),
   "u":"","hi":false},
 {"a":21599,"f":"v1","n":27,"x":"ECT",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
@@ -3122,14 +3241,14 @@ let CATALOG = [
   "g":_t("6. Холостой ход / IACV / обратная связь"),
   "t":_t("Холостой ход: целевой период по ECT (после выхода из режима запуска)"),
   "c":"✔",
-  "d":_t("VCAL 1 по ECT (код 0x147C) → r_idle_target_period 0x286 — период оборота, чем больше, тем ниже обороты. Берётся после выхода из режима запуска (0x216.2 = 1) на холодном моторе (ECT-байт ≥ 0x30) и на горячем с АКПП в передаче (r_ext_in8000.5 = 0). На горячем моторе с МКПП и с АКПП в N/P — фиксированно 0xA77 (~700 об/мин); при нагрузке по ELD (r_cfg.2, ECT-байт < 0x38) — 0x945 (~790) и добавка клапану ХХ 0x200"),
-  "u":"","hi":false},
+  "d":_t("VCAL 1 по ECT (код 0x147C) → r_idle_target_period 0x286 — период оборота, чем больше, тем ниже обороты. Берётся после выхода из режима запуска (0x216.2 = 1) на холодном моторе (ECT-байт ≥ 0x30) и на горячем с АКПП в передаче (r_ext_in8000.5 = 0). На горячем моторе с МКПП и с АКПП в N/P таблица не действует: там постоянное значение из кода (0x1474), а при нагрузке по ELD — 0x1487 и добавка клапану ХХ 0x200."),
+  "u":"per","hi":false},
 {"a":21810,"f":"v1","n":21,"x":"ECT",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
   "t":_t("Холостой ход: целевой период по ECT (послепусковая фаза)"),
   "c":"✔",
   "d":_t("VCAL 1 по ECT (код 0x144F) → r_idle_target_period 0x286, пока послепусковая фаза не завершена (0x216.2 = 0). Чем больше период, тем ниже обороты"),
-  "u":"","hi":false},
+  "u":"per","hi":false},
 {"a":21831,"f":"raw","n":3,"x":"",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
   "t":_t("ПИД ХХ: основной набор коэффициентов (P, I, D)"),
@@ -3201,7 +3320,7 @@ let CATALOG = [
   "t":_t("Клапан ХХ: множитель добавки по нагрузке генератора, по оборотам"),
   "c":"~",
   "d":_t("VCAL 0 по RPM-байту (код 0x3BCD) — множитель к табл. 0x55AF; результат через фильтр 0x258 → добавка r_eacv_alt 0x284. Вход — АЦП-канал 6 r_adc6 0xDC, по схеме это D9 ALT F (сигнал FR генератора): ЭБУ приоткрывает клапан ХХ при нагруженном генераторе"),
-  "u":"","hi":false},
+  "u":"mul64","hi":false},
 {"a":21925,"f":"v0","n":10,"x":"RPMb",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
   "t":_t("Клапан ХХ: масштаб сигнала FR генератора по оборотам"),
@@ -3216,16 +3335,16 @@ let CATALOG = [
   "u":"","hi":false},
 {"a":21953,"f":"v1","n":15,"x":"IAT",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
-  "t":_t("Клапан ХХ: множитель добавки A/C по IAT → 0x242"),
+  "t":_t("Клапан ХХ: добавка при включённом A/C по IAT → 0x242"),
   "c":"✔",
-  "d":_t("VCAL 1 по IAT (код 0x1635) → 0x242. Добавка A/C r_eacv_ac 0x244 = табл. 0x55D0(RPM) × 0x242 при включённом A/C (0x22E.5)"),
+  "d":_t("VCAL 1 по IAT (код 0x1635) → 0x242. Добавка A/C r_eacv_ac 0x244 = 0x242 × табл. 0x55D0(RPM) / 128 при включённом A/C (0x22E.5)"),
   "u":"","hi":false},
 {"a":21968,"f":"v0","n":10,"x":"RPMb",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
-  "t":_t("Клапан ХХ: добавка при включённом A/C по оборотам"),
+  "t":_t("Клапан ХХ: множитель добавки A/C по оборотам"),
   "c":"✔",
-  "d":_t("VCAL 0 по RPM-байту (код 0x3C7C) × множитель 0x242 (табл. 0x55C1 по IAT) → r_eacv_ac 0x244 при 0x22E.5, плюс толчок 0x248; после выключения A/C добавка снимается рампой −0x20 за проход"),
-  "u":"","hi":false},
+  "d":_t("VCAL 0 по RPM-байту (код 0x3C7C): x/128 × добавка 0x242 (табл. 0x55C1 по IAT) → r_eacv_ac 0x244 при 0x22E.5, плюс толчок 0x248; после выключения A/C добавка снимается рампой −0x20 за проход"),
+  "u":"mul128","hi":false},
 {"a":21978,"f":"v1","n":27,"x":"ECT",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
   "t":_t("16-битная величина по ECT → 0x23E"),
@@ -3273,7 +3392,7 @@ let CATALOG = [
   "g":_t("4. VTEC и ограничитель оборотов"),
   "t":_t("Порог нагрузки для включения VTEC в зависимости от оборотов"),
   "c":"✔",
-  "d":_t("выход сравнивается с MAP; ниже ≈4810 об/мин — 255 (не включать), выше ≈5750 — 0 (любая нагрузка). Также нужны: обороты > байт 0xCC/0xCF, скорость > 0, нет ошибок"),
+  "d":_t("выход сравнивается с MAP; ниже ≈4810 об/мин — 255 (не включать), выше ≈5750 — 0 (любая нагрузка). Также нужны: обороты выше байта 0xCF (удержание 0xCC), скорость выше 30 км/ч (удержание 25; байты 0x3595 / 0x3590), нет ошибок"),
   "u":"","hi":false},
 {"a":22244,"f":"v1","n":24,"x":"ECT",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
@@ -3396,12 +3515,12 @@ let CATALOG = [
 {"a":24746,"f":"grid","n":200,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Топливо (VE), низкие кулачки, 20×10"),
   "c":"✔",
-  "d":_t("результат → 0x193. линейный множитель: длительность впрыска ∝ значению (+10% к байту = +10% топлива), дальше умножается на доп. карту (0x18F), член по MAP (0x154), поправки по IAT/ECT/BARO и складывается со временем открытия форсунки 0x142. Перевод в мс требует частоты таймера и пока не выведен"),
+  "d":_t("Результат → 0x193. Действует только в режиме обогащения: MAP выше порога 0x5267 или TPS выше порога 0x6911 (на платах, где в байте 1 варианта стоит бит 0x20, — только по MAP). Вне этого режима ЭБУ берёт множитель 0x180 (×1,0 на прогретом двигателе), смесь тогда держат базовые таблицы 0x605A…0x6096 и лямбда-зонд. В режиме множитель = floor(значение / 2) / 64, но не выше байта 0x6921 (88 = ×1,375), поэтому рабочий диапазон ячейки 130…176: ниже — ×1,0, выше — тот же ×1,375. Дальше результат умножается на доп. карту (0x18F), член по MAP (0x154), поправки по IAT/ECT/BARO и складывается со временем открытия форсунки 0x142. Перевод в мс требует частоты таймера и пока не выведен"),
   "u":"","hi":false},
 {"a":24946,"f":"grid","n":200,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Топливо (VE), высокие кулачки, 20×10"),
   "c":"✔",
-  "d":_t("линейный множитель: длительность впрыска ∝ значению (+10% к байту = +10% топлива), дальше умножается на доп. карту (0x18F), член по MAP (0x154), поправки по IAT/ECT/BARO и складывается со временем открытия форсунки 0x142. Перевод в мс требует частоты таймера и пока не выведен"),
+  "d":_t("Действует только в режиме обогащения: MAP выше порога 0x5267 или TPS выше порога 0x6911 (на платах, где в байте 1 варианта стоит бит 0x20, — только по MAP). Вне этого режима ЭБУ берёт множитель 0x180 (×1,0 на прогретом двигателе), смесь тогда держат базовые таблицы 0x605A…0x6096 и лямбда-зонд. В режиме множитель = floor(значение / 2) / 64, но не выше байта 0x6921 (88 = ×1,375), поэтому рабочий диапазон ячейки 130…176: ниже — ×1,0, выше — тот же ×1,375. Дальше результат умножается на доп. карту (0x18F), член по MAP (0x154), поправки по IAT/ECT/BARO и складывается со временем открытия форсунки 0x142. Перевод в мс требует частоты таймера и пока не выведен"),
   "u":"","hi":true},
 {"a":25146,"f":"grid11","n":110,"x":"","g":_t("1. Оси и основные карты"),
   "t":_t("Множитель топлива EGR, карта низкие кул. (строки 4–14), 11×10 — АКПП"),
@@ -3594,15 +3713,15 @@ let CATALOG = [
   "u":"fuel128","hi":true},
 {"a":27295,"f":"raw","n":24,"x":"",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
-  "t":_t("Добавка к управлению EACV по ступени резистора (АЦП 0x3DD) — АКПП"),
+  "t":_t("Добавка к лямбда-коррекции по ступени резистора RP13/RP14 (АЦП 0x3DD) — АКПП"),
   "c":"~",
-  "d":_t("слова → 0x166/0x164, прибавляются к току клапана ХХ (код 0x4775); пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3 Используется при 0x220.0 = 1 (АКПП)."),
+  "d":_t("Слова → 0x166/0x164: прибавка к скачку текущей коррекции по лямбда-зонду (код 0x4775). К клапану холостого хода не относится. Пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3. Используется при 0x220.0 = 1 (АКПП)."),
   "u":"","hi":false},
 {"a":27319,"f":"raw","n":24,"x":"",
   "g":_t("6. Холостой ход / IACV / обратная связь"),
-  "t":_t("Добавка к управлению EACV по ступени резистора (АЦП 0x3DD) — МКПП"),
+  "t":_t("Добавка к лямбда-коррекции по ступени резистора RP13/RP14 (АЦП 0x3DD) — МКПП"),
   "c":"~",
-  "d":_t("слова → 0x166/0x164, прибавляются к току клапана ХХ (код 0x4775); пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3 Используется при 0x220.0 = 0 (МКПП)."),
+  "d":_t("Слова → 0x166/0x164: прибавка к скачку текущей коррекции по лямбда-зонду (код 0x4775). К клапану холостого хода не относится. Пары выбираются битом МКПП/АКПП 0x220.0 и флагом 0x21F.3. Используется при 0x220.0 = 0 (МКПП)."),
   "u":"","hi":false},
 {"a":27343,"f":"raw","n":256,"x":"",
   "g":_t("8. Конфигурация ECU и служебные данные"),
@@ -3809,7 +3928,8 @@ function cfgVariants(buf,bit,offset=2){
 }
 // Board model and hardware from the variants the board coding allows: byte 0 of a variant = ECU model (2 P13, 3 P14, 4 P39),
 // byte 3 bit 0 -> 0x221.0 VTEC (and codes 21/22), bit 1 -> knock control. 0x7FF1 = 0 -> fixed variant from 0x7FF2 (code 0x0F7C).
-const BOARD_MODEL = {2:"P13", 3:"P14", 4:"P39"};
+// 0, 1: names by AwonSawsay, no such dump here to check.
+const BOARD_MODEL = {0:"P11/P51", 1:"P12", 2:"P13", 3:"P14", 4:"P39"};
 const CFG_VARIANTS = (SPD.idx-SPD.cfg)>>2;
 function boardInfo(buf){
   if(romKind(buf)==="P0L") return p0lBoard(buf);
@@ -3832,11 +3952,58 @@ function p0lBoard(buf){
   return {variants:vs, models:1, model:"P0L", vtec:e.some(x=>x[3]&1), knock:false, p0l:true, cfg:c.a, stride:5};
 }
 // tables the code reads only with VTEC on (high-cam row, VTEC thresholds); a board without VTEC never reaches them
-const HICAM = new Set(["35CA","510A","511E","517B","53DB","53F3","540B","540F","563C","56B6","5722","5827","6028","6082","6096",
+const HICAM = new Set(["VTCON","35CA","510A","511E","517B","53DB","53F3","540B","540F","563C","56B6","5722","5827","6028","6082","6096",
   "6172","6316","6384","659C","6664","66D2","681C","688A","6923","6974","6988","6A02","6A63","6A8B"]);
 const unusedNoVtec = t => !!S.cur && HICAM.has(t.id) && !boardInfo(S.cur).vtec;
 const eldState = buf => cfgBitState(buf, ELD.bit);
 const eldCfg = buf => cfgVariants(buf, ELD.bit);
+// Extended fuel range: 2D0D halves the interpolated cell (SRLB → NOP), 2CEA loads 80h = ×1.0 for the same path (→ 40h), the cells are
+// stored halved, and the limit byte 6921 goes from 88 to 255. A cell unit becomes 1/64 instead of 1/128.
+const FUELX={half:0x2D0D, one:0x2CEB, cap:0x6921};
+function fuelxState(b){
+  if(romKind(b)!=="P13"||![[0x2D0B,0xD4],[0x2D0C,0x93],[0x2D0E,0xE8],[0x2CEA,0x77]].every(([a,v])=>b[a]===v)) return "unknown";
+  return b[FUELX.half]===0x63&&b[FUELX.one]===0x80?"off":b[FUELX.half]===0&&b[FUELX.one]===0x40?"on":"unknown";
+}
+// 2D14–2D38, only with bit 5 of variant byte 1: during the first part of a heavy load (0x11C.7 = 0, budget 0x1DB) the cell is multiplied by
+// a row table / 256 INSTEAD of being halved; 128 = the same half. Halved cells would be halved twice there.
+const fuelxRows=b=>fuelInfo(b).var5&&Array.from(b.slice(0x6923,0x694B)).some(v=>v!==255);
+function fuelxEdits(b,orig,on){
+  const z=Uint8Array.from(b), back=fuelxState(orig)===(on?"on":"off"), ed=[];
+  z[FUELX.half]=on?0:0x63; z[FUELX.one]=on?0x40:0x80; z[FUELX.cap]=back?orig[FUELX.cap]:on?255:88;
+  for(const a of [FUELX.half,FUELX.one,FUELX.cap]) ed.push({a,w:1,v:z[a]});
+  for(const m of FUEL_MAPS) for(let a=m;a<m+200;a++) ed.push({a,w:1,v:back&&b[a]===fuelScaled(orig,b,orig[a])?orig[a]:fuelScaled(b,z,b[a])});
+  return ed;
+}
+CATALOG.push({a:FUELX.one, n:FUELX.half-FUELX.one+1, f:"feat", x:"", g:G_FEAT, t:_t("Расширенный диапазон топлива"), c:"~", u:"", hi:false, id:"FUELX", feat:true,
+  bytes:[FUELX.one,FUELX.half,FUELX.cap], pane:fuelxPane,
+  d:_t("Поднимает потолок топливных карт с ×1,38 до ×3,98 для наддува и форсунок большей производительности: деление ячейки на 2 убрано из кода, карты пересчитаны, предел 0x6921 = 255")});
+// Injector scale. 48F9: stock makes the 16-bit factor 512 + signed byte 0x184 (board trim RP7/RP8, 0 unless 0x7FF1=0 and bit 0 of 0x7FF0 is set),
+// the patch loads a constant instead. The RP1/RP2 factor (table 0x5413 → 0x162, applied at 313E) stays in force.
+const INJ={a:0x48F9, on:[0x99,0x01,0x20,0xC0,0x80,0xCD,0x01,0xA9], crank:0x537A, crankN:7, min:128, max:639};
+const injBytes=f=>[0x99,f>>8,0x98,f&255,0xCB,0x02,0x01,0xA9];
+// null: stock code; a number: factor of the patch (512 = ×1.0); undefined: some other code
+function injFactor(b){
+  if([0xC4,0x84,0x48].some((v,i)=>b[INJ.a-3+i]!==v)) return undefined;
+  if(INJ.on.every((v,i)=>b[INJ.a+i]===v)) return null;
+  const f=b[INJ.a+1]<<8|b[INJ.a+3];
+  return injBytes(f).every((v,i)=>b[INJ.a+i]===v)?f:undefined;
+}
+const scalePulse=(v,to,from)=>Math.min(65535,Math.round(v*to/from));
+// f: new factor, null = stock code. The cranking pulses are absolute times and do not go through the factor.
+function injEdits(b,orig,f,crank){
+  const was=injFactor(b)??512, of=injFactor(orig)??512, ed=(f===null?INJ.on:injBytes(f)).map((v,i)=>({a:INJ.a+i,w:1,v}));
+  if(!crank) return ed;
+  // The table may belong to another factor than the code: the pulses are left alone when the box is off. Its factor is the one that
+  // explains most of the words; the words it does not explain were edited by hand and are scaled as they are.
+  const w=Array.from({length:INJ.crankN},(_,i)=>{ const a=INJ.crank+3*i+1; return {a,o:rd(orig,a,2),now:rd(b,a,2)}; });
+  const fits=k=>w.filter(x=>x.now===scalePulse(x.o,k,of)).length;
+  let from=was; for(const k of [of,...w.map(x=>x.o?Math.round(x.now*of/x.o):0)]) if(k>0&&fits(k)>fits(from)) from=k;
+  for(const x of w) ed.push({a:x.a,w:2,v:x.now===scalePulse(x.o,from,of)?scalePulse(x.o,f??512,of):scalePulse(x.now,f??512,from)});
+  return ed;
+}
+CATALOG.push({a:INJ.a, n:8, f:"feat", x:"", g:G_FEAT, t:_t("Другие форсунки"), c:"~", u:"", hi:false, id:"INJ", feat:true,
+  bytes:Array.from({length:8},(_,i)=>INJ.a+i), pane:injPane,
+  d:_t("Пересчёт топлива под форсунки другой производительности: общий множитель длительности впрыска в коде 0x48F9 и импульсы при пуске 0x537A")});
 CATALOG.push({a:CFGM.a, n:1, f:"feat", x:"", g:G_FEAT, t:_t("ELD: отключение"), c:"✔", u:"", hi:false, id:"ELD", feat:true,
   bytes:[CFGM.a], bits:ELD.bit, pane:eldPane,
   d:_t("Работа без датчика электрической нагрузки (ELD): бит 0x04 байта 0x0FF1 сбрасывает бит конфигурации r_cfg.2 — ЭБУ ведёт себя как плата без ELD, ошибка ELD не записывается")});
@@ -3898,12 +4065,14 @@ const UNITS = {
   deg:    { k:60/256, d:1, s:"°", name:_t("градусы"),   note:_t("разность угла = x·60/256° (0.234°/ед.), без сдвига нуля") },
   ign:    { fn:x=>ignDeg(x), inv:v=>Math.max(0,Math.min(255,Math.round(v*256/60+ignZero()))), k:60/256, d:1, s:"°", name:_t("градусы"),
             note:_t("угол до ВМТ = (x − z)·60/256° (0.234°/ед.), z = клетка ХХ карты 0x63F8 − 64: с перемычкой SCS ЭБУ ставит значение клеток ХХ, а трамблёр выставляют на 15° (мануал 23-105). Сток P13: z = 21") },
-  ms4:    { k:0.004,  d:3, s:_t("мс"), name:_t("мс"), note:_t("мс = значение × 0.004 (шаг таймера форсунок 4 мкс при кварце 16 МГц — оценка)") },
+  ms4:    { k:0.004,  d:3, s:_t("мс"), name:_t("мс"), note:_t("мс = значение × 0.004 (шаг таймера форсунок 4 мкс — оценка, на плате не измерен)") },
   mul128: { k:1/128,  d:2, s:"×", name:_t("множитель"), note:_t("множитель = x/128 (128 = ×1.00)") },
+  mul64:  { k:1/64,   d:2, s:"×", name:_t("множитель"), note:_t("множитель = x/64 (64 = ×1.00)") },
   mul256: { k:1/256,  d:2, s:"×", name:_t("множитель"), note:_t("множитель = x/256 (255 ≈ ×1.00)") },
   kmh:    { k:1, d:0, s:_t("км/ч"), name:_t("км/ч"), note:_t("значение = скорость в км/ч") },
   ect:    { fn:ectC, inv:ectRaw, d:0, s:"°C", name:"°C", note:ECT_NOTE },
-  rpmb:   { fn:rpmB, inv:rpmToB, d:0, s:_t("об/мин"), name:_t("об/мин"), note:_t("значение — RPM-байт: 0=500, 64=1000, 128=2000, 192=4000 об/мин, линейно внутри октавы") },
+  per:    { fn:x=>per2rpm(x), inv:v=>v>0?Math.min(65535,Math.round(1875000/v)):65535, d:0, s:_t("об/мин"), name:_t("об/мин"), note:_t("в ROM хранится период: об/мин = 1 875 000 / значение") },
+  rpmb:   { fn:rpmShown, inv:rpmToB, d:0, s:_t("об/мин"), name:_t("об/мин"), note:_t("значение — RPM-байт: 0=500, 64=1000, 128=2000, 192=4000 об/мин, линейно внутри октавы. С 7846 до 10 026 об/мин байт стоит на 254; 255 означает «выше 10 000», то есть практически никогда") },
   degs:   { fn:x=>(x-128)*60/256, inv:v=>Math.max(0,Math.min(255,Math.round(v*256/60+128))), k:60/256, d:1, s:"°", name:_t("градусы"), note:_t("поправка угла = (x − 128)·60/256°: 128 = 0°, меньше — снижение угла") },
 };
 function dispNum(t,raw){ const u=unitOf(t); return u ? (u.fn ? u.fn(raw) : raw*u.k) : raw; }
@@ -4106,7 +4275,8 @@ function bytePanel(id,title,fields,note,validate,preview){
     function show(){
       const x=get(a);
       tr.classList.toggle("chg",x!==rd(S.orig,A,width));
-      out.textContent=!input.validity.valid?"—":type==="angle"?(x*60/256).toFixed(3)+"°":
+      out.textContent=!input.validity.valid?"—":type==="period"?(x?Math.round(1875000/x)+_t(" об/мин"):"—"):type==="kmh"?x+_t(" км/ч"):type==="mapraw"?mapRawKpa(x).toFixed(1)+_t(" кПа"):
+        type==="over"||type==="under"?(x>=255?_t("никогда"):switchRPM(x+1,type==="under")):type==="angle"?(x*60/256).toFixed(3)+"°":
         type==="decay"?(x/256).toFixed(4):type==="frac"?(x*100/256).toFixed(2)+" %":type==="word"?x+_t(" ед."):type==="ratio"?(x*256000/1875000).toFixed(2)+_t(" км/ч на 1000 об/мин"):type==="weight"?"×"+(x/128).toFixed(4):type==="rise"||type==="fall"||type==="rpm"?switchRPM(x,type==="fall"):type==="phase"?x+_t(" зуб."):
         type==="ticks"?x+_t(" тиков"):type==="temp"?o2Value(x,type):"0x"+hex(x,2);
     }
@@ -4195,7 +4365,7 @@ addBytePanel("TRANSIENT",FUEL_GROUP,_t("TPS · начало, повтор и с�
   [0x29F1,_t("Возврат множителя за проход"),"raw","C90C86"],
   [0x4957,_t("Кривая 5310 при VSS ниже"),"raw","C5DFC0"],
   [0x4964,_t("Верхняя пара кривых от"),"rpm","C479C0"]
-],_t("ЭБУ учитывает, насколько резко изменилась позиция дросселя. Для расчёта ΔTPS он делит модуль изменения TPS16 на 64, отбрасывает дробную часть и ограничивает результат числом 255. При повторном нажатии может использоваться предыдущая кривая. В таблицах 0x532E…0x5340 коэффициент делится на 256. При нуле ЭБУ пропускает умножение."),
+],_t("ЭБУ учитывает, насколько резко изменилась позиция дросселя. Для расчёта ΔTPS он делит модуль изменения TPS16 на 64, отбрасывает дробную часть и ограничивает результат числом 255. При повторном нажатии может использоваться предыдущая кривая. В таблицах 0x532E…0x5340 коэффициент делится на 256. Младший байт 0 ЭБУ понимает как «без изменений», поэтому допустимы коэффициенты от 1 до 256."),
   g=>g(0x2995)>=g(0x299B)?_t("Порог множителя должен быть меньше порога сброса."):
     !g(0x2A0B)||!g(0x29F1)?_t("Шаги возврата должны быть положительными."):"");
 addBytePanel("TCSFUEL",FUEL_GROUP,_t("TCS · спад добавки после пропуска впрыска"),[
@@ -4217,7 +4387,32 @@ for(const t of CATALOG){
   if([0x6A02,0x6A16].includes(t.a)) t.d+=_t(" Резерв при 0x232.4 или коде 24, если 0x221.1=1 и RPM-байт ≥13. Выбор по 0x21D.1. PID 27 показывает модуль и в резерве.");
   if(t.a===0x52FB)t.d+=_t(" При пуске прибавляется после возможного деления на 4. В обычном режиме входит в общую добавку вне канальных множителей.");
 }
-function fuelWidth(type){return type==="decay"||type==="word"?2:1;}
+function fuelWidth(type){return type==="decay"||type==="word"||type==="period"?2:1;}
+const idleRpm=v=>{ const r=1875000/v; return r>=500&&r<=1500; };
+addBytePanel("IDLE",G_FEAT,_t("Холостой ход тёплого двигателя"),[
+  [0x1474,_t("Обороты без нагрузки"),"period","67"],
+  [0x1487,_t("Обороты при нагрузке на электросеть (ELD)"),"period","67"],
+  [0x1464,_t("ELD · нагрузка включена ниже"),"raw","77"],
+  [0x145F,_t("ELD · нагрузка снята от"),"raw","77"]
+],_t("Целевые обороты прогретого двигателя (МКПП и АКПП в N или P). Обороты вводятся как период: число = 1 875 000 / об/мин, рядом сразу видны обороты. Чем меньше байт ELD, тем больше ток. Пока двигатель холодный, действуют таблицы оборотов по температуре, с кондиционером — отдельные таблицы. На слишком низких оборотах распредвалы с большим перекрытием работают неровно: проверяйте на машине."),
+  get=>!idleRpm(get(0x1474))||!idleRpm(get(0x1487))?_t("Обороты холостого хода — от 500 до 1500 об/мин."):
+    get(0x1487)>get(0x1474)?_t("Обороты при нагрузке не должны быть ниже обычных."):
+    get(0x1464)>get(0x145F)?_t("Порог включения ELD не должен превышать порог снятия."):"");
+addBytePanel("VTCON",G_FEAT,_t("VTEC: условия включения"),[
+  [0x3595,_t("Скорость · включение выше"),"kmh","77"],
+  [0x3590,_t("Скорость · удержание выше"),"kmh","77"],
+  [0x35A2,_t("Обороты · включение при нагрузке выше"),"over","77"],
+  [0x359D,_t("Обороты · удержание при нагрузке выше"),"under","77"],
+  [0x35AE,_t("Обороты · включение без нагрузки выше"),"over","77"],
+  [0x35A9,_t("Обороты · удержание без нагрузки выше"),"under","77"]
+],_t("VTEC включается, когда скорость выше порога и обороты выше первого порога при достаточной нагрузке (таблица 0x56B6) либо выше второго порога при любой нагрузке. Прогрев и исправность соленоида ЭБУ проверяет отдельно. Для стенда без датчика скорости порог скорости можно поставить 0. Масло: на низких оборотах давления для переключения может не хватить, тогда появится код 22."),
+  get=>get(0x3590)>get(0x3595)||get(0x359D)>get(0x35A2)||get(0x35A9)>get(0x35AE)?_t("Порог удержания не должен превышать порог включения."):
+    get(0x35A2)>get(0x35AE)?_t("Порог «без нагрузки» не должен быть ниже порога «при нагрузке»."):"");
+addBytePanel("MAPLIM",G_FEAT,_t("Датчик MAP: границы исправного сигнала"),[
+  [0x1F62,_t("Ошибка, если сигнал выше"),"mapraw","C6"],
+  [0x1F66,_t("Ошибка, если сигнал ниже"),"mapraw","C6"]
+],_t("За этими границами ЭБУ считает датчик давления неисправным и ставит код 3. На заводе верхняя граница около 110 кПа, поэтому при наддуве появляется код 3. Поднятая граница только убирает ошибку: карты ЭБУ рассчитаны до атмосферного давления, а пересчёт в кПа верен для штатного датчика."),
+  get=>get(0x1F66)>=get(0x1F62)?_t("Нижняя граница должна быть меньше верхней."):"");
 function afterStart(ect){
   const b=S.cur, w=a=>rd(b,a,2);
   let a=0x522A;
@@ -4470,7 +4665,7 @@ function dwellPreview(){
   for(const [select,a,count] of [[speed,0x5000,22],[voltage,0x502C,13]]){
     for(let i=0;i<count;i++){
       const x=S.cur[a+i*2],y=S.cur[a+i*2+1];
-      select.add(new Option((select===speed?rpmB(x)+_t(" об/мин"):(x/VBAT_DIV).toFixed(1)+_t(" В"))+" · "+y,y));
+      select.add(new Option((select===speed?(x===255?_t("выше 10 000"):rpmB(x))+_t(" об/мин"):(x/VBAT_DIV).toFixed(1)+_t(" В"))+" · "+y,y));
     }
   }
   speed.selectedIndex=8;voltage.selectedIndex=3;
@@ -4518,7 +4713,7 @@ const P0L_TITLES = {
   "6740":_t("EGR: целевой подъём клапана — АКПП"),
   "67AE":_t("EGR: целевой подъём клапана — МКПП"),
 };
-const P0L_EXTRA = {"63F8":_t(" Ноль угла у P0L: зона ХХ карты неровная (85…97), поэтому z = значение карты в точке тёплого ХХ (750 об/мин, MAP 28 кПа по логу P0L) − 64, сток 29.")};
+const P0L_EXTRA = {"60AA":_t(". У P0L свои адреса: порог MAP 0x5897, порог дросселя 0x58B7, предел 0x58C7. Дроссель включает карту и при бите 0x20, но только ниже ≈3800…4000 об/мин; выше действует один порог MAP."),"63F8":_t(" Ноль угла у P0L: зона ХХ карты неровная (85…97), поэтому z = значение карты в точке тёплого ХХ (750 об/мин, MAP 28 кПа по логу P0L) − 64, сток 29.")};
 /* P0L calibrations outside the main block: P13 id → P0L-G50 address. Each was matched by aligning the P13 and P0L
    disassemblies (RAM 0x80–0xBF normalised): the code that reads the table sits at the same place, the RAM it uses
    agrees with the RAM map of the aligned code, the next table starts at the same distance and the x axis runs the
@@ -4717,16 +4912,70 @@ const S = { units:true, orig:null, cur:null, ref:null, name:"", kind:null, sel:n
 const $ = s => document.querySelector(s);
 const hex = (v,w=4) => v.toString(16).toUpperCase().padStart(w,"0");
 function rpmB(b){ return Math.round(500 * 2 ** Math.floor(b/64) * (1 + (b%64)/64)); }
+// The routine 1FFC–2047 gives 254 for every period 187…238 (7846…10026 rpm) and 255 only for a shorter one.
 function rpmToB(rpm){
+  if(rpm>10026) return 255;
   rpm=Math.max(500,Math.min(7999,rpm));
   const o=Math.floor(Math.log2(rpm/500));
-  return Math.max(0,Math.min(255,Math.round(64*o+64*(rpm/(500*2**o)-1))));
+  return Math.max(0,Math.min(254,Math.round(64*o+64*(rpm/(500*2**o)-1))));
 }
+// what a threshold byte means in rpm: 255 is never reached below 10027 rpm (typing 10027 gives 255 back)
+function rpmShown(b){ return b>=255?10027:rpmB(b); }
 const per2rpm = p => p ? Math.round(1875000/p) : 0;
 
 function rd(buf,a,w){ return w===2 ? buf[a] | (buf[a+1]<<8) : buf[a]; }
 function wr(buf,a,w,v){ if(w===2){ buf[a]=v&255; buf[a+1]=(v>>8)&255; } else buf[a]=v&255; }
 function sum(buf){ let s=0; for(let i=0;i<buf.length;i++) s=(s+buf[i])&255; return s; }
+
+/* ---------- when the ECU uses the main fuel map ---------- */
+// P13 2BC3–2DB5, P0L 2934–2AF1 (G50). The interpolated cell is halved and goes into the injection factor only in the enrichment
+// mode (0x11C.2); otherwise the factor is 0x180, ×1.0 on a warm engine. The mode starts above the MAP threshold or
+// above the TPS threshold, both by rpm; with bit 5 of variant byte 1 (0x11F.5) only MAP counts. The code only ever lowers the MAP threshold (altitude, hot engine, hysteresis), so
+// «above the table value» is a sufficient condition. The result is cut at the limit byte: 88/64 = ×1.375 in stock.
+const FUEL_CODE={
+  P13:{half:0x2D0D,ram:0x93,map:0x5267,map2:0x5277,tps:0x6911,gate:0x51CF,cap:0x6921,rowHi:0x6923,rowLo:0x6937,ect:[0x528B],long:0x13CD},
+  G50:{half:0x2A8E,ram:0x80,map:0x5897,map2:0x58A7,tps:0x58B7,gate:0x580F,cap:0x58C7,rowHi:0x58C9,rowLo:0x58DD,ect:[0x58F8,0x5904],long:0x12A4},
+  G10:{half:0x2B16,ram:0x80,map:0x5897,map2:0x58A7,tps:0x58B7,gate:0x580F,cap:0x58C7,rowHi:0x58C9,rowLo:0x58DD,ect:[0x58F8,0x5904],long:0x1289}};
+const FUEL_MAPS=[0x60AA,0x6172];
+// byte curve of VCAL 0 (points x falling, one byte y), as a real number
+function byteCurve(b,a,x){
+  for(let i=0;i<16&&x<b[a+2];i++) a+=2;
+  const hi=b[a],lo=b[a+2]; if(hi<=lo) return b[a+1];
+  return b[a+3]+(Math.max(lo,Math.min(hi,x))-lo)*(b[a+1]-b[a+3])/(hi-lo);
+}
+function fuelInfo(b){
+  const p=romKind(b)==="P0L"?p0lBoard(b):null, c=FUEL_CODE[p?p0lBuild(b):"P13"], half=b[c.half];
+  const vs=p?p.variants:boardVariants(b);
+  // bit 5 of variant byte 1 (0x11F.5, on P0L 0x121.5): other rules from RPM byte 0xBA up, unknown board → assume it is there
+  const var5=!vs.length||vs.some(v=>b[(p?p.cfg+5*v:SPD.cfg+4*v)+1]&0x20);
+  const div=half===0?1:2;
+  return {c,p0l:!!p,known:b[c.half-2]===0xD4&&b[c.half-1]===c.ram&&(half===0x63||half===0),div,one:64*div,cap:Math.min(255,b[c.cap]*div),var5,
+    // Ab0VE and FAST-TRACK leave the second MAP table (read only with bit 5) empty: all FF, no usable points
+    map2:b.slice(c.map2,c.map2+16).some(v=>v!==255),
+    // 2C78: JBR 11F.5 jumps to 2C87 with the carry of 11C.4 (MAP or TPS) in hand; with the bit set 11C.5 comes from MAP alone
+    tpsAlone:!!p||!var5};
+}
+// thresholds at an engine speed: {map, tps}; tps = null when the throttle alone does not switch the map on
+function fuelEntry(f,b,rpm){
+  const x=rpmToB(rpm), top=f.var5&&x>=0xBA;
+  const map=top&&f.map2?Math.max(byteCurve(b,f.c.map,x),byteCurve(b,f.c.map2,x)):byteCurve(b,f.c.map,x);
+  return {map, tps:f.tpsAlone&&!(f.p0l&&top)?byteCurve(b,f.c.tps,x):null, top};
+}
+function fuelMapOn(f,b,rpm,load,tps){ const e=fuelEntry(f,b,rpm); return load>e.map||(e.tps!==null&&tps>e.tps); }
+// 2D1D–2D38 (P0L 2A9E), only with bit 5: in the first part of a heavy load the cell is multiplied by a row byte / 256 instead of being
+// halved. fuelRowK: that byte, 128 (the same half) when the table does not matter; fuelRowCap: cells above it change nothing in either part.
+function fuelRowK(f,b,hi,r){ const k=f.var5&&f.div===2?b[(hi?f.c.rowHi:f.c.rowLo)+r]:128; return k>0&&k<128?k:128; }
+function fuelRowCap(f,b,hi,r){ const k=fuelRowK(f,b,hi,r); return k===128?f.cap:Math.min(255,Math.ceil(b[f.c.cap]*256/k)); }
+// byte of a fuel map from another image in the scale of the open one (the «extended range» setting stores halved cells)
+function fuelScaled(from,to,v){
+  if(from===to||!from||!to||romKind(from)!=="P13"||romKind(to)!=="P13") return v;
+  const a=fuelInfo(from),z=fuelInfo(to);
+  // Cells above the limit keep 8 units over it: cut at the limit itself, the neighbours would interpolate leaner than stock.
+  return a.div===z.div?v:a.div===2?Math.min(a.cap/2+8,(v+1)>>1):Math.min(255,v*2);
+}
+// value of a table cell in S.orig / S.ref for comparing with, or copying into, the open image
+const inFuelMap=a=>FUEL_MAPS.some(m=>a>=m&&a<m+200);
+const cellFrom=(t,buf,a)=>inFuelMap(a)?fuelScaled(buf,S.cur,buf[a]):buf[a];
 
 /* ---------- table layouts: list of editable fields per table ---------- */
 function layout(t){
@@ -4762,7 +5011,9 @@ function diffCount(a,b,t){
   if(t.bits) return t.bytes.filter(i=>(a[i]^b[i])&t.bits).length;
   if(t.bytes) return t.bytes.filter(i=>a[i]!==b[i]).length;
   let c=0;
-  for(let i=t.a;i<t.a+t.n && i<ROMSIZE;i++) if(a[i]!==b[i]) c++;
+  // a fuel map recalculated by the «extended range» setting is not a change of its cells
+  const scaled=FUEL_MAPS.includes(t.a)&&romKind(a)==="P13"&&fuelInfo(a).div!==fuelInfo(b).div;
+  for(let i=t.a;i<t.a+t.n && i<ROMSIZE;i++) if(a[i]!==(scaled?fuelScaled(b,a,b[i]):b[i])) c++;
   return c;
 }
 function rpmAxis(buf,hi){
@@ -4773,21 +5024,63 @@ function rpmAxis(buf,hi){
 }
 
 /* ---------- edits with undo ---------- */
+// Values the ECU code cannot take, whatever editor field, paste or group operation they come from.
+// nv: address → new byte. An image that was already wrong stays editable, and its own bytes can always be put back.
+const LOAD_AXIS=0x6050, TPS_MUL={P13:[0x532E,0x5334,0x533A,0x5340],P0L:[0x5997,0x599D,0x59A3,0x59A9]};
+const loadAxisOk=at=>{ if(at(LOAD_AXIS)!==0||at(LOAD_AXIS+9)!==255) return false;
+  for(let i=1;i<10;i++) if(at(LOAD_AXIS+i)<=at(LOAD_AXIS+i-1)) return false;
+  return true; };
+function editRefusal(cur,nv,orig){
+  const now=a=>cur[a], next=a=>nv.has(a)?nv.get(a):cur[a], back=(a,n)=>{ for(let i=0;i<n;i++) if(next(a+i)!==orig[a+i]) return false; return true; };
+  let touched=false; for(let i=0;i<10;i++) touched=touched||nv.has(LOAD_AXIS+i);
+  // 46D3–46D7 looks for the column without an end check: with a last point below 255 it leaves the table
+  if(touched&&!loadAxisOk(next)&&loadAxisOk(now)&&!back(LOAD_AXIS,10))
+    return _t("Ось нагрузки 0x6050: первая точка должна быть 0, последняя — 255, остальные по возрастанию. Иначе ЭБУ читает за пределами карт");
+  // only the low byte of the result is used: 256 → 0 = «no change», 0 and values above 256 give almost no fuel
+  const w=(f,a)=>f(a)|f(a+1)<<8, bad=v=>v<1||v>256;
+  for(const t of TPS_MUL[romKind(cur)==="P0L"?"P0L":"P13"]) for(const y of [t+1,t+4])
+    if((nv.has(y)||nv.has(y+1))&&bad(w(next,y))&&!bad(w(now,y))&&!back(y,2))
+      return _t("Множитель при закрытии дросселя 0x{0}: допустимо от 1 до 256. 256 — подача без изменений, 0 и значения больше 256 почти отключают топливо",y.toString(16).toUpperCase());
+  return "";
+}
+// «Reset this table». Code bytes that go together with recalculated tables come back only together with them: on the page of
+// their own setting; any other table that covers such bytes leaves them alone. left: title of the setting whose bytes were left.
+function resetEdits(t){
+  const list=[], skip=new Map(), fx=fuelxState(S.orig), inj=injFactor(S.orig), title=id=>CATALOG.find(x=>x.id===id).t;
+  if(fx!=="unknown"&&fuelInfo(S.cur).known&&(t.id==="FUELX"||fuelxState(S.cur)!==fx)){
+    if(t.id==="FUELX") return {list:fuelxEdits(S.cur,S.orig,fx==="on"),left:""};
+    for(const a of [FUELX.half,FUELX.one,FUELX.cap]) skip.set(a,"FUELX");
+  }
+  if(inj!==undefined&&injFactor(S.cur)!==undefined&&(t.id==="INJ"||injFactor(S.cur)!==inj)){
+    if(t.id==="INJ") return {list:injEdits(S.cur,S.orig,inj,true),left:""};
+    for(let i=0;i<INJ.on.length;i++) skip.set(INJ.a+i,"INJ");
+  }
+  // the cranking pulses come back in the scale of the injectors set in the open image
+  const file=S.orig.slice();
+  if(skip.has(INJ.a)) for(let i=0;i<INJ.crankN;i++){ const p=INJ.crank+3*i+1, v=scalePulse(rd(S.orig,p,2),injFactor(S.cur)??512,inj??512); file[p]=v&255; file[p+1]=v>>8; }
+  let left="";
+  for(const a of (t.bytes||Array.from({length:t.n},(_,i)=>t.a+i))){
+    if(skip.has(a)){ if(S.cur[a]!==S.orig[a]) left=title(skip.get(a)); continue; }
+    const own=t.mask?t.mask(a):t.bits||0xFF; list.push({a,w:1,v:(S.cur[a]&~own&0xFF)|((inFuelMap(a)?cellFrom(t,S.orig,a):file[a])&own)});
+  }
+  return {list,left};
+}
 function applyEdits(list,label){
   // list: [{a,w,v}] ; records byte-level old/new
   // A value that is not a number (empty field, 0/0) must not reach the ROM: a typed array stores NaN as 0.
   if(list.some(e=>!Number.isFinite(e.v))){ toast(_t("Нужно число: правка не применена")); return false; }
-  const rec=[];
+  const nv=new Map();
   for(const e of list){
     if(e.a<0 || e.a+e.w>ROMSIZE) continue;
     const max = e.w===2 ? 0xFFFF : 0xFF;
     const v = Math.max(0, Math.min(max, Math.round(e.v)));
-    for(let k=0;k<e.w;k++){
-      const ad=e.a+k, nv = e.w===2 ? (k? (v>>8)&255 : v&255) : v;
-      if(S.cur[ad]!==nv){ rec.push([ad,S.cur[ad],nv]); S.cur[ad]=nv; }
-    }
+    for(let k=0;k<e.w;k++) nv.set(e.a+k, e.w===2 ? (k? (v>>8)&255 : v&255) : v);
   }
+  const rec=[...nv].filter(([a,v])=>S.cur[a]!==v).map(([a,v])=>[a,S.cur[a],v]);
   if(!rec.length) return false;
+  const why=editRefusal(S.cur,new Map(rec.map(([a,,v])=>[a,v])),S.orig);
+  if(why){ toast(why); refresh(); return false; }
+  for(const [a,,v] of rec) S.cur[a]=v;
   S.undo.push({label,rec}); S.redo.length=0; refresh(); return true;
 }
 function undo(){
@@ -4838,6 +5131,9 @@ const LIVE=(()=>{
     for(const a of s){ const r=out[out.length-1]; if(r && r.a+r.n===a && r.n<RUN_MAX) r.n++; else out.push({a,n:1}); }
     return out;
   }
+  // Settings that change code and tables at once. Tables go to a running ECU immediately, code waits for the ignition to be off,
+  // so while such code differs its tables wait too: halved maps with the stock code would run the engine lean.
+  const LINKED=[{code:[0x2CEB,0x2D0D],data:[[0x60AA,0x623A],[0x6921,0x6922]]},{code:[0x48FA,0x48FB,0x48FC,0x48FD,0x48FE],data:[[0x537A,0x538F]]}];
   function parseInfo(txt){ const o={}; for(const m of String(txt).matchAll(/(\w+)=(\S+)/g)) o[m[1]]=m[2]; return o; }
   // ROM byte -> catalog tables that cover it; bytes outside every table count as code
   function dataMask(catalog){
@@ -5025,7 +5321,8 @@ const LIVE=(()=>{
       const t=target(cur,fixCk,this.csum), d=this.dev, data=[], code=[];
       // P13Live keeps the sum itself when the image sum is 0 and the host leaves the compensator alone
       const fwSum=this.kind==="p13live" && this.auto && sum8(d)===0 && sum8(t)===0;
-      for(let i=0;i<ROM_N;i++) if(t[i]!==d[i] && i!==this.csum) (this.mask[i]?data:code).push(i);
+      const wait=LINKED.filter(g=>g.code.some(a=>t[a]!==d[a])).flatMap(g=>g.data), hold=i=>wait.some(([a,z])=>i>=a&&i<z);
+      for(let i=0;i<ROM_N;i++) if(t[i]!==d[i] && i!==this.csum) (this.mask[i]&&!hold(i)?data:code).push(i);
       return {t,data,code,fwSum,csumDiff:t[this.csum]!==d[this.csum]};
     }
     // send differences: data now, code only when allowed (ignition off), compensator last
@@ -5200,7 +5497,9 @@ const LIVE=(()=>{
 })();
 
 /* ---------- Autotune of the fuel maps by the wideband sensor (pure; tests/autotune.cjs) ---------- */
-// Map byte = injection multiplier, so new byte = old × (AFR measured / AFR target) × O2 trim.
+// Map byte = injection multiplier, so new byte = old × (AFR measured / AFR target). The ECU uses the map only in the enrichment
+// mode (fuelMapOn) and holds the O2 trim at ×1.0 there, so a trim away from 1 also means «map not in use». Cells outside the
+// working range act as its ends: the correction starts from the effective value and stays inside the range.
 // Rows on the period axis of the map (0x6000 LOW, 0x6028 HIGH), columns on the load axis 0x6050, load ≈ MAP byte (raw − 24)·2.
 const TUNE=(()=>{
   const ROWS=20, COLS=10, MAPS={LOW:{a:0x60AA,axis:0x6000},HIGH:{a:0x6172,axis:0x6028}};
@@ -5237,22 +5536,27 @@ const TUNE=(()=>{
   function stateFromFrame(d,have,t){
     const v=LIVE.decodeEcu(d), ok=pid=>!have||have.has(pid);
     return {t, rpm:v.rpm, period:d[0]<<8|d[1], load:Math.max(0,Math.min(255,(d[0x12]-24)*2)), tps:d[0x14], ect:v.ect,
-      inj:(d[0x24]<<8|d[0x25]), trim:ok(0x20)&&d[0x20]?d[0x20]/128:1, vtec:!!v.vtec, start:!!v.start, knock:ok(0x27)?v.knock:0};
+      inj:(d[0x24]<<8|d[0x25]), trim:ok(0x20)&&d[0x20]?d[0x20]/128:1, vtec:!!v.vtec, start:!!v.start, knock:ok(0x27)?v.knock:0, ectRaw:d[0x10], retard:ok(0x27)?d[0x27]:0};
   }
   function createTuner(rom,opt={}){
     const o={...OPT,...opt}, hist=[];
     const acc={LOW:{w:new Float64Array(ROWS*COLS),m:new Float64Array(ROWS*COLS)},HIGH:{w:new Float64Array(ROWS*COLS),m:new Float64Array(ROWS*COLS)}};
     const stats={used:0,rejected:{}}, warn={lean:0,knock:0};
+    // Above this rpm byte a timer runs (P13 0x1DC, P0L 0x1E8, about 5 minutes); then every cell gives the floor ×1.375
+    const longRpm=rom[fuelInfo(rom).c.long]; let longFrom=null;
     const targets={LOW:defaultTargets(rom,"LOW"),HIGH:defaultTargets(rom,"HIGH")};
     // map bytes the evidence belongs to: a cell changed by anything (hand edit, undo, applied suggestion) starts again
     const seen={LOW:rom.slice(MAPS.LOW.a,MAPS.LOW.a+ROWS*COLS),HIGH:rom.slice(MAPS.HIGH.a,MAPS.HIGH.a+ROWS*COLS)};
     function follow(img){ for(const map of ["LOW","HIGH"]) for(let i=0;i<ROWS*COLS;i++){ const v=img[MAPS[map].a+i];
       if(v!==seen[map][i]){ seen[map][i]=v; acc[map].w[i]=0; acc[map].m[i]=0; } } }
     const reject=k=>{ stats.rejected[k]=(stats.rejected[k]||0)+1; return k; };
-    function push(st){ hist.push(st); while(hist.length&&hist[0].t<st.t-o.history) hist.shift(); }
+    function push(st){
+      if(!(rpmToB(st.rpm)>=longRpm)) longFrom=null; else if(longFrom===null||st.t<longFrom) longFrom=st.t;
+      hist.push(st); while(hist.length&&hist[0].t<st.t-o.history) hist.shift(); }
     // AFR measured at time t (ms); the exhaust reaches the sensor after 2 revolutions + extraDelay
-    function feedAfr(t,afr,{vtecBoard=true,readMap=null,rom:img=rom}={}){
+    function feedAfr(t,afr,{vtecBoard=true,readMap=null,rom:img=rom,held=false}={}){
       follow(img);
+      if(held) return reject("held");
       if(afr==null||!(afr>0)) return reject("afr");
       const last=hist[hist.length-1]; if(!last) return reject("noData");
       const delay=(last.rpm>0?120000/last.rpm:0)+o.extraDelay, at=t-delay;
@@ -5277,9 +5581,26 @@ const TUNE=(()=>{
       if(span(h=>h.tps)>o.tpsTol) return reject("tps");
       const map=st.vtec&&vtecBoard?"HIGH":"LOW";
       if(readMap&&readMap!==map) return reject("trace");
+      // is the map in the injection factor at all?
+      const f=fuelInfo(img);
+      if(!f.known) return reject("code");
+      if(win.some(h=>Math.abs(h.trim-1)>.02)) return reject("closed");
+      // P0L switches the map on by MAP only after a counter of 100 passes (0x1EC), so more history is needed there
+      const long=f.p0l?hist.filter(h=>h.t>=at-o.window-1000&&h.t<=at):win;
+      if(long.some(h=>!fuelMapOn(f,img,h.rpm,h.load,h.tps))) return reject("noMap");
+      if(f.p0l&&at-long[0].t<(o.window+1000)*.8) return reject("short");
+      // bit 5 of variant byte 1: from about 100 °C the row table of 2D1D (6923/6937, up to 7 % less fuel at high rpm) is left out,
+      // so these samples do not belong with those of a normally warm engine
+      if(f.var5&&st.ectRaw<=0x1D&&rpmToB(st.rpm)>=0xBA) return reject("hot");
+      // every board: a hot engine gets extra fuel by its own table (P13 0x528B → 0x199), the map must not be leaned for that
+      if(f.c.ect.some(a=>byteCurve(img,a,st.ectRaw)>128)) return reject("hot");
+      if(longFrom!==null&&at-longFrom>240000) return reject("long");
+      if(st.retard>=7){ warn.knock++; return reject("retard"); }
       const r=frac(periodAxis(img,map),st.period,true), c=frac(loadAxis(img),st.load,false), cells=cellWeights(r,c);
+      const ve=interp(img.subarray(MAPS[map].a,MAPS[map].a+ROWS*COLS),cells), gate=byteCurve(img,f.c.gate,st.ectRaw);
+      if(gate>64&&Math.floor(ve/f.div)<=gate) return reject("cold");
       const target=interp(targets[map],cells);
-      const mult=afr/target*st.trim;
+      const mult=afr/target;
       if(!(mult>.5&&mult<1.6)) return reject("range");
       for(const [i,w] of cells){ acc[map].w[i]+=w; acc[map].m[i]+=w*mult; }
       if(afr>13.5&&st.load/255>.7) warn.lean++;
@@ -5290,12 +5611,15 @@ const TUNE=(()=>{
     // suggested bytes: only cells with enough data, step limited, unchanged cells left out
     function suggestions(cur,{maxStep=o.maxStep,minConf=o.minConf}={}){
       follow(cur);
-      const out=[];
+      const out=[], f=fuelInfo(cur), fit=(v,cap)=>Math.max(f.one,Math.min(cap,v));
       for(const map of ["LOW","HIGH"]) for(let i=0;i<ROWS*COLS;i++){
         const w=acc[map].w[i]; if(w<minConf) continue;
         const mult=acc[map].m[i]/w, a=MAPS[map].a+i, old=cur[a];
-        const nv=Math.max(1,Math.min(255,Math.round(old*Math.max(1-maxStep,Math.min(1+maxStep,mult)))));
-        out.push({map,i,a,old,new:nv,mult,conf:w});
+        const cap=fuelRowCap(f,cur,map==="HIGH",Math.floor(i/COLS));
+        const eff=fit(old,cap), want=Math.round(eff*Math.max(1-maxStep,Math.min(1+maxStep,mult))), nv=fit(want,cap);
+        // at the end of the range the cell cannot help any more: say so instead of writing the same effect again
+        const limit=mult>1.01&&eff>=cap?"hi":mult<.99&&eff<=f.one+f.div-1?"lo":"";
+        out.push({map,i,a,old,new:limit||nv===eff?old:nv,mult,conf:w,limit});
       }
       return out;
     }
@@ -5653,6 +5977,61 @@ function speedPane(preview){
     w.textContent=_t("Ограничитель разрешён только для части плат. Сверьте вариант своей платы с таблицей в разделе «Паспорт и расчёты».");
     pn.append(w); }
   wrap.append(pn);
+  return wrap;
+}
+
+/* ---------- extended fuel range, other injectors ---------- */
+// title block shared by the two panes; returns {wrap, pn} or {wrap} while no ROM is open
+function featFrame(html,preview){
+  const wrap=document.createElement("div"); wrap.style.cssText="display:flex;flex-direction:column;gap:14px";
+  const d=document.createElement("div"); d.className="titlebar"; d.innerHTML=html; wrap.append(d);
+  if(preview){ const n=document.createElement("div"); n.className="note"; n.textContent=_t("Откройте образ ROM для просмотра значений."); d.append(n); return {wrap}; }
+  const pn=document.createElement("div"); pn.className="panel"; pn.style.maxWidth="640px"; pn.innerHTML=_t("<h2>Настройка</h2>"); wrap.append(pn);
+  return {wrap,pn};
+}
+const featWarn=(pn,text,id)=>{ const w=document.createElement("div"); w.className="msg warn"; w.style.marginTop="10px"; w.textContent=text; if(id) w.id=id; pn.append(w); };
+function fuelxPane(preview){
+  const {wrap,pn}=featFrame(_t(`<h1>Расширенный диапазон топлива</h1><div class="meta mono"><span>код 0x2CEB, 0x2D0D</span><span>предел 0x6921</span><span>карты 0x60AA, 0x6172</span><span>~ проверено на интерпретаторе, в машине не проверено</span></div>
+  <div class="note">Заводские топливные карты могут добавить не больше 38 % топлива. Для наддува этого мало. С этой настройкой ячейка карты может увеличить подачу почти в четыре раза, а смесь сразу после включения остаётся прежней или чуть богаче. Одна единица ячейки станет вдвое крупнее, около 1 %.</div><details class="techNote"><summary>Как работает ЭБУ</summary><div class="note">Интерполированное значение карты ЭБУ делит на 2 (0x2D0D, SRLB) и ограничивает байтом 0x6921 = 88, то есть ×1,38 при масштабе 64 = ×1,0. Настройка заменяет деление на NOP, постоянную ×1,0 в 0x2CEB с 0x80 на 0x40, делит все 400 ячеек на 2 с округлением вверх и ставит предел 255. Приём известен по патчам CROME, адреса и действие проверены по коду P13.</div></details>`),preview);
+  if(!pn) return wrap;
+  const st=fuelxState(S.cur), known=st!=="unknown", rows=st==="off"&&fuelxRows(S.cur), f=fuelInfo(S.cur);
+  const p=document.createElement("p"); p.id="fuelxState"; p.setAttribute("role","status");
+  p.textContent=st==="on"?_t("Включён: ячейка 64 — без добавки, {0} и выше — ×{1}.",f.cap,(f.cap/64).toFixed(2)):st==="off"?_t("Выключен: рабочий диапазон ячеек 130–176, выше {0} топливо не растёт.",f.cap):_t("Код топливных карт изменён иначе. Настройка недоступна.");
+  pn.append(p);
+  const lab=document.createElement("label"); lab.className="toggle";
+  lab.innerHTML=_t(`<input type="checkbox" id="fuelxOn" {0} {1}> Расширенный диапазон включён`,st==="on"?"checked":"",known&&!rows?"":"disabled");
+  lab.querySelector("input").onchange=e=>{ const on=e.target.checked;
+    if(!on&&FUEL_MAPS.some(m=>S.cur.slice(m,m+200).some(v=>v>96))&&!confirm(_t("В картах есть ячейки больше 96. В заводском диапазоне они дадут меньше топлива, чем сейчас. Вернуть заводской диапазон?"))){ refresh(); return; }
+    if(applyEdits(fuelxEdits(S.cur,S.orig,on),on?_t("топливо: расширенный диапазон"):_t("топливо: заводской диапазон"))) toast(on?_t("Расширенный диапазон включён, карты пересчитаны"):_t("Заводской диапазон возвращён")); };
+  pn.append(lab);
+  if(st==="on"&&f.cap<255) featWarn(pn,_t("Предел 0x6921 меньше 255, поэтому потолок карты ниже возможного. Его меняют на странице «Детонация и топливо»."),"fuelxCap");
+  if(st==="off"&&![88,S.orig[FUELX.cap]].includes(S.cur[FUELX.cap])) featWarn(pn,_t("Предел 0x6921 изменён: {0}. Включение поставит 255, выключение вернёт значение из файла.",S.cur[FUELX.cap]),"fuelxLimit");
+  if(rows) featWarn(pn,_t("Эта прошивка в начале большой нагрузки вместо деления на 2 умножает карту на таблицу 0x6923/0x6937 (128 = половина). После пересчёта карт топлива стало бы вдвое меньше, поэтому включить расширенный диапазон здесь нельзя."),"fuelxRows");
+  featWarn(pn,_t("Карту после включения настраивайте заново по широкополосной лямбде. Топливная карта, вставленная из обычной прошивки, даст вдвое больше топлива. В режиме Live карты этой настройки ждут выключения зажигания вместе с кодом. Нижний предел 0x6922 действует как раньше: примерно через 5 минут непрерывной работы выше 6770 об/мин."));
+  return wrap;
+}
+function injPane(preview){
+  const {wrap,pn}=featFrame(_t(`<h1>Другие форсунки</h1><div class="meta mono"><span>код 0x48F9–0x4900</span><span>пуск 0x537A</span><span>~ проверено на интерпретаторе, в машине не проверено</span></div>
+  <div class="note">Если форсунки льют больше или меньше заводских, ЭБУ нужно открывать их на другое время. Укажите старую и новую производительность: редактор пересчитает общий множитель впрыска и импульсы при пуске, карты останутся прежними.</div><details class="techNote"><summary>Как работает ЭБУ</summary><div class="note">Код 0x48F6 умножает длительность впрыска на (512 + поправка)/512, где поправка — знаковый байт 0x184 по перемычкам RP7/RP8. Она действует только при 0x7FF1 = 0 и бите 0 байта 0x7FF0 = 1, в заводских прошивках равна 0. Настройка подставляет вместо этой суммы постоянную 512 × старая / новая. Импульсы при пуске (0x537A) — это отдельная таблица времени, она пересчитывается тем же отношением.</div></details>`),preview);
+  if(!pn) return wrap;
+  const f=injFactor(S.cur);
+  const p=document.createElement("p"); p.id="injState"; p.setAttribute("role","status");
+  p.textContent=f===undefined?_t("Код 0x48F6 изменён иначе. Настройка недоступна."):f===null?_t("Заводской код: форсунки не менялись."):_t("Множитель впрыска ×{0} — форсунки в {1} раза от заводских.",(f/512).toFixed(3),(512/f).toFixed(2));
+  pn.append(p);
+  if(f===undefined) return wrap;
+  const box=document.createElement("div");
+  box.innerHTML=_t(`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label>Старые, см³/мин <input id="injOld" type="number" min="50" max="3000" step="1" value="345" style="width:6em"></label>
+    <label>Новые, см³/мин <input id="injNew" type="number" min="50" max="3000" step="1" value="{0}" style="width:6em"></label></div>
+    <label class="toggle" style="margin-top:8px"><input type="checkbox" id="injCrank" checked> Пересчитать импульсы при пуске</label>
+    <p><button class="btn small" id="injSet">Пересчитать</button> <button class="btn small" id="injBack" {1}>Вернуть заводской код</button></p>`,f===null?345:Math.round(345*512/f),f===null?"disabled":"");
+  pn.append(box);
+  const q=id=>box.querySelector("#"+id), crank=()=>q("injCrank").checked;
+  q("injSet").onclick=()=>{ const o=q("injOld").valueAsNumber,n=q("injNew").valueAsNumber,k=Math.round(512*o/n);
+    if(!(o>=50&&n>=50)) return toast(_t("Укажите производительность форсунок, от 50 см³/мин"));
+    if(k<INJ.min||k>INJ.max) return toast(_t("Форсунки могут быть больше заводских не более чем в 4 раза или меньше не более чем на 20 %"));
+    if(applyEdits(injEdits(S.cur,S.orig,k,crank()),_t("форсунки {0} → {1} см³/мин",o,n))) toast(_t("Впрыск пересчитан: ×{0}",(k/512).toFixed(3))); else toast(_t("Уже так и есть")); };
+  q("injBack").onclick=()=>{ if(applyEdits(injEdits(S.cur,S.orig,null,crank()),_t("форсунки: заводской код"))) toast(_t("Заводской код впрыска возвращён")); };
+  featWarn(pn,_t("Производительность берите при одном и том же давлении топлива. Не пересчитываются: время открытия форсунки по напряжению (таблица 0x52FB), добавки при резком открытии дросселя и при возобновлении впрыска. Поправка перемычек RP1/RP2 (до +5 %) действует как раньше. Первый пуск — с широкополосной лямбдой."));
   return wrap;
 }
 
@@ -6072,6 +6451,9 @@ function celPane(preview){
   const w2=document.createElement("div"); w2.className="msg warn"; w2.style.marginTop="10px";
   w2.textContent=_t("Снимая код с лампы, вы перестаёте видеть неисправность во время езды — проверяйте память кодов на сервисном разъёме. Можно и наоборот: добавить на лампу, например, код 20, если ELD установлен. На работу двигателя маски не влияют. В машине не проверялось.");
   pn.append(w2);
+  const w3=document.createElement("p"); w3.className="axisnote"; w3.style.margin="10px 0 0";
+  w3.textContent=_t("Если лампа горит, а кода в памяти нет, причина может быть в самом блоке. Второй микроконтроллер платы посылает на вход P3IO.5 импульсы около 433 Гц. Когда они пропадают примерно на 0,35 с, ЭБУ ставит флаг 0x233.7 и зажигает лампу без кода. Частота — по измерению AwonSawsay, остальное — по коду.");
+  pn.append(w3);
   wrap.append(pn);
   return wrap;
 }
@@ -6219,11 +6601,12 @@ function explainTable(t){
   const a=t.p13a??t.a;
   if(t.f==="grid"&&t.u==="deg")return _t("Выберите обороты по строке и нагрузку по столбцу. В ячейке указан базовый угол до поправок. Под заголовком можно посмотреть, как меняется угол при разных поправках.");
   if(t.f==="grid11"&&t.u==="deg")return _t("В рабочем диапазоне EGR эта карта может заменить основную. Раскройте «Переключение карт EGR», чтобы проверить условия и сравнить углы. Последняя строка нужна для расчёта между соседними точками.");
-  if([0x60AA,0x6172].includes(a))return _t("Эти значения определяют подачу топлива при разных оборотах и нагрузке. При прочих равных увеличение значения на 10 % увеличивает эту часть подачи на 10 %. Полная длительность впрыска зависит и от других поправок.");
+  if(FUEL_MAPS.includes(a))return _t("Карта задаёт обогащение под нагрузкой. ЭБУ использует её, только когда нагрузка (или дроссель) выше порога; в остальное время он держит смесь по лямбда-зонду, и правка ячеек там ничего не меняет. Внутри рабочего диапазона прибавка 10 % к значению даёт около 10 % топлива. Диапазон и порог указаны под таблицей.");
   if([0x623A,0x62A8,0x6316,0x6384].includes(a))return _t("При активной коррекции EGR ЭБУ подставляет 128 вместо значения основной карты и берёт множитель из этой таблицы. В исходных единицах 128 означает 100 %. Одна только ошибка 12 эту карту не включает.");
   if([0x6740,0x67AE,0x681C,0x688A].includes(a))return _t("Здесь задан желаемый подъём клапана EGR при разных оборотах и нагрузке. Фактическое положение ЭБУ проверяет по датчику.");
   if([0x6000,0x6028].includes(a))return _t("Эта ось задаёт обороты для строк сразу нескольких карт. При изменении точки значения в строках останутся прежними, но будут применяться на других оборотах.");
-  if(a===0x6050)return _t("Точки этой оси задают нагрузку для столбцов карт. Расположите их от меньшей нагрузки к большей. Изменение оси затронет сразу несколько карт.");
+  if(a===0x6050)return _t("Точки этой оси задают нагрузку для столбцов карт. Первая точка должна остаться 0, последняя — 255, между ними значения растут: ЭБУ ищет столбец без проверки конца оси. Изменение оси затронет сразу несколько карт.");
+  if([...TPS_MUL.P13].includes(a))return _t("При закрытии дросселя ЭБУ на короткое время уменьшает подачу. 256 — подача без изменений, 128 — половина. Допустимо от 1 до 256, другие значения редактор не запишет.");
   if([0x5547,0x554A,0x554D,0x5550].includes(a))return _t("Три числа задают реакцию регулятора холостого хода. Первое отвечает за отклонение от цели, второе за накопленную ошибку, третье за изменение оборотов. Сравните наборы в разделе «Паспорт и расчёты» → «Холостой ход».");
   if(a===0x50C8)return _t("Если на холостом ходу обороты выше цели, ЭБУ делает искру позже, чтобы их снизить. По горизонтали указана разница периодов вращения, а не разница в об/мин.");
   if(a===0x50DC)return _t("Если на холостом ходу обороты ниже цели, ЭБУ делает искру раньше, чтобы их поднять. По горизонтали указана разница периодов вращения.");
@@ -6513,6 +6896,20 @@ function ignitionPreview(t,L,table){
   return box;
 }
 
+// under the main fuel maps: when the ECU uses the map and which cell values do anything
+function fuelNote(f,b,hi){
+  const p=document.createElement("p"); p.className="axisnote"; p.id="fuelNote";
+  const x=v=>(v/f.div/64).toFixed(3), h=a=>"0x"+hex(a), k=Math.min(...Array.from({length:20},(_,r)=>fuelRowK(f,b,hi,r)));
+  p.textContent=(f.known?"":_t("Код расчёта топлива изменён, пояснение ниже может не подходить. "))+
+    _t("Когда работает карта: MAP-байт выше порога {0} (кривая по оборотам)",h(f.c.map))+
+    (f.tpsAlone?_t(" или TPS выше порога {0}",h(f.c.tps))+(f.p0l&&f.var5?_t(" (дроссель — только ниже ≈3800…4000 об/мин)"):""):_t(". На платах с битом 0x20 в варианте (в этом файле такие есть) одного открытия дросселя мало"))+". "+
+    _t("Бледные ячейки лежат на пороге MAP или ниже него: они влияют только через соседние{0}. ",f.tpsAlone?_t(" и при широко открытом дросселе"):"")+
+    _t("Рабочий диапазон ячейки {0}…{1} (×{2}…×{3}); меньше — как ×1,000, больше — тот же ×{3}. Подчёркнуты ячейки вне диапазона. ",f.one+f.div,f.cap,x(f.one+f.div),x(f.cap))+
+    (f.div===2?_t("ЭБУ делит значение на 2, поэтому соседние чётное и нечётное дают одно и то же. "):_t("Включён расширенный диапазон: ×1,0 — это 64. "))+
+    (k<128?_t("В начале большой нагрузки вместо деления на 2 работает таблица строк {0}: на высоких оборотах подача меньше, до ×{1} от обычной, и там действуют ячейки до {2}. ",h(hi?f.c.rowHi:f.c.rowLo),(k/128).toFixed(2),Math.min(255,Math.ceil(b[f.c.cap]*256/k))):"")+
+    _t("Числа верны для прогретого двигателя.");
+  return p;
+}
 function gridEditor(t,L){
   const wrap=document.createElement("div");
   wrap.style.display="flex";
@@ -6558,7 +6955,7 @@ function gridEditor(t,L){
       }
     } else for(const [r,c] of cellsSel()){
       const a=at(r,c);
-      list.push({a,w:1,v:opValue(op,S.cur[a],val,S.orig[a],S.ref?S.ref[a]:S.cur[a],raw?null:t)});
+      list.push({a,w:1,v:opValue(op,S.cur[a],val,cellFrom(t,S.orig,a),S.ref?cellFrom(t,S.ref,a):S.cur[a],raw?null:t)});
     }
     applyEdits(list, `${t.id}: ${op}`);
   };
@@ -6571,6 +6968,8 @@ function gridEditor(t,L){
   wrap.append(toolbar(doOp,_t("Выделение: клик, Shift+клик или протяжка. Ввод числа — сразу в ячейку, Enter — записать. +/− меняют на 1 сырую единицу, Ctrl+C / Ctrl+V — копирование в Excel и обратно."),t));
   let vals=[]; for(let r=0;r<R;r++) for(let c=0;c<C;c++) vals.push(S.cur[at(r,c)]);
   const lo=Math.min(...vals), hi=Math.max(...vals);
+  const fuel=FUEL_MAPS.includes(t.p13a??t.a)?fuelInfo(S.cur):null;
+  const entry=fuel?Array.from({length:R},(_,r)=>fuelEntry(fuel,S.cur,axis[r])):null;
   const sc=document.createElement("div"); sc.className="scroll";
   const tb=document.createElement("table"); tb.className="grid"; tb.tabIndex=0; tb.id="gridTable";
   let h=_t(`<thead><tr><th>об/мин \\ нагрузка</th>{0}</tr></thead><tbody>`,loadAx.map(v=>_t(`<th title="0x6050: сырое {0}">{1}%</th>`,v,Math.round(v*100/255))).join(""));
@@ -6579,9 +6978,16 @@ function gridEditor(t,L){
     h+=`<tr><th>${axis[r]??""}</th>`;
     for(let c=0;c<C;c++){
       const a=at(r,c), v=S.cur[a];
-      const cls=[]; if(v!==S.orig[a]) cls.push("chg"); if(S.ref && v!==S.ref[a]) cls.push("rdf");
+      const ov=cellFrom(t,S.orig,a), rv=S.ref?cellFrom(t,S.ref,a):0;
+      const cls=[]; if(v!==ov) cls.push("chg"); if(S.ref && v!==rv) cls.push("rdf");
       if(r>=r0&&r<=r1&&c>=c0&&c<=c1) cls.push("sel"); if(r===S.cell.r2&&c===S.cell.c2) cls.push("cur");
-      const tip=_t(`0x{0} · сырое {1} · было {2}`,hex(a),v,disp(t,S.orig[a]))+(S.ref?_t(` · эталон {0}`,disp(t,S.ref[a])):"");
+      let tip=_t(`0x{0} · сырое {1} · было {2}`,hex(a),v,disp(t,ov))+(S.ref?_t(` · эталон {0}`,disp(t,rv)):"");
+      if(fuel){
+        const below=loadAx[c]<=entry[r].map, k=fuelRowK(fuel,S.cur,t.hi,r), out=v<fuel.one||v>fuelRowCap(fuel,S.cur,t.hi,r);
+        if(below) cls.push("fOff"); if(out) cls.push("fOut");
+        tip+=_t(" · множитель ×{0}",(Math.floor(Math.max(fuel.one,Math.min(fuel.cap,v))/fuel.div)/64).toFixed(3))+(k<128?_t(" (в начале большой нагрузки ×{0})",(Math.max(64,Math.min(S.cur[fuel.c.cap],Math.floor(v*k/256)))/64).toFixed(3)):"")+(out?_t(" (вне рабочего диапазона)"):"")+
+          (below?_t(" · ниже порога MAP {0}",Math.round(entry[r].map)):"");
+      }
       h+=`<td class="${cls.join(" ")}" data-r="${r}" data-c="${c}" data-ra="${a}" style="background:${heat(v,lo,hi)}" title="${tip}">${disp(t,v)}</td>`;
     }
     h+="</tr>";
@@ -6694,8 +7100,9 @@ function gridEditor(t,L){
   wrap.append(row);
   const lg=document.createElement("div"); lg.className="legend";
   lg.innerHTML=_t(`<span class="mono">{0}</span><span class="ramp" style="background:linear-gradient(90deg,{1})"></span><span class="mono">{2}</span>
-  <span>· строки — обороты ({3}), столбцы — ось нагрузки 0x6050 в % от полной шкалы (растёт с MAP, 100% ≈ полный газ). {4}</span>`,disp(t,lo),[0,.25,.5,.75,1].map(f=>heat(lo+(hi-lo)*f,lo,hi)).join(","),disp(t,hi),t.hi?_t("ось высоких кулачков 0x6028"):fullRom()?_t("ось низких кулачков 0x6000"):_t("ось 0x6000"),unitOf(t)?unitNote(t):(t.u?_t("Показаны сырые байты."):_t("Значения — сырые байты; топливо линейно: +10% к байту = +10% длительности впрыска.")));
+  <span>· строки — обороты ({3}), столбцы — ось нагрузки 0x6050 в % от полной шкалы (растёт с MAP, 100% ≈ полный газ). {4}</span>`,disp(t,lo),[0,.25,.5,.75,1].map(f=>heat(lo+(hi-lo)*f,lo,hi)).join(","),disp(t,hi),t.hi?_t("ось высоких кулачков 0x6028"):fullRom()?_t("ось низких кулачков 0x6000"):_t("ось 0x6000"),unitOf(t)?unitNote(t):(t.u?_t("Показаны сырые байты."):_t("Значения — сырые байты.")));
   wrap.append(lg);
+  if(fuel) wrap.append(fuelNote(fuel,S.cur,t.hi));
   requestAnimationFrame(()=>{ if(document.activeElement===document.body) tb.focus({preventScroll:true}); });
   return wrap;
 }
@@ -6729,7 +7136,8 @@ function grid3d(t,L,tb,sc,row,axis,loadAx,sel){
   box._draw=()=>draw(); box.dataset.t=t.id;
   let proj=[], hover=null;
   let delta=false;
-  const val=(buf,r,c)=>delta?(buf===S.cur?S.cur[at(r,c)]-S.ref[at(r,c)]:0):buf[at(r,c)];
+  const cell=(buf,r,c)=>buf===S.cur?buf[at(r,c)]:cellFrom(t,buf,at(r,c));
+  const val=(buf,r,c)=>delta?(buf===S.cur?cell(S.cur,r,c)-cell(S.ref,r,c):0):cell(buf,r,c);
   if(S.ref){
     const btn=document.createElement("button"),detail=document.createElement("div");
     btn.className="btn small";btn.textContent=_t("Разница");btn.setAttribute("aria-pressed","false");
@@ -6737,7 +7145,7 @@ function grid3d(t,L,tb,sc,row,axis,loadAx,sel){
     const a=t.hi?0x6028:0x6000;
     const mismatch=[...S.cur.slice(a,a+40)].some((v,i)=>v!==S.ref[a+i])||loadAx.some((v,i)=>v!==S.ref[0x6050+i]);
     function describe(){
-      const d=Array.from({length:R*C},(_,i)=>S.cur[t.a+i]-S.ref[t.a+i]);
+      const d=Array.from({length:R*C},(_,i)=>S.cur[t.a+i]-cellFrom(t,S.ref,t.a+i));
       detail.textContent=(delta?_t("Δ по индексам · текущая − эталон · ")+disp(t,Math.min(...d))+"…"+disp(t,Math.max(...d))+" "+(unitOf(t)?.s||_t("ед."))+_t(" · сетка = 0"):_t("Сетка — эталон"))+
         (mismatch?_t(" · Оси различаются. Ячейки с одинаковыми номерами могут соответствовать разным оборотам или нагрузке."):"");
     }
@@ -6878,7 +7286,7 @@ function grid3d(t,L,tb,sc,row,axis,loadAx,sel){
       g.globalAlpha=1;
     }
     // changed cells, selection, current cell
-    for(const q of proj) if(S.cur[at(q.r,q.c)]!==S.orig[at(q.r,q.c)]){
+    for(const q of proj) if(S.cur[at(q.r,q.c)]!==cell(S.orig,q.r,q.c)){
       g.beginPath();
       g.arc(q.x,q.y,3,0,7);
       g.fillStyle=chgC;
@@ -7023,7 +7431,7 @@ function pasteRows(txt){
   return String(txt).replace(/[\r\n]+$/,"").split(/\r?\n/).map(l=>(l.includes("\t")?l.split("\t"):l.includes(";")?l.split(";"):l.trim().split(/ +/)).map(x=>x.trim()));
 }
 function xLabel(t,x,w){
-  if(t.x==="RPMb" && w===1) return _t(`{0} ({1} об/мин)`,x,rpmB(x));
+  if(t.x==="RPMb" && w===1) return x===255?_t("255 (выше 10 000 об/мин)"):_t(`{0} ({1} об/мин)`,x,rpmB(x));
   if(t.x==="ECT" && w===1) return `${x} (≈${Math.round(ectC(x))} °C)`;
   if((t.x==="MAP"||t.x==="BARO") && w===1) return _t(`{0} (≈{1} кПа)`,x,Math.round(mapKpa(x)));
   if(t.x==="VBAT" && w===1) return _t(`{0} (≈{1} В)`,x,(x/VBAT_DIV).toFixed(1));
@@ -7340,9 +7748,8 @@ function sidePanels(t){
   r.style.marginTop="8px";
   r.textContent=_t("Сбросить эту таблицу");
     r.onclick=()=>{
-      const list=[];
-      for(const a of (t.bytes||Array.from({length:t.n},(_,i)=>t.a+i))) { const own=t.mask?t.mask(a):t.bits||0xFF; list.push({a,w:1,v:(S.cur[a]&~own&0xFF)|(S.orig[a]&own)}); }
-      if(!applyEdits(list,_t(`{0}: сброс`,t.id))) toast(_t("В этой таблице нет изменений"));
+      const {list,left}=resetEdits(t);
+      if(!applyEdits(list,_t(`{0}: сброс`,t.id))) toast(left?_t("Эти байты меняет быстрая настройка «{0}». Сбросьте её на её странице.",left):_t("В этой таблице нет изменений"));
     };
     ch.append(r); }
   box.append(ch);
@@ -7462,6 +7869,12 @@ function inspectRom(b){
     }
   }
   for(let a=0x6051;a<=0x6059;a++)if(b[a]<=b[a-1]){warn(a,_t("Ось нагрузки должна возрастать"));break;}
+  if(b[0x6050]!==0||b[0x6059]!==255)warn(b[0x6050]!==0?0x6050:0x6059,_t("Ось нагрузки должна начинаться с 0 и заканчиваться 255: иначе ЭБУ читает за пределами карт"));
+  for(const t of TPS_MUL[bi.p0l?"P0L":"P13"])for(const y of [t+1,t+4]){
+    const v=rd(b,y,2);
+    if(v<1||v>256)warn(y,_t("Множитель при закрытии дросселя {0}: допустимо 1…256",v));
+  }
+  if(!bi.p0l)for(const m of foreignCode(b))issues.push(m);
   for(const t of CATALOG){
     if(t.feat||(!bi.vtec&&HICAM.has(t.id)))continue;
     if(t.f==="x2"&&b[t.a]<=b[t.a+2])warn(t.a,t.t+_t(" · верхний порог должен быть больше нижнего"));
@@ -7478,6 +7891,37 @@ function inspectRom(b){
   for(const id of CATALOG.filter(t=>HICAM.has(t.id)&&!bi.vtec&&diffCount(b,S.orig,t)))warn(id.a,_t("Изменена неактивная таблица без VTEC · ")+id.t);
   return issues;
 }
+// marks left by other tools in P13 code: an injected datalogger (CROME and similar) and a disabled runaway check
+function foreignCode(b){
+  const out=[];
+  let own=false; for(let a=0x7FBD;a<=0x7FC3;a++)own=own||b[a]!==255;
+  if(own)out.push("0x7FBD · "+_t("Область заполнена: файл сохраняла другая программа (так делает CROME). Проверьте, что именно она меняла"));
+  if(rd(b,0x20,2)!==0x43)out.push("0x0020 · "+_t("Вектор прерывания последовательного порта указывает на 0x{0} вместо 0x0043: в файл встроен чужой датлог",hex(rd(b,0x20,2))));
+  if(b[0x3951]===0xCB)out.push("0x3951 · "+_t("Отключена проверка зависания программы: при сбое ЭБУ не перезапустится сам"));
+  return out;
+}
+// Board jumpers: resistor RPn (odd) pulls the input to +5 V, RPn+1 to ground, both make a divider. 0E80–0F7C: level → 0…4, index = 5·row + column.
+const RP_LEVELS=[[0xFF,_t("только нечётный (5 В)")],[0x00,_t("только чётный (0 В)")],[0x80,_t("оба одинаковые (2,5 В)")],[0x40,_t("оба, 1,25 В")],[0xC0,_t("оба, 3,75 В")]];
+const rpStep=v=>(v+0x20)>>6;
+function rpVariant(b,row,col){ const i=5*rpStep(row)+rpStep(col), raw=b[SPD.idx+i];
+  return {i,raw,v:b[CKSUM_FLAG]===0?b[0x7FF2]&0x3F:raw===255?null:raw&0x3F,fixed:b[CKSUM_FLAG]===0}; }
+function rpText(b,row,col){ const r=rpVariant(b,row,col);
+  if(r.fixed) return _t("Вариант {0} задан в файле (0x7FF1 = 0), перемычки не действуют.",r.v);
+  if(r.v===null) return _t("Индекс {0}: такого варианта в файле нет. ЭБУ не запустится, код сброса 0x56.",r.i);
+  return _t("Индекс {0} → вариант {1} ({2}). Прошивка подходит к плате.",r.i,r.v,BOARD_MODEL[b[SPD.cfg+4*r.v]]||"ID "+b[SPD.cfg+4*r.v]); }
+function rpHelp(b){
+  const opt=sel=>RP_LEVELS.map(([v,n])=>`<option value="${v}" ${v===sel?"selected":""}>${esc(n)}</option>`).join("");
+  const rows=[["RP1 / RP2","0x3D4",_t("поправка топлива до +5 % (0x5413)")],["RP3 / RP4","0x3DC",_t("поправка зажигания при нагрузке, знак задаёт J7")],["RP7 / RP8","0x3DE",_t("добавка топлива 0x18B")],["RP9 / RP10","0x3D6",_t("цель EGR (0x6A46)")],
+    ["RP11 / RP12","0x3D5",_t("RP11 — АКПП, RP12 — МКПП")],["RP13 / RP14","0x3DD",_t("добавка к лямбда-коррекции")],["RP15 / RP16","0x3D1",_t("вариант платы, строка таблицы 0x6D56")],["RP17 / RP18","0x3D9",_t("вариант платы, столбец таблицы 0x6D56")],["J8 / J9","0x3DF",_t("протокол порта: J8 — штатный")]];
+  return _t(`<h3>Перемычки на плате</h3><p>Резистор с нечётным номером подтягивает вход к 5 В, с чётным — к земле. Посмотрите, что впаяно на вашей плате, и проверьте, подойдёт ли к ней этот файл.</p>
+    <p style="display:flex;gap:12px;flex-wrap:wrap"><label>RP15 / RP16 <select id="rpRow">{0}</select></label><label>RP17 / RP18 <select id="rpCol">{1}</select></label></p>
+    <p id="rpOut" role="status"><b>{2}</b></p>
+    <details class="techNote"><summary>Все перемычки</summary><div class="scroll"><table class="pts"><thead><tr><th>Перемычки</th><th>АЦП</th><th>Что задают</th></tr></thead><tbody>{3}</tbody></table></div>
+    <p class="note">Назначение ячеек проверено по коду, соответствие резисторов — по записям AwonSawsay и фотографиям плат, без прозвонки.</p></details>`,
+    opt(0x00),opt(0xFF),esc(rpText(b,0x00,0xFF)),rows.map(r=>"<tr>"+r.map(x=>`<td style="text-align:left;padding:0 10px">${esc(x)}</td>`).join("")+"</tr>").join(""));
+}
+function rpBind(body){ const r=body.querySelector("#rpRow"),c=body.querySelector("#rpCol"); if(!r) return;
+  r.onchange=c.onchange=()=>{ body.querySelector("#rpOut b").textContent=rpText(S.cur,+r.value,+c.value); }; }
 function boardReport(b){
   if(boardInfo(b).p0l) return p0lBoardReport(b);
   const bi=boardInfo(b),cs=crcState(b),rows=bi.variants.map(v=>{
@@ -7493,7 +7937,7 @@ function boardReport(b){
   return _t(`<div class="egrTimers">{0}</div>
     <h3>Какие функции разрешены</h3><p>{1}</p><div class="scroll"><table class="pts"><thead><tr>{2}</tr></thead>
     <tbody>{3}</tbody></table></div>
-    <p class="sparkHint">«Да» означает, что прошивка разрешает функцию. Наличие оборудования нужно проверить на машине. Для ограничения скорости важны также пороги скорости и оборотов.</p>`,stats.map(([title,v])=>`<div>${title}<br><b>${v}</b></div>`).join(""),rows.length>1?_t("Прошивка подходит для нескольких вариантов платы. Найдите номер своего варианта в первом столбце. Только по файлу определить, какая строка относится к машине, нельзя."):rows.length?_t("В файле найден один вариант платы."):_t("Не удалось определить вариант платы. Проверьте кодировку в таблице 0x6D56 и флаг 0x7FF1."),["№",_t("ЭБУ"),"VTEC",_t("Детонация"),"ELD","TCS",_t("Лимит скорости")].map(x=>"<th>"+x+"</th>").join(""),rows.map(r=>"<tr>"+r.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join(""));
+    <p class="sparkHint">«Да» означает, что прошивка разрешает функцию. Наличие оборудования нужно проверить на машине. Для ограничения скорости важны также пороги скорости и оборотов.</p>`,stats.map(([title,v])=>`<div>${title}<br><b>${v}</b></div>`).join(""),rows.length>1?_t("Прошивка подходит для нескольких вариантов платы. Найдите номер своего варианта в первом столбце. Только по файлу определить, какая строка относится к машине, нельзя."):rows.length?_t("В файле найден один вариант платы."):_t("Не удалось определить вариант платы. Проверьте кодировку в таблице 0x6D56 и флаг 0x7FF1."),["№",_t("ЭБУ"),"VTEC",_t("Детонация"),"ELD","TCS",_t("Лимит скорости")].map(x=>"<th>"+x+"</th>").join(""),rows.map(r=>"<tr>"+r.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join(""))+rpHelp(b);
 }
 // Honda's text block at 0x7EF0…0x7FEF (only P0L images have it): 16-character lines, a title line and then its value.
 function hondaInfo(b){
@@ -7695,7 +8139,7 @@ function dtcEffects(b,s,ids,x){
   if(req(1)&&!has(5))out.push(_t("MAP · до подтверждения сохраняется прошлое давление."));
   if(has(3,5)){
     const map=dtcCurve(b,0x5736,tps);
-    out.push(_t("MAP · по TPS получаем ")+(map??_t("неизвестное значение"))+_t(". Для оси нагрузки берётся BARO, разрежение заменено на 160."));
+    out.push(_t("MAP · по TPS получаем ")+(map??_t("неизвестное значение"))+_t(". По нему считаются топливо и базовая длительность впрыска. Столбец карт зажигания берётся по BARO, разрежение заменено на 160."));
   }
   if(has(13))out.push(_t("BARO · подставлено ")+b[0x1590]+_t(", разрежение заменено на 160."));
   if(has(10))out.push(_t("IAT · около ")+Math.round(ectC(b[0x15DE]))+_t(" °C. Таблица поправки 0x5803 пропущена."));
@@ -8325,13 +8769,13 @@ function setupBoot(box){
       <div>Счётчик 19D<br><b>{7} → {8}</b></div></div>
       <p>{9}</p>`,mode,explanation,x.ect,x.sensor?_t(" → подстановка ")+r.ect+" (≈ "+Math.round(ectC(r.ect))+" °C)":"",x.batt,r.pulse??_t("Вне пуска"),r.reason,x.count,r.next,r.active?(x.reset?_t("Перед добавлением задержки подача делится на четыре."):_t("Деления на четыре нет.")):_t("Пусковой импульс не рассчитывается. 9F.1 сбрасывается."));
     const heat=b[0x1bc1]&&b[0x1bc7]?_t("Для загрузки таймера нужны IAT < ")+b[0x1bc1]+_t(" и ECT < ")+b[0x1bc7]+".":_t("Пороги загрузки таймера обнулены.");
-    result.insertAdjacentHTML("beforeend",_t(`<details><summary>Бензонасос · {0} / FAN H · {1} / 2D1 · {2} → {3}</summary>
+    result.insertAdjacentHTML("beforeend",_t(`<details><summary>Бензонасос · {0} / Выход 0x225.6 · {1} / 2D1 · {2} → {3}</summary>
       <p>При обычном включении питания 2EF получает {4}. Реле насоса включается при ненулевом таймере, сигнале стартера или вращении. {5} При текущем коде таймер 2D1 обнуляется. Показаны логические команды ЭБУ.</p></details>`,r.pump?_t("вкл"):_t("выкл"),r.fan?"1":"0",x.timer,r.timer,b[0xbfa],heat));
     path.innerHTML=(r.active?table([_t("База"),_t("K периода"),"K BARO",_t("После ×K"),_t("С добавкой"),_t("До задержки"),_t("Задержка"),_t("Итог")],
       [[r.base,r.kp,r.kb,r.scaled,r.plus,x.reset?r.plus>>>2:r.plus,r.dead,r.pulse]])+
       _t("<p>Адреса записи · ")+r.writes.map(a=>"0x"+hex(a,3)).join(", ")+"</p>":"")+
       _t(`<p>Показаны выполненные участки 1118, при отказе ECT также 1260, затем 2A2F, 341F, 1A1A и 1BAF. Вызовы таблиц рассчитаны отдельно.</p><p class="mono" style="overflow-wrap:anywhere">{0}</p>`,r.trace.map(a=>hex(a)).join(" → "));
-    compare.innerHTML=table([_t("ОЖ"),_t("ECT в расчёте"),_t("Пуск"),_t("Прямая запись"),"FAN H",_t("Обогащение, шагов")],[-20,0,20,90,120].map(t=>{
+    compare.innerHTML=table([_t("ОЖ"),_t("ECT в расчёте"),_t("Пуск"),_t("Прямая запись"),_t("Выход 0x225.6"),_t("Обогащение, шагов")],[-20,0,20,90,120].map(t=>{
       const ect=ectRaw(t),q=bootRun(b,{...x,ect}),s=afterStart(q.ect);
       return [t+" °C",q.ect,q.pulse??"—",q.active?(q.direct?_t("Да"):_t("Нет")):"—",+q.fan,s?.total??"—"];
     }))+_t(`<p>Если последнее значение ECT при прокрутке равно {0} · {1}</p>`,r.ect,ast?_t("начальное слово ")+ast.start+_t(", три стадии спада ")+ast.counts.join(" + ")+" = "+ast.total+_t(" шагов."):_t("проверьте таблицу обогащения и шаги спада."));
@@ -8674,7 +9118,7 @@ function altKnown(b){
     [0x1635,0x163d,0xf260a7b5],[0x3c74,0x3cbe,0xaced7192,0x637670e3,0xe490f071],
     [0x3cbe,0x3d07,0x4b04bb70],[0x3d07,0x3d3c,0x740d7209],[0x4f60,0x4f7e,0x6b82d2cd],
     [0x40fd,0x41ba,0xed4dbeaa],[0x3f80,0x407d,0x131db924,0xc14c96ae,0x44f9e80c],
-    [0x144f,0x1492,0x39e94c23,0x838e12ff,0xcaecba8b],
+    [0x144f,0x1492,0x40adf2a4,0x53b93aa8],
     [0x186c,0x188f,0xfd302708],[0x1bd4,0x1cde,0xaaaa0abb,0xb233b1df],
     [0x3b51,0x3b64,0x7118744b],[0x3ba0,0x3c6c,0x294506af,0x7be4c472,0xc400d739],
     [0x2221,0x222d,0xdaac4c79],[0x44fa,0x4513,0xfd39f89e]];
@@ -8682,9 +9126,10 @@ function altKnown(b){
   checks.push([0x44b5,0x44dd,0x68dcf694]);
   if(b[0x3c90]===50)checks.push([0x70a0,0x70b5,0xa7b18cc2]);
   if(b[0x3c58]===3)checks.push([0x7030,0x7048,0x6f6ccc90]);
+  const idle=[0x145f,0x1464,0x1474,0x1475,0x1487,0x1488];   // idle speed and ELD thresholds, editable
   return checks.every(([lo,hi,...hashes])=>{
     let h=2166136261;
-    for(let i=lo;i<hi;i++)h=Math.imul(h^b[i],16777619);
+    for(let i=lo;i<hi;i++)if(!idle.includes(i))h=Math.imul(h^b[i],16777619);
     return hashes.includes(h>>>0);
   });
 }
@@ -8901,6 +9346,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
         if(k===0x48ae||k===0x48b4||k===0x48b2)put(0,m[k&255]);
         // INC ACC and SLL ACC work on the accumulator word through its data address and keep DD (2D5D after MULB).
         else if(k===0x1606){const v=(acc()+1)&65535;setAcc(v);z=!v}
+        else if((k>>8)===0x78)x1=m[k&255];
         else if(k===0xd706){const v=acc();c=v>>>15;setAcc(v<<1)}
         else fail();
         break;
@@ -8927,6 +9373,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       case 0x24:{
         const k=next();
         if(k===0x4f)r[7]=r[4];
+        else if(k===0x48)r[0]=r[4];
         else if(k===0xa1)r[4]-=a;
         else fail();
         break;
@@ -9023,6 +9470,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       case 0x67:wide(imm());break;
       case 0x45:{
         const k=next();
+        if(k===0xe7){const v=er(1);c=v&1;put(1,v>>>1);break}
         if(k===0xb7){const n=2*er(1)+c;c=+(n>65535);put(1,n)}
         else if(k===0x98)put(1,imm());
         else if(k===0xa1){cmp(er(1),acc());put(1,er(1)-acc())}
@@ -9083,7 +9531,8 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
       }
       case 0xe4:{const addr=off();a=addr===0x110?m[addr]|m[addr+1]<<8:m[addr];word=true;z=!a;break}
       case 0xd6:a&=word?imm():next();z=!a;break;
-      case 0x98:r[0]=next();break;
+      case 0x98:case 0x99:r[op&7]=next();break;
+      case 0xa9:r[1]++;z=!r[1];break;
       case 0x20:case 0x26:{
         const k=next(),i=op&7;
         if(k===0xc3)cmp(r[i],m[off()]);else if(k===0x10){
@@ -9139,7 +9588,7 @@ function okiSlice(b,m,start,end,page,exit=-1,pressure=null,entry={}){
           break
         }
         if(k===0x35){const product=acc()*er(0);put(1,Math.floor(product/65536));setAcc(product);z=!product;break}
-        if(k===0x9c){wide(rd(b,imm(),2));break}
+        if(k===0x9c){lc(rd(b,imm(),2));break}
         if(k===0xac){cmp(a,rd(b,x1,2));break}
         if(k===0xa8||k===0xa9){lc(rd(b,x1+(k===0xa9?imm():0),2));break}
         const ptr=x1+(k===0xaa||k===0xae?0:imm());
@@ -9439,7 +9888,9 @@ function benchCycle(b,s,u,m){
     s.lookupTrace.push(result.trace);
     return result.a;
   };
-  const pulse=Math.trunc(slopeRow(s.r)*(1-s.xRow)+slopeRow(s.r+1)*s.xRow);
+  // injector scale patch at 48F9: the factor replaces 512; the virtual engine gets injectors of the matching size
+  const inj=injFactor(b)??512;
+  const pulse=Math.min(65535,Math.trunc((slopeRow(s.r)*(1-s.xRow)+slopeRow(s.r+1)*s.xRow)*inj/512));
   const delay=run(0x18ae,0x18b6);
   const bank=idle?0x302:0x306;
   const learn=s.learn??={};
@@ -9465,6 +9916,8 @@ function benchCycle(b,s,u,m){
     }
     mem[0x160]=mem[bank+2];
   }
+  // 1E50–1E5D → 0x218.6 → 0x118.6: with codes 1, 3, 5, 6, 7, 16 the loop is off and 306F takes the fixed trim at 3094 (0x8666 = ×1.05, in USDM ROMs 0x8290 = ×1.02)
+  mem[0x118]=(mem[0x118]&~64)|([1,3,5,6,7,16].some(has)?64:0);
   s.o2Trace=okiOxygen(b,mem,enabled);
   s.closedLoop=s.o2Trace.includes(0x471a);
   s.lean=!(mem[0x12f]&8);
@@ -9484,7 +9937,12 @@ function benchCycle(b,s,u,m){
   run(0x2bc3,0x2c8a,0x100);
   run(0x2c8a,0x2cea,0x100);
   mem[0x120]=(mem[0x120]&~1)|+m.at;
-  mem[0x183]=run(0x2d0b,0x2d66,0x100,{a:s.ve},0x2db5);
+  // The whole 2D0B–2DB5: retard factor, limit 6921 and the floor 6922. Counter 1DC (13CA–13D4) runs out after about 5 minutes
+  // above the rpm byte 13CD: reload 13D3, one step per 200 ticks.
+  if(m.rpm<b[0x13cd]||s.ticks<=1)mem[0x1dc]=b[0x13d3];else if(s.ticks%40===0&&mem[0x1dc])mem[0x1dc]--;
+  mem[0x2b4]=(s.terms?.knock||0)&255;
+  mem[0xee]=mem[0xef]=s.r;mem[0xca]=mem[0xcc]=Math.min(65535,Math.round((1-s.xRow)*65536));
+  mem[0x183]=run(0x2d0b,0x2db5,0x100,{a:s.ve,usp:0x280});
   run(0x30d1,0x30fb,0x100);
   mem[0x18f]=128;mem[0x162]=0x8000;
   run(0x30fb,0x3186,0x100);
@@ -9499,7 +9957,7 @@ function benchCycle(b,s,u,m){
   s.pw=Array.from({length:4},(_,i)=>mem[0x384+2*i]);
   const net=s.pw.reduce((v,w)=>v+Math.max(0,w-delay),0)/4;
   // 345 cm³/min, 0.745 g/cm³, 4 µs/tick are assumptions for the virtual injector.
-  const mg=net*.004*345*.745/60;
+  const mg=net*.004*345*512/inj*.745/60;
   s.afr=mg>0?s.airMg/mg:null;
   queue.push(s.afr==null?2:s.afr/14.7);
   run(0x3764,0x3771);
@@ -9658,7 +10116,8 @@ function benchKnown(b){
   for(const a of [0x5287,0x51b9,0x51ba,0x51bd,0x51be,0x507e,0x5800,0x523f,0x5243,0x6a4b])if(b[a]<=b[a+2])return false;
   if(rd(b,0x28,2)!==0x439e)return false;
   if(![0x77,null,0xef,0x2e,2,0x77,null,0xc7,0x79,0xc4,0x2e,0x3f].every((v,i)=>v===null||b[0x2966+i]===v))return false;
-  const params=[0x303a,0x3042,0x48cb,0x48cc,0x48c4,0x48c5,0x4978,0x4979,0x4991,0x4992,0x1560,0x1513,0x1518,0x35ca,0x35de,0x35df,0x35e5,0x3590,0x3595,0x359d,0x35a2,0x35a9,0x35ae,0x35ed,0x3630,0x35be];
+  const params=[0x303a,0x3042,0x48cb,0x48cc,0x48c4,0x48c5,0x4978,0x4979,0x4991,0x4992,0x1560,0x1513,0x1518,0x35ca,0x35de,0x35df,0x35e5,0x3590,0x3595,0x359d,0x35a2,0x35a9,0x35ae,0x35ed,0x3630,0x35be,0x2d0d,0x2d6e,0x2d77,0x13cd,0x13d3];
+  if(b[0x2d0d]!==0x63&&b[0x2d0d]!==0)return false;
   for(const [a,z,...hashes] of [
     [0x1492,0x14a0,0xc340516f],[0x199a,0x19db,0xf903dcdc],[0xc02,0xc06,0x10100b69],
     [0x1e7c,0x1e9a,0x140d2cff,0xfbbbf5ac],[0x16f0,0x1788,0x39dc9ac2],[0x2ff3,0x3021,0x3f449361],
@@ -9667,7 +10126,7 @@ function benchKnown(b){
     [0x487c,0x48b5,0x50550409],[0x48c3,0x48d2,0xc4b4cdcc],
     [0x6d70,0x6d81,0x90b76290,0x8e3539bc],[0x6d90,0x6da8,0x41deef92,0xaf6ba319],
     [0x6db0,0x6dbe,0xa0580070],
-    [0x2bc3,0x2c8a,0x4bed6ea8,0x77e4547d,0x1919c6b7],[0x15bf,0x15c7,0x17d29ff8],[0x1329,0x1347,0xf1b6d323],[0x13bb,0x13ca,0xdff71a18],[0x2d0b,0x2d66,0x00f7e18b],
+    [0x2bc3,0x2c8a,0x4bed6ea8,0x77e4547d,0x1919c6b7],[0x15bf,0x15c7,0x17d29ff8],[0x1329,0x1347,0xf1b6d323],[0x13bb,0x13ca,0xdff71a18],[0x2d0b,0x2db5,0x52520044],[0x13ca,0x13d5,0x1ce0dcbc],
     [0x30d1,0x30fb,0xfbee01dc],[0x2422,0x246a,0x9944a762],[0x6e20,0x6e2c,0x45ca0040],
     [0x4f90,0x4f93,0x4996c344],[0x448e,0x449e,0x5878689c],[0x1633,0x1635,0x9cb75f98],
     [0x452d,0x456d,0xb3c07d2f],[0x4671,0x46f2,0x7c6cfbac],[0x30fb,0x3186,0xc1291a44],
@@ -9773,8 +10232,10 @@ function benchFlow(b,s,u,inputs){
   if(has(20))m.code20=true;
   if(has(3))m.fault=true;
   if(ids.includes(16))m.eld=255;
-  const map=has(3)?dtcCurve(b,0x5736,m.throttle):ids.includes(1)?s.lastMap??raw:raw;
-  s.lastMap=map;s.load=has(3)?255:map;
+  // Codes 3 and 5 (1F73–1F81): MAP comes from 0x5736 by the throttle for fuel and the base pulse; the ignition column takes BARO.
+  const sub=has(3)||has(5);
+  const map=sub?dtcCurve(b,0x5736,m.throttle):ids.includes(1)?s.lastMap??raw:raw;
+  s.lastMap=map;s.load=map;s.ignLoad=sub?u.baro??249:map;
   s.readings={...m,map,rpmNow:Math.round(s.rpm)};
   // 1B95..1BAE. High speed corresponds to a cleared output.
   s.intake=intakeRun(b,m.rpm,(s.ram[0x225]&~48)|(s.iab?0:16)|(s.icv?0:32));
@@ -9802,8 +10263,8 @@ function benchFlow(b,s,u,inputs){
     !s.sol?_t("малая нагрузка"):!s.high?_t("ожидание давления"):hit(0x3610)?_t("удержание по таймеру"):_t("включён");
 }
 function benchPoint(b,s,u){
-  const p=carMap(b,s.rpm,s.map,s.high,s.load);
-  const ref=u.original&&u.original!==b?carMap(u.original,s.rpm,s.map,s.high,s.load):p;
+  const p=carMap(b,s.rpm,s.map,s.high,s.load,s.ignLoad);
+  const ref=u.original&&u.original!==b?carMap(u.original,s.rpm,s.map,s.high,s.load,s.ignLoad):p;
   // Dimensionless sensitivity experiment relative to the loaded image.
   const f=Math.max(-.35,Math.min(.35,(p.ve-ref.ve)/Math.max(1,ref.ve)));
   const a=Math.max(-12,Math.min(12,p.ign-ref.ign));
@@ -9865,26 +10326,28 @@ function benchPlots(panel,b){
       }
     }else g.fillText(_t("Все ячейки · ")+lo+unit,290,306);
     if(s.mode==="run"){
-      const x=52+24*s.r,y=210-25*s.c;
+      const c0=ign?s.cIgn:s.c,x0=ign?s.xColIgn:s.xCol,x=52+24*s.r,y=210-25*c0;
       g.lineWidth=4;g.strokeStyle="#101722";g.strokeRect(x,y,49,51);
       g.lineWidth=2;g.strokeStyle="#fff";g.strokeRect(x,y,49,51);
-      g.beginPath();g.arc(64+24*(s.r+s.xRow),248-25*(s.c+s.xCol),5,0,Math.PI*2);
+      g.beginPath();g.arc(64+24*(s.r+s.xRow),248-25*(c0+x0),5,0,Math.PI*2);
       g.strokeStyle="white";g.fillStyle="#e73235";g.fill();g.stroke();
     }
     txt.textContent=(hi?"HIGH":"LOW")+" · "+hex(base)+(s.mode==="run"?" · "+s.readings.rpmNow+_t(" об/мин · нагрузка ")+s.load+_t(" · веса ")+[(1-s.xRow)*(1-s.xCol),(1-s.xRow)*s.xCol,s.xRow*(1-s.xCol),s.xRow*s.xCol].map(w=>(w*100).toFixed(1)+"%").join(" / "):"");
   };
 }
-function carMap(b,rpm,kpa,high=false,override){
+// ignLoad: load for the ignition column when it differs from the fuel one (codes 3 and 5)
+function carMap(b,rpm,kpa,high=false,override,ignLoad){
   const load=override??2*kpaMapRaw(kpa)-48;
   // 4671 returns the fraction toward the previous row, 46B7 toward the
   // next column. Keep both 16-bit weights until the display conversion.
   const m={0xae:Math.max(1,Math.min(65535,Math.round(1875000/Math.max(1,rpm))))};
   const rows=okiSlice(b,m,0x4671,0x46b6,0,-1,null,{dp:high?0x6028:0x6000});
-  const cols=okiSlice(b,m,0x46b7,0x46f1,0,-1,null,{er0:Math.round(Math.max(0,Math.min(255,load)))});
+  const col=x=>okiSlice(b,m,0x46b7,0x46f1,0,-1,null,{er0:Math.round(Math.max(0,Math.min(255,x)))});
+  const cols=col(load),icol=ignLoad==null||ignLoad===load?cols:col(ignLoad);
   const r=rows.r6,c=cols.r6;
-  const read=dp=>okiSlice(b,m,0x4545,0x456c,0,-1,null,{dp,a:r,er0:c<<8,x1:rows.a,x2:cols.a});
-  const fuel=read(high?0x6172:0x60aa),spark=read(high?0x659c:0x63f8);
-  return {r,c,xRow:1-rows.a/65536,xCol:cols.a/65536,ve:fuel.a,ign:ignDeg(spark.a,b),
+  const read=(dp,k)=>okiSlice(b,m,0x4545,0x456c,0,-1,null,{dp,a:r,er0:k.r6<<8,x1:rows.a,x2:k.a});
+  const fuel=read(high?0x6172:0x60aa,cols),spark=read(high?0x659c:0x63f8,icol);
+  return {r,c,xRow:1-rows.a/65536,xCol:cols.a/65536,cIgn:icol.r6,xColIgn:icol.a/65536,ve:fuel.a,ign:ignDeg(spark.a,b),
     mapPaths:[rows.trace,cols.trace,fuel.trace,spark.trace]};
 }
 // Honda Prelude US service manual, design specifications 3-15 to 3-17.
@@ -11843,7 +12306,7 @@ function showTools(tab=_t("Паспорт"),warnings=null,seed={}){
   else if(tab===_t("Цилиндры"))setupCylinders(body,seed);
   else if(tab===_t("Пуск"))setupBoot(body);
   else if(tab===_t("Динамика"))setupDynamics(body);
-  else if(tab===_t("Паспорт"))body.innerHTML=boardReport(S.cur);
+  else if(tab===_t("Паспорт")){ body.innerHTML=boardReport(S.cur); rpBind(body); }
   else if(tab===_t("Проверка")){
     const found=warnings||inspectRom(S.cur);
     const title=document.createElement("h3");
@@ -12090,8 +12553,9 @@ async function liveFlush(){
   LV.flushing=true;
   try{
     const s=LV.sess, allowCode=s.kind==="p13live" ? s.bus()==="off" : LV.codeOk;
+    LV.codeOk=false;      // «ignition is off» holds for one write only: Ostrich cannot tell when it is switched on again
     const r=await s.sync(S.cur,S.fixCk,{allowCode});
-    LV.held=r.held;
+    LV.held=r.held; if(!r.held) LV.codeAsked=false;
     if(r.held && s.kind!=="p13live" && !LV.codeAsked){
       LV.codeAsked=true;
       if(confirm(_t(`Изменён код программы ({0} байт), а не таблицы. Записывать код можно только при выключенном зажигании. Зажигание выключено?`,r.held))){
@@ -12360,7 +12824,8 @@ function renderLiveBar(){
     h.push(`<span class="lv-info">${bits.map(esc).join(" · ")}</span>`);
   }
   if(LV.mb) h.push(`<span class="ok">${esc(_t("почтовый ящик в образе: данные ЭБУ идут через трассу"))}</span>`);
-  if(LV.state==="live" && LV.held) h.push(`<span class="warn">${esc(_t(`Ждут выключения зажигания: {0} байт кода`,LV.held))}</span>`);
+  if(LV.state==="live" && LV.held) h.push(`<span class="warn">${esc(_t(`Ждут выключения зажигания: {0} байт`,LV.held))}</span>`+
+    (s.kind==="p13live"?"":` <button class="btn" data-lv="flush">${esc(_t("Зажигание выключено — записать"))}</button>`));
   if(LV.state==="diff" && LV.diff){
     const d=LV.diff;
     if(d.none) h.push(`<span>${esc(_t("Файл не открыт"))}</span>`);
@@ -12423,6 +12888,7 @@ async function liveAction(act,el,ev){
     return;
   }
   if(!s) return;
+  if(act==="flush"){ LV.codeOk=true; return liveFlush(); }
   if(act==="pull"){
     const err=checkRom(s.dev); if(err) return toast(err);
     S.orig=new Uint8Array(s.dev);
@@ -12477,8 +12943,12 @@ async function tuneLoadCsv(file){
   TN.src=_t(`лог {0} ({1} строк)`,file.name,rows.length);
   refresh();
 }
+// The maps (or the code they depend on) wait for the ignition: the ECU still runs the old ones, so measurements do not belong to the
+// open file, and a correction applied now would be added again and again.
+const TN_BYTES=[[0x60AA,0x623A],[0x2CEB,0x2CEC],[0x2D0D,0x2D0E],[0x6921,0x6922],[0x48F9,0x4901]];
+const tuneHeld=()=>LV.state==="live"&&LV.held>0&&!!LV.sess?.dev&&TN_BYTES.some(([a,z])=>{ for(;a<z;a++) if(S.cur[a]!==LV.sess.dev[a]) return true; return false; });
 function tuneApply(maps,label){
-  const tn=tuneTuner(); if(!tn) return 0;
+  const tn=tuneTuner(); if(!tn||tuneHeld()) return 0;
   const sug=tn.suggestions(S.cur,{maxStep:TN.maxStep,minConf:TN.minConf}).filter(x=>maps.includes(x.map)&&x.new!==x.old);
   if(!sug.length) return 0;
   if(applyEdits(sug.map(x=>({a:x.a,w:1,v:x.new})),label)) tn.clear(sug);
@@ -12503,29 +12973,31 @@ function tuneOnEcu(){
 function tuneOnAfr(w){
   const tn=tuneTuner(); if(!tn) return;
   tuneOnEcu();
-  tn.feedAfr(w.t,w.afr,{vtecBoard:boardInfo(S.cur).vtec,readMap:LV.trace&&LV.sess?tuneTraceMap():null});
+  tn.feedAfr(w.t,w.afr,{held:tuneHeld(),vtecBoard:boardInfo(S.cur).vtec,readMap:LV.trace&&LV.sess?tuneTraceMap():null});
   if(!TN.src) TN.src="Live";
   // auto-apply at a stop: speed 0 (ECU port) or, without speed (mailbox), idle rpm, throttle closed, low load for 3 s
   const D=liveData();
-  if(TN.auto&&D&&LV.state==="live"){
+  if(TN.auto&&D&&LV.state==="live"&&!tuneHeld()){
     const v=LIVE.decodeEcu(D.d), hasVss=!D.have||D.have.has(0x02), now=w.t;
     const stopped=(!hasVss||v.vss===0)&&v.rpm>0&&v.rpm<1100&&v.tps<3&&(D.d[0x12]-24)*2<100;
     if(!stopped) TN.stopSince=0; else if(!TN.stopSince) TN.stopSince=now;
     if(TN.stopSince&&now-TN.stopSince>=3000&&now-TN.lastAuto>=120000){
-      TN.lastAuto=now;
+      // the pause of 2 minutes starts with a real change; with nothing ready yet the stop is checked again in 3 s
       const n=tuneApply(["LOW","HIGH"],_t("автотюн: на остановке"));
+      if(n) TN.lastAuto=now; else TN.stopSince=now;
       if(n) toast(_t(`Автотюн на остановке: изменено ячеек {0}`,n));
     }
   }
   if(w.t-TN.shown>1000){ TN.shown=w.t; tuneUpdate(); }
 }
 const TN_WHY={afr:_t("AFR недействителен"),noData:_t("нет данных ЭБУ"),crank:_t("прокрутка"),cold:_t("холодный двигатель"),cut:_t("отсечка"),short:_t("мало истории"),
-  rpm:_t("обороты менялись"),load:_t("нагрузка менялась"),tps:_t("дроссель менялся"),trace:_t("ЭБУ читал другую карту"),range:_t("AFR вне разумного")};
+  rpm:_t("обороты менялись"),load:_t("нагрузка менялась"),tps:_t("дроссель менялся"),trace:_t("ЭБУ читал другую карту"),range:_t("AFR вне разумного"),
+  noMap:_t("карта не в работе: нагрузка ниже порога обогащения"),closed:_t("карта не в работе: действует лямбда-коррекция"),hot:_t("ОЖ около 100 °C и выше"),long:_t("дольше 4 минут на высоких оборотах"),held:_t("карта ещё не записана в эмулятор"),retard:_t("откат угла"),code:_t("код расчёта топлива изменён")};
 function tunePanel(t){
   const tn=tuneTuner(), map=tuneMapOf(t), box=document.createElement("div");
   box.className="panel tunePanel"; box.dataset.map=map;
   box.innerHTML=_t(`<h2>Автотюн по ШДК · {0}</h2>`,map==="HIGH"?_t("карта HIGH"):_t("карта LOW"))+
-    `<p class="note">${esc(_t("Поправки ячеек по замерам ШДК: множитель = AFR / цель × коррекция O2. Берутся только установившиеся режимы на прогретом двигателе; замер ложится на 4 ячейки по весам интерполяции. Применение — с ограничением шага, через историю правок (Ctrl+Z отменяет)."))}</p>`+
+    `<p class="note">${esc(_t("Поправки ячеек по замерам ШДК: множитель = AFR / цель. Берутся только установившиеся режимы на прогретом двигателе и только там, где ЭБУ действительно использует карту: выше порога обогащения. Смесь на малой нагрузке этой картой не настраивается. Замер ложится на 4 ячейки по весам интерполяции, предложения не выходят за рабочий диапазон ячейки. Применение — с ограничением шага, через историю правок (Ctrl+Z отменяет)."))}</p>`+
     `<div class="tuneBar"><label class="btn">${esc(_t("Загрузить лог CSV…"))}<input type="file" accept=".csv,text/csv" hidden></label>`+
     `<button class="btn" data-tn="reset">${esc(_t("Сбросить накопленное"))}</button>`+
     `<label>${esc(_t("Шаг не больше"))} <select class="btn" data-tn="step">${[.02,.05,.1].map(x=>`<option value="${x}" ${x===TN.maxStep?"selected":""}>${x*100} %</option>`).join("")}</select></label>`+
@@ -12539,6 +13011,7 @@ function tunePanel(t){
   box.addEventListener("click",e=>{ const b=e.target.closest("[data-tn]"); if(!b) return;
     if(b.dataset.tn==="reset"){ tn.reset(); TN.src=""; tuneUpdate(); }
     if(b.dataset.tn==="apply"){
+      if(tuneHeld()) return toast(_t("Карта ещё ждёт выключения зажигания и не записана в эмулятор. Сначала выключите зажигание."));
       const n=tuneApply([map],_t(`автотюн: {0}`,t.id));
       toast(n?_t(`Автотюн: изменено ячеек {0}`,n):_t("Автотюн: нечего применять"));
     }
@@ -12576,7 +13049,7 @@ function tunePanel(t){
 function tuneUpdate(){
   const box=document.querySelector(".tunePanel"); if(!box||!TN.tuner) return;
   const tn=TN.tuner, map=box.dataset.map, a0=TUNE.MAPS[map].a;
-  const sug=tn.suggestions(S.cur,{maxStep:TN.maxStep,minConf:TN.minConf}).filter(x=>x.map===map&&x.new!==x.old);
+  const all=tn.suggestions(S.cur,{maxStep:TN.maxStep,minConf:TN.minConf}).filter(x=>x.map===map), sug=all.filter(x=>x.new!==x.old);
   const btn=box.querySelector('[data-tn="apply"]');
   btn.textContent=_t(`Применить ({0})`,sug.length);
   btn.disabled=!sug.length;
@@ -12584,6 +13057,8 @@ function tuneUpdate(){
   const live=box.querySelector(".tuneLive"), ax=rpmAxis(S.cur,map==="HIGH"), la=TUNE.loadAxis(S.cur), bySug=new Map(sug.map(x=>[x.i,x]));
   let h=`<p class="axisnote">${esc(TN.src?_t(`Источник: {0}. Принято замеров: {1}`,TN.src,tn.stats.used):_t("Нет данных: загрузите лог CSV из Live с колонкой afr или включите Live с ШДК"))}${rj?esc(_t(`; отброшено: {0}`,rj)):""}</p>`;
   if(tn.warn.lean||tn.warn.knock) h+=`<p class="msg warn">${esc(_t(`Внимание: бедно под нагрузкой (AFR > 13,5 при нагрузке > 70 %) — замеров {0}; откат по детонации — замеров {1}`,tn.warn.lean,tn.warn.knock))}</p>`;
+  const lim=all.filter(x=>x.limit), hiN=lim.filter(x=>x.limit==="hi").length;
+  if(lim.length) h+=`<p class="msg warn">${esc(_t(`Ячеек на краю рабочего диапазона: {0} (нужно ещё топливо — {1}, нужно меньше — {2}). Картой их больше не поправить`,lim.length,hiN,lim.length-hiN))}${hiN&&fullRom()&&fuelInfo(S.cur).div===2?esc(_t(". Поднять потолок можно в «Быстрые настройки → Расширенный диапазон топлива»")):""}</p>`;
   h+=`<div class="scroll"><table class="grid tuneGrid"><thead><tr><th>${esc(_t("об/мин"))}</th>${la.map(v=>`<th>${Math.round(v*100/255)}%</th>`).join("")}</tr></thead><tbody>`;
   for(let r=0;r<TUNE.ROWS;r++){ h+=`<tr><th>${ax[r]??""}</th>`;
     for(let c=0;c<TUNE.COLS;c++){ const i=r*10+c, w=tn.acc[map].w[i], m=w?tn.acc[map].m[i]/w:0, s=bySug.get(i);

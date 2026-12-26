@@ -82,7 +82,7 @@ function expected(E, t) {
   // XDF keeps ECT raw (no ln in TunerPro equations); P0L angles: zero from the image, as with S.cur in the editor
   const val = (raw, buf) => (t.u === "ect" ? raw : t.u === "ign" && E.kind === "P0L" ? E.ignDeg(raw, buf) : E.dispNum(t, raw));
   const cell = (a, w, rpm = false) => ({a, w, rpm, v: buf => (rpm ? E.per2rpm(E.rd(buf, a, w)) : val(E.rd(buf, a, w), buf))});
-  const rpmB = t.u === "rpmb";
+  const rpmB = t.u === "rpmb" || t.u === "per";
   const xConv = x => (t.x === "RPMb" ? E.rpmB(x) : t.x === "MAP" || t.x === "BARO" ? E.mapKpa(x) : t.x === "VBAT" ? x / E.VBAT_DIV : x);
   const rpmRow = (hi, i) => ({a: (hi ? 0x6028 : 0x6000) + 2 * i, w: 2, rpm: true, v: buf => E.per2rpm(E.rd(buf, (hi ? 0x6028 : 0x6000) + 2 * i, 2))});
   switch (L.kind) {
@@ -107,6 +107,8 @@ function expected(E, t) {
   }
 }
 
+// RPM byte 255: the editor shows «above 10 000», TunerPro continues the line of the last octave (said in the XDF description)
+const rpmTop = (eq, raw, v) => raw === 255 && eq.startsWith("500*(1+") ? 7937.5 : v;
 const close = (got, want, rounded) => (rounded ? Math.abs(got - want) <= 0.5 + 1e-9 : Math.abs(got - want) <= 1e-6 * Math.max(1, Math.abs(want)));
 
 // ---------------------------------------------------------------- run
@@ -167,7 +169,7 @@ function check({file, opts}, {generate, buildPatches}, images) {
     for (const {f, buf} of roms) {
       ex.cells.forEach((c, k) => {
         const got = evalEq(z.eq, readVal(buf, c.a, 8 * c.w));
-        const want = c.v(buf);
+        const want = rpmTop(z.eq, readVal(buf, c.a, 8 * c.w), c.v(buf));
         assert(close(got, want, c.rpm || ex.rounded), `${f} ${t.id} cell ${k}: XDF ${got} vs editor ${want}`);
         cells++;
       });
@@ -175,7 +177,7 @@ function check({file, opts}, {generate, buildPatches}, images) {
         if (!want) continue;
         want.forEach((p, i) => {
           const raw = evalEq(ax.eq, readVal(buf, p.a, 8 * p.w));
-          const w = p.v(buf);
+          const w = rpmTop(ax.eq, readVal(buf, p.a, 8 * p.w), p.v(buf));
           if (ax.dec === 0) {
             // integer labels: TunerPro truncates (seen on screen), the editor rounds — they must be equal
             assert.equal(Math.floor(raw), Math.round(w), `${f} ${t.id} axis ${i}: TunerPro shows ${Math.floor(raw)}, editor ${Math.round(w)}`);

@@ -40,7 +40,9 @@ const UNIT_EQ = {
   deg: {eq: "X*60/256", d: 1, unit: "deg"},
   degs: {eq: "(X-128)*60/256", d: 1, unit: "deg"},
   fuel128: {eq: "X/128", d: 4, unit: "x"},
+  mul64: {eq: "X/64", d: 2, unit: "x"},
   mul128: {eq: "X/128", d: 2, unit: "x"},
+  per: {eq: "1875000/X", d: 0, unit: "rpm"},
   mul256: {eq: "X/256", d: 2, unit: "x"},
   ms4: {eq: "X*0.004", d: 3, unit: "ms"},
   kmh: {eq: "X", d: 0, unit: "km/h"},
@@ -253,7 +255,7 @@ export function buildPatches(E) {
 
 // Файлы и их заголовки. P0L загружается с английскими текстами: описания там склеены из частей, и перевести
 // готовую строку по словарю нельзя.
-const HOWTO = "Checksum: all 32 KB must sum to 0, compensator byte 0x3A. TunerPro cannot correct a byte in the middle of the ROM: P13Live corrects it live; for a chip, fix it in p13-map-editor or with p13live.py fixsum. With P13Live/Ostrich the 32 KB image sits at 0x8000-0xFFFF of bank 0.";
+const HOWTO = "Checksum: all 32 KB must sum to 0, compensator byte 0x3A. TunerPro cannot correct a byte in the middle of the ROM: P13Live corrects it live; for a chip, fix it in p13-map-editor or with p13live.py fixsum. With P13Live/Ostrich the 32 KB image sits at 0x8000-0xFFFF of bank 0. RPM byte 255 is shown as 7937 or 7938 rpm, but the ECU reaches it only above about 10,000 rpm: read it as \"never\".";
 const p0lFile = build => ({file: `P0L-${build}.xdf`, opts: {p0l: build, en: true},
   title: `Honda P0L-${build} (Accord F20, OKI M66911), 32 KB`, rom: `P0L-${build} ROM, 32 KB`,
   note: `For 37820-P0L-${build} only: the other P0L build keeps some of these items at other addresses. Ignition angles use the stock zero (${IGN_ZERO.P0L}).`});

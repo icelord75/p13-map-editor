@@ -36,11 +36,12 @@ const {chromium}=require("playwright-core");
         check(mag===Math.floor(Math.min(11,interp(0x507e,255-x,m[0x2b1],0))*m[0x2cb]/128),"warm "+[x,mag,m[0x2b0]]);
         m[0x11c]=0xa0;m[0x120]=x&1;
         const ve=x;
-        m[0x183]=run(0x2d0b,0x2d66,0x100,{a:ve},0x2db5);
+        m[0x1dc]=1;m[0x2b4]=0;   // above 13CD for less than 5 minutes: the floor 6922 is off; no knock retard
+        m[0x183]=run(0x2d0b,0x2db5,0x100,{a:ve,usp:0x280});
         const rich=(ve>>1)>m[0x17b];
         check(!!(m[0x11c]&4)===rich,"gate "+x);
         run(0x30d1,0x30fb,0x100);
-        const fuel=rich?Math.floor((ve>>1)*m[0x199]/128):interp(x&1?0x51b9:0x51ba,x,m[0x17a],m[0x17b]);
+        const fuel=rich?Math.min(b[0x6921],Math.floor((ve>>1)*m[0x199]/128)):interp(x&1?0x51b9:0x51ba,x,m[0x17a],m[0x17b]);
         check((rich?m[0x183]:m[0x180])===fuel,"fuel "+[x,fuel,m[0x183],m[0x180]]);
         m[0x18f]=128;m[0x162]=32768;m[0x160]=32768+x;
         run(0x30fb,0x3186,0x100);

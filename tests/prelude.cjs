@@ -54,7 +54,9 @@ const {chromium}=require("playwright-core");
      }
      z.diag=dtcStart(b);
      for(let i=0;i<90;i++)benchFlow(b,z,{...drive,faults:[1]},{...gate,rpm:225});
-     check(z.diag.now.includes(3)&&!z.sol&&z.load===255,"MAP failure");
+     check(z.diag.now.includes(3)&&!z.sol&&z.load===dtcCurve(b,0x5736,255)&&z.ignLoad===249,"MAP failure "+[z.load,z.ignLoad]+" ");
+     const y=structuredClone(z);for(let i=0;i<3;i++)carStep(b,y,{...drive,gas:.3,faults:[1]});
+     check(y.diag.now.includes(3)&&y.trim===rd(b,0x3094,2)&&!y.closedLoop,"code 3: fixed trim, "+[y.trim,y.closedLoop]);
      check(z.diag.cel===!!(celMask(b)&4),"CEL mask");
      z.diag=dtcStart(b);z.diag.now.push(22);
      benchFlow(b,z,drive,{...gate,rpm:225});

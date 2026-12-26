@@ -5,7 +5,8 @@
 //  - the log goes through LIVE.csvRow and TUNE.parseCsv, as a CSV recorded by Live;
 //  - first pass: the estimated multiplier equals the error in fully covered cells (±1 %); transients are rejected;
 //  - iterations with the 5 % step limit converge to the ideal map (±1.5 %, byte rounding included);
-//  - closed loop: the measured AFR is 14.7 and the O2 trim carries the error; HIGH map with VTEC; trace mismatch.
+//  - only samples taken while the ECU uses the map count: enrichment mode by MAP or TPS, O2 trim at ×1.0, no knock retard;
+//  - cells stay inside the working range (130…176 in stock, 64…255 with the extended range); HIGH map with VTEC; trace mismatch.
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -27,6 +28,11 @@ const rom = (() => {
   throw new Error("нужен ROM P13 в " + romDir);
 })();
 
+// The test needs cells inside the working range of the factory code with room on both sides: 150 everywhere.
+// The stock bytes are used in the checks of the rule and of the range at the end.
+const stock = new Uint8Array(rom.b);
+rom.b.fill(150, 0x60AA, 0x623A);
+
 // raw ECT code for a temperature (inverse of the thermistor conversion)
 const ectRaw = c => { let best = 1; for (let x = 1; x < 255; x++) if (Math.abs(L.therm(x) - c) < Math.abs(L.therm(best) - c)) best = x; return best; };
 const RAW_ECT = {88: ectRaw(88), 60: ectRaw(60)};
@@ -40,6 +46,7 @@ function frame(st) {
   const inj = st.cut ? 0 : 750; d[0x24] = inj >> 8; d[0x25] = inj & 255;
   d[0x20] = Math.round(128 * (st.trim || 1));
   if (st.vtec) d[0x0C] |= 8;
+  d[0x27] = st.retard || 0;
   return d;
 }
 
@@ -60,10 +67,12 @@ function drive(cur, ideal, tuner, {closedLoop = false, seed = 1} = {}) {
   let rnd = seed; const noise = () => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - .5);
   const segs = [];
   // steady points: cell centres of the region with the error and a few around, LOW and HIGH
-  for (const [r, c] of [[5, 2], [6, 3], [7, 3], [6, 4], [8, 5], [9, 6], [10, 4], [7, 2]]) segs.push({...cellPoint(cur, "LOW", r, c), tps: 60 + c * 8, ect: 88, dur: 4000});
-  for (const [r, c] of [[14, 7], [15, 8], [16, 8]]) segs.push({...cellPoint(cur, "HIGH", r, c), tps: 160, ect: 88, vtec: true, dur: 4000});
-  segs.push({...cellPoint(cur, "LOW", 6, 3), tps: 70, ect: 60, dur: 3000, cold: true});        // cold: a rich AFR must not count
+  for (const [r, c] of [[5, 2], [6, 3], [7, 3], [6, 4], [8, 5], [9, 6], [10, 4], [7, 2]]) segs.push({...cellPoint(cur, "LOW", r, c), tps: 190, ect: 88, dur: 4000});
+  for (const [r, c] of [[14, 7], [15, 8], [16, 8]]) segs.push({...cellPoint(cur, "HIGH", r, c), tps: 200, ect: 88, vtec: true, dur: 4000});
+  segs.push({...cellPoint(cur, "LOW", 6, 3), tps: 190, ect: 60, dur: 3000, cold: true});       // cold: a rich AFR must not count
   segs.push({...cellPoint(cur, "LOW", 9, 1), tps: 30, ect: 88, dur: 2000, cut: true});         // overrun cut
+  segs.push({...cellPoint(cur, "LOW", 6, 3), tps: 60, ect: 88, dur: 3000, part: true});        // part throttle: the map is not in use
+  segs.push({...cellPoint(cur, "LOW", 7, 3), tps: 190, ect: 88, dur: 2000, part: true, retard: 9});   // knock retard: extra fuel factors
   const log = [], dt = 100;
   let t = 0, prev = segs[0];
   for (const sg of segs) {
@@ -72,7 +81,7 @@ function drive(cur, ideal, tuner, {closedLoop = false, seed = 1} = {}) {
       const f = k / 6, st = {rpm: prev.rpm + (sg.rpm - prev.rpm) * f, load: Math.round(prev.load + (sg.load - prev.load) * f), tps: Math.round(prev.tps + (sg.tps - prev.tps) * f) + 10 * (k === 3), ect: sg.ect, vtec: sg.vtec};
       log.push({t, st});
     }
-    for (let k = 0; k < sg.dur / dt; k++, t += dt) log.push({t, st: {rpm: sg.rpm * (1 + noise() * .01), load: sg.load, tps: sg.tps, ect: sg.ect, vtec: sg.vtec, cut: sg.cut, cold: sg.cold}});
+    for (let k = 0; k < sg.dur / dt; k++, t += dt) log.push({t, st: {rpm: sg.rpm * (1 + noise() * .01), load: sg.load, tps: sg.tps, ect: sg.ect, vtec: sg.vtec, cut: sg.cut, cold: sg.cold, part: sg.part, retard: sg.retard}});
     prev = sg;
   }
   // sensor: the state 2 revolutions + 150 ms earlier
@@ -83,8 +92,9 @@ function drive(cur, ideal, tuner, {closedLoop = false, seed = 1} = {}) {
     let afr = afrOf(src.st, cur, ideal, tuner) * (1 + noise() * .006);
     if (src.st.cold) afr = 12.0;
     if (src.st.cut) afr = 22;
+    if (src.st.part) afr = 12.5;
     let st = e.st;
-    if (closedLoop && !st.vtec && !st.cold && !st.cut) {
+    if (closedLoop && !st.cold && !st.cut && !st.part) {
       // the ECU trims by its narrow-band sensor: the wideband sees the target, the trim carries the map error
       st = {...st, trim: afrOf(st, cur, ideal, tuner) / tunerTarget(tuner, cur, st)};
       afr = tunerTarget(tuner, cur, src.st) * (1 + noise() * .006);
@@ -140,6 +150,7 @@ const cur0 = new Uint8Array(rom.b), ideal = idealOf(cur0);
   checks++;
   const rj = tuner.stats.rejected;
   ok(rj.cold > 20 && rj.cut > 10, "cold and cut rejected: " + JSON.stringify(rj));
+  ok(rj.noMap > 15 && rj.retard > 10, "part throttle and knock retard rejected: " + JSON.stringify(rj));
   ok((rj.rpm || 0) + (rj.load || 0) + (rj.tps || 0) + (rj.short || 0) > 30, "ramps rejected");
   ok(tuner.acc.LOW.w[6 * 10 + 3] < 60 && Math.abs(tuner.acc.LOW.m[63] / tuner.acc.LOW.w[63] - want("LOW", 6, 3)) < 0.01, "the cold rich segment did not pull the cell");
   const sug = tuner.suggestions(cur0);
@@ -165,26 +176,78 @@ const cur0 = new Uint8Array(rom.b), ideal = idealOf(cur0);
   console.log(`iterations: ${it + 1}, worst watched cell ${(worst * 100).toFixed(2)} % from the ideal map`);
 }
 
-// ------------------------------------------------------------------ closed loop: AFR 14.7, the error is in the O2 trim
+// ------------------------------------------------------------------ closed loop: the trim moves, so the map is not in use
 {
   const tuner = T.createTuner(cur0);
   T.runCsv(tuner, T.parseCsv(drive(cur0, ideal, tuner, {closedLoop: true, seed: 3})));
-  const i = 6 * 10 + 3, m = tuner.acc.LOW.m[i] / tuner.acc.LOW.w[i], want = ideal[0x60AA + i] / cur0[0x60AA + i];
-  ok(Math.abs(m - want) < 0.012, `closed loop via trim: ${m.toFixed(4)} vs ${want.toFixed(4)}`);
+  const i = 6 * 10 + 3;
+  ok(tuner.stats.rejected.closed > 50 && tuner.acc.LOW.w[i] === 0, "samples under the O2 correction do not reach the map: " + JSON.stringify(tuner.stats.rejected));
+}
+
+// ------------------------------------------------------------------ when the ECU uses the map; working range of a cell
+{
+  const load = f => new Uint8Array(fs.readFileSync(path.join(romDir, f)));
+  // points from runs of 2BC3–2CEA: [file, rpm, load, tps, on]
+  const st = (rpm, l, tps, more = {}) => ({t: 0, rpm, period: Math.round(1875000 / rpm), load: l, tps, ect: 88, ectRaw: RAW_ECT[88], inj: 700, trim: 1, vtec: false, start: false, knock: 0, retard: 0, ...more});
+  const feed = (img, s, afr = 13) => { const t = T.createTuner(img); for (let k = 0; k <= 30; k++) t.push({...s, t: k * 100}); return [t.feedAfr(3000, afr, {rom: img}), t]; };
+  const on = (f, rpm, l, tps) => typeof feed(typeof f === "string" ? load(f) : f, st(rpm, l, tps))[0] === "object";
+  const fi = E.fuelInfo(stock);
+  ok(fi.tpsAlone && !fi.var5 && fi.one === 128 && fi.cap === 176, "P13.bin: map by MAP or TPS, cells 128…176");
+  ok(on(stock, 2500, 250, 40) && on(stock, 2500, 100, 250) && !on(stock, 2500, 100, 60), "P13.bin: by MAP, by TPS, neither");
+  if (fs.existsSync(path.join(romDir, "P14-g50.bin"))) {
+    const g = load("P14-g50.bin"), i = E.fuelInfo(g);
+    ok(i.var5 && !i.tpsAlone && on(g, 2500, 250, 40) && !on(g, 2500, 100, 250), "P14-g50 (variant bit 0x20): by MAP only");
+  }
+  // range: a stock cell above the limit starts from the limit, a cell at the limit gets no more
+  const img = new Uint8Array(rom.b), at = cellPoint(img, "LOW", 8, 6), a = 0x60AA + 86;
+  const one = (v, afr) => { img[a] = v; const [, t] = feed(img, st(at.rpm, at.load, 250), afr);
+    for (let k = 0; k < 30; k++) t.feedAfr(3000, afr, {rom: img}); return t.suggestions(img).find(x => x.a === a); };
+  const lean = one(176, 14.5), rich = one(200, 11.5), low = one(100, 11.5), mid = one(150, 14.5);
+  ok(lean.limit === "hi" && lean.new === 176, "at the ceiling and lean: no change, marked");
+  ok(rich.new <= 176 && rich.new >= 166, "a cell above the ceiling is corrected from the ceiling: " + rich.new);
+  ok(low.limit === "lo" && low.new === 100, "at the floor and rich: no change, marked");
+  ok(mid.new === 158 && !mid.limit, "inside the range: a normal step: " + mid.new);
+  // extended range: the same lean cell can grow
+  const wide = new Uint8Array(img); wide[a] = 176;
+  for (const e of E.fuelxEdits(wide, img, true)) wide[e.a] = e.v;
+  ok(E.fuelInfo(wide).one === 64 && E.fuelInfo(wide).cap === 255 && wide[a] === 88, "extended range: 64…255, 176 → 88");
+  const [, t] = feed(wide, st(at.rpm, at.load, 250), 14.5); for (let k = 0; k < 30; k++) t.feedAfr(3000, 14.5, {rom: wide});
+  ok(t.suggestions(wide).find(x => x.a === a).new === 92, "the extended range has room above 88");
+  // a hot engine gets extra fuel by its own ECT table: such samples must not lean the map (table 528B starts at raw 30, about 99 °C)
+  const hot = raw => feed(img, st(at.rpm, at.load, 250, {ect: 104, ectRaw: raw}))[0];
+  ok(hot(26) === "hot" && typeof hot(31) === "object", "P13.bin: samples with the ECT enrichment rejected");
+  // 5 minutes above the rpm byte 13CD (≈6770 rpm): the floor ×1.375 works whatever the cell says
+  const long = (r0, r1, ms) => { const t = T.createTuner(img); let k = 0; for (; k < ms; k += 1000) t.push(st(r0, 250, 250, {t: k}));
+    for (let j = 0; j <= 30; j++) t.push(st(r1, 250, 250, {t: k + j * 100})); return t.feedAfr(k + 3000, 13, {rom: img}); };
+  ok(long(7200, 7200, 245000) === "long" && typeof long(7200, 7200, 100000) === "object" && typeof long(7200, 3000, 245000) === "object", "a long run at high rpm");
+  ok(feed(img, st(at.rpm, at.load, 250))[1].feedAfr(3000, 13, {rom: img, held: true}) === "held", "maps not in the emulator yet: nothing is counted");
+  // row table of the variants with bit 0x20: 119/256 instead of a half at the start of a heavy load, so cells up to 190 still work
+  if (fs.existsSync(path.join(romDir, "P14-g50.bin"))) {
+    const g = load("P14-g50.bin"), gi = E.fuelInfo(g), q = cellPoint(g, "LOW", 14, 8), b = 0x60AA + 148;
+    ok(E.fuelRowCap(gi, g, false, 14) === 190 && E.fuelRowCap(gi, g, false, 5) === 176 && E.fuelRowCap(gi, g, true, 14) === 176, "P14-g50: ceiling of a cell by row");
+    g.fill(180, 0x60AA, 0x6172);
+    const [, t] = feed(g, st(q.rpm, q.load, 250), 14.5); for (let k = 0; k < 30; k++) t.feedAfr(3000, 14.5, {rom: g});
+    const s = t.suggestions(g).find(x => x.a === b); ok(s && !s.limit && s.new === 189, "P14-g50: a lean cell of 180 can still grow at 5000 rpm: " + JSON.stringify([s, q, t.stats]));
+  }
+  // Ab0VE leaves the second MAP table empty: the rpm above 7850 keeps the threshold of the first one
+  if (fs.existsSync(path.join(romDir, "Ab0VE_P13.bin"))) { const b = load("Ab0VE_P13.bin"); ok(E.fuelEntry(E.fuelInfo(b), b, 8000).map === 80, "Ab0VE: threshold 80 at 8000 rpm"); }
+  // a changed fuel calculation: no guesses
+  const alien = new Uint8Array(img); alien[0x2D0D] = 0x53;
+  ok(feed(alien, st(at.rpm, at.load, 250))[0] === "code", "unknown fuel code rejected");
 }
 
 // ------------------------------------------------------------------ trace mismatch, no data, bad AFR
 {
   const tuner = T.createTuner(cur0);
   ok(tuner.feedAfr(1000, 14.7) === "noData");
-  for (let t = 0; t <= 2000; t += 100) tuner.push({t, rpm: 3000, period: 625, load: 120, tps: 90, ect: 88, inj: 700, trim: 1, vtec: false, start: false, knock: 0});
+  for (let t = 0; t <= 2000; t += 100) tuner.push({t, rpm: 3000, period: 625, load: 120, tps: 190, ect: 88, ectRaw: RAW_ECT[88], inj: 700, trim: 1, vtec: false, start: false, knock: 0, retard: 0});
   ok(tuner.feedAfr(2000, 14.7, {readMap: "HIGH"}) === "trace", "the ECU reads the other map");
   ok(tuner.feedAfr(2000, null) === "afr");
   ok(typeof tuner.feedAfr(2000, 14.7) === "object", "steady state accepted");
   ok(tuner.feedAfr(2000, 40) === "range", "absurd AFR rejected");
   tuner.reset(); ok(tuner.stats.used === 0 && tuner.acc.LOW.w.every(x => x === 0));
   // delay: 100 ms after a jump from 3000 to 4000 rpm the sensor still sees the gas of the steady 3000 rpm
-  for (let t = 2100; t <= 3000; t += 100) tuner.push({t, rpm: 4000, period: 469, load: 120, tps: 90, ect: 88, inj: 700, trim: 1, vtec: false, start: false, knock: 0});
+  for (let t = 2100; t <= 3000; t += 100) tuner.push({t, rpm: 4000, period: 469, load: 120, tps: 190, ect: 88, ectRaw: RAW_ECT[88], inj: 700, trim: 1, vtec: false, start: false, knock: 0, retard: 0});
   const res = tuner.feedAfr(2100, 14.7);
   ok(typeof res === "object" && Math.abs(res.r - T.frac(T.periodAxis(cur0, "LOW"), 625, true)) < 1e-9, "sample placed at the state 2 revolutions + 150 ms earlier");
 }

@@ -158,7 +158,8 @@ const FAKE_SERIAL = () => {
     await sleep(300);
     const want1 = await page.evaluate(() => Array.from(LIVE.target(S.cur, S.fixCk)));
     // ---------------------------------------------------------- trace highlight
-    await page.waitForFunction(() => document.querySelectorAll("#gridTable td.trc1").length > 0, null, {timeout: 5000});
+    // the reads arrive in several polls: wait for all of them, the exact set is compared below
+    await page.waitForFunction(n => document.querySelector("#gridTable td.trc1") && document.querySelectorAll("#gridTable td.trc1, #gridTable td.trc2").length >= n, reads.length, {timeout: 8000});
     const lit = await page.evaluate(() => [...document.querySelectorAll("#gridTable td.trc1, #gridTable td.trc2")].map(td => +td.dataset.ra).sort((a, b) => a - b));
     assert.deepEqual(lit, reads, "trace: exactly the cells the ECU reads"); checks++;
     const cap = await page.locator(".trcInfo").innerText();
@@ -245,7 +246,20 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
       // warm idle of the ECU simulator, speed 0) and auto-applies at the stop
       await page.evaluate(() => { S.sel = "60AA"; refresh(); });
       await page.locator('.tunePanel [data-tn="auto"]').check();
-      await page.waitForFunction(() => S.undo.some(u => /^автотюн: на остановке/.test(u.label)), null, {timeout: 25000});
+      // the drive of the simulator (a 24 s loop: idle and a cruise at 3000 rpm are steady) with the MAP threshold out of reach:
+      // the ECU would not use the map, so nothing may be learned from it
+      const thr = v => page.evaluate(v => { const ed = []; for (let i = 0; i < 8; i++) ed.push({a: 0x5267 + 2 * i + 1, w: 1, v});
+        for (let i = 0; i < 200; i++) ed.push({a: 0x60AA + i, w: 1, v: 150}); applyEdits(ed, "test: MAP threshold " + v); }, v);
+      await thr(255); await page.evaluate(() => { if (TN.tuner) TN.tuner.reset(); });
+      await page.waitForFunction(() => (TN.tuner?.stats.rejected.noMap || 0) > 5, null, {timeout: 28000});
+      assert.equal(await page.evaluate(() => TN.tuner.stats.used), 0, "no sample is used while the map is not in use"); checks++;
+      // a stop with nothing to apply must not start the pause of 2 minutes between the changes
+      await page.evaluate(() => { const f = tuneApply; window.__empty = 0; window.tuneApply = (...a) => { const n = f(...a); if (!n) window.__empty++; return n; }; });
+      await page.waitForFunction(() => window.__empty > 0, null, {timeout: 60000});
+      assert.ok(await page.evaluate(() => TN.lastAuto < 0), "an empty stop does not start the pause"); checks++;
+      // threshold 0: always in use (cells inside the working range)
+      await thr(0);
+      await page.waitForFunction(() => S.undo.some(u => /^автотюн: на остановке/.test(u.label)), null, {timeout: 60000});
       const tuned = await page.evaluate(() => { const u = S.undo.find(u => /^автотюн: на остановке/.test(u.label));
         return {rec: u.rec, used: TN.tuner.stats.used, src: TN.src}; });
       assert.equal(tuned.src, "Live");
@@ -350,7 +364,7 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
     await waitState("live");
     await page.evaluate(() => { applyEdits([{a: 0x60AA + 7, w: 1, v: (S.cur[0x60AA + 7] + 9) & 255}, {a: 0x0100, w: 1, v: S.cur[0x0100] ^ 1}], "t"); });
     await page.waitForFunction(() => LV.held === 1 && !LV.flushing);
-    assert.match(await barText(), /Ждут выключения зажигания: 1 байт кода/); checks++;
+    assert.match(await barText(), /Ждут выключения зажигания: 1 байт/); checks++;
     const devNow = await page.evaluate(() => LV.sess.ost.readRom().then(b => Array.from(b)));
     const curNow = await page.evaluate(() => Array.from(S.cur));
     assert.equal(devNow[0x60AA + 7], curNow[0x60AA + 7]); assert.notEqual(devNow[0x0100], curNow[0x0100]);
