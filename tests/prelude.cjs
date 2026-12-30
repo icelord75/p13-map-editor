@@ -10,7 +10,7 @@ const {chromium}=require("playwright-core");
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);
   p.setDefaultTimeout(4500);
   const dir=testRomDir,files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n));
-  assert.equal(files.length,12);
+  assert.equal(files.length,14);
   for(const name of files){
    await p.setInputFiles("#fileIn",path.join(dir,name));
    await p.waitForFunction(n=>S.name===n,name);

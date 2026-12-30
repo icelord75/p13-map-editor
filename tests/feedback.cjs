@@ -41,6 +41,6 @@ const {chromium}=require("playwright-core");
     });
     count++;
   }
-  assert.equal(count,12);assert.deepEqual(errors,[]);console.log("PASS feedback",count);
+  assert.equal(count,14);assert.deepEqual(errors,[]);console.log("PASS feedback",count);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

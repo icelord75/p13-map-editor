@@ -11,14 +11,14 @@ const {chromium}=require("playwright-core");
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);
   p.setDefaultTimeout(4000);
   const dir=testRomDir,files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n));
-  assert.equal(files.length,12);
+  assert.equal(files.length,14);
   for(const name of files){
    await p.setInputFiles("#fileIn",path.join(dir,name));
    await p.waitForFunction(n=>S.name===n,name);
    await p.evaluate(()=>{
     const b=S.cur,check=(ok,label)=>{if(!ok)throw Error(S.name+" "+label)};
     const run=(x={},buf=b)=>bootRun(buf,{period:12544,prev:true,count:4,ect:225,baro:245,batt:125,acc:0,...x});
-    const us=/ORG50751|SKU85005|_xs/i.test(S.name);
+    const us=/ORG50751|SKU85005|_xs|P13-Q00|P13-G00/i.test(S.name);  // Q00, G00: HondaOLD archive, USDM start-up enrichment
     check(bootKnown(b),"signature");
     check(run().pulse===(us?14266:13587)+221,"cold");
     check(run({ect:40}).pulse===2175+221,"hot");

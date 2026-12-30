@@ -17,6 +17,13 @@ const BOARDS = {
   "P14-g50.bin": {model: "P14", vtec: false, knock: false, pill: "P14 · без VTEC · без контроля детонации"},
   "P39-N50.bin": {model: "P39", vtec: false, knock: false, pill: "P39 · без VTEC · без контроля детонации"},
   "P39-N51.bin": {model: "P39", vtec: false, knock: false, pill: "P39 · без VTEC · без контроля детонации"},  // N50 + revision 51 fixes
+  // HondaOLD archive (drive2, 30.12.2026): byte 0 of the variant confirms model 1 = P12 and 0 = P51 (P50 picks 0 too)
+  "P13-G00.bin": {model: "P13", vtec: true, knock: false, pill: "P13 · без контроля детонации"},  // variant 20
+  "P14-q00.bin": {model: "P14", vtec: false, knock: true, pill: "P14 · без VTEC"},
+  "P12-A00.bin": {model: "P12", vtec: false, knock: false, pill: "P12 · без VTEC · без контроля детонации"},
+  "P12P39.bin": {model: "P12", vtec: false, knock: false, pill: "P12 · без VTEC · без контроля детонации"},
+  "P51-innova.bin": {model: "P11/P51", vtec: false, knock: true, pill: "P11/P51 · без VTEC"},
+  "P50-obd1.bin": {model: "P11/P51", vtec: false, knock: false, pill: "P11/P51 · без VTEC · без контроля детонации"},
 };
 
 async function check(browser, editor) {

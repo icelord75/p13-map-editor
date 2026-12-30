@@ -10,7 +10,7 @@ const {chromium}=require('playwright-core');
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);
   p.setDefaultTimeout(4000);
   const dir=testRomDir,files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n));
-  assert.equal(files.length,12);
+  assert.equal(files.length,14);
   let hook=0;
   for(const name of files){
    await p.setInputFiles("#fileIn",path.join(dir,name));
@@ -92,6 +92,6 @@ const {chromium}=require('playwright-core');
    assert.equal(await p.inputValue("#cylCommon"),"739");
    await p.evaluate(()=>document.querySelector("#romTools").close());
   }
-  assert.equal(hook,4);assert.deepEqual(errors,[]);console.log("PASS 12 ROMs, 144 cycles, 4 feedback branches");
+  assert.equal(hook,6);assert.deepEqual(errors,[]);console.log("PASS 14 ROMs, 168 cycles, 6 feedback branches");  // 0x522 = 3: J51-E6, ORG50751, SKU85005, _xs, Q00, G00
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -119,9 +119,9 @@ const romDir = process.argv[2] || path.join(__dirname, "..", "..", "ROM");
       p13++; checks += 19;
       eq(r.stock.map(x => Math.abs(x - 2000) <= 1 || Math.abs(x - 2000 * 538 / 512) <= 2), [true, true], name + " stock pulse " + r.stock);
       ok(Math.abs(r.half[0] - 1000) <= 1 && r.half[1] === r.half[0], name + " half pulse, RP7/RP8 trim (0x184) out of use " + r.half);
-      ok(r.tpsAlone === !/P14-g50|Ab0VE|FAST-TRACK/.test(name), name + " throttle rule " + r.tpsAlone);
+      ok(r.tpsAlone === !/P14-g50|Ab0VE|FAST-TRACK|P13-G00/.test(name), name + " throttle rule " + r.tpsAlone);
     }
-    ok(p13 >= 12, "P13 family images: " + p13);
+    ok(p13 >= 14, "P13 family images: " + p13);
 
     // ---- panes in the editor
     await load("P13.bin");

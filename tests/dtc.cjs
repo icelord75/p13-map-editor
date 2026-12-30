@@ -61,7 +61,7 @@ const dir=testRomDir;
      const both=run([17,18],60);
      check(both.now.includes(dtcCode(b,17))&&!both.now.includes(dtcCode(b,18)),"only the code of request 17");
     }
-    check(dtcEffects(b,s,[],x).join().includes(/J51-E6|ORG50751|SKU85005|P13_xs/.test(S.name)?"1.020":"1.050"),"fixed O2 correction");
+    check(dtcEffects(b,s,[],x).join().includes(/J51-E6|ORG50751|SKU85005|P13_xs|P13-Q00|P13-G00/.test(S.name)?"1.020":"1.050"),"fixed O2 correction");
     const eacv=run([12,3],72);
     check(dtcEffects(b,eacv,[12,3],x).join().includes(b[0x2E4E]===3?"обойдена":"2000"),"EACV and TPS");
     const f=run([48],0);

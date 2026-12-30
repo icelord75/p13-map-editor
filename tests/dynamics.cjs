@@ -87,6 +87,6 @@ const {chromium}=require("playwright-core");
   }
   await p.evaluate(()=>document.querySelector("#romTools").close());count++;
  }
- assert.equal(count,12);assert.equal(changed,2);assert.deepEqual(errors,[]);console.log("PASS",count,changed);
+ assert.equal(count,14);assert.equal(changed,2);assert.deepEqual(errors,[]);console.log("PASS",count,changed);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

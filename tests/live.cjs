@@ -67,7 +67,8 @@ const FAKE_SERIAL = () => {
 };
 
 (async () => {
-  const list = roms();
+  // P12/P14/P39/P50/P51 share the P13 code signature; the test drives a pair of P13 images (as before the HondaOLD samples)
+  const list = roms().filter(r => /13/.test(r.name));
   assert.ok(list.length >= 2, "нужно два ROM P13 в " + romDir);
   // two ROMs with different code bytes (not only tables) for the ignition test
   const mask = L.dataMask(E.CATALOG);
@@ -134,7 +135,7 @@ const FAKE_SERIAL = () => {
     await page.setInputFiles("#fileIn", A.file);
     await page.evaluate(() => { S.sel = "60AA"; refresh(); });
     const barText = () => page.locator("#liveBar").innerText();
-    const waitState = st => page.waitForFunction(st => LV.state === st, st, {timeout: 8000})
+    const waitState = (st, timeout = 8000) => page.waitForFunction(st => LV.state === st, st, {timeout})
       .catch(async e => { const st2 = await page.evaluate(() => [LV.state, LV.msg, LV.diff && LV.diff.data, LV.diff && LV.diff.code, LV.diff && LV.diff.none, !!LV.sess, LV.sess && !!LV.sess.dev].join(" ")); throw new Error(`waiting for ${st}: ${st2}; errors ${errors.join("; ")}`); });
 
     // ---------------------------------------------------------- connect (first time: chooser)
@@ -321,7 +322,9 @@ print(json.dumps({v.key: v.value for v in decode_live(dict(enumerate(json.loads(
     const t = await barText();
     assert.match(t, /отличается/); assert.match(t, /байт кода: [1-9]/); checks++;
     await page.click('#liveBar button[data-lv="push"]');
-    await waitState("live");
+    const pushT0 = Date.now();
+    await waitState("live", 60000);   // the whole B image goes through the simulated port: time grows with the bytes that differ
+    console.log("push A → B:", B.name, Date.now() - pushT0, "ms");
     await page.click('#liveBar button[data-lv="off"]'); await waitState("off");
     const dl2 = path.join(tmp, "dl2.bin");
     execFileSync("python3", [TOOL, "-p", sim.paths[0], "download", dl2], {stdio: "pipe"});

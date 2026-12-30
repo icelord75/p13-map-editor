@@ -10,10 +10,12 @@ const {chromium}=require("playwright-core");
   await p.goto(require("node:url").pathToFileURL(path.resolve(__dirname,"../index.html")).href);
   p.setDefaultTimeout(4500);
   const dir=testRomDir,files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n));
-  assert.equal(files.length,12);
+  assert.equal(files.length,14);
   for(const name of files){
    await p.setInputFiles("#fileIn",path.join(dir,name));
    await p.waitForFunction(n=>S.name===n,name);
+   // P13-G00 (HondaOLD archive): its code differs at 0x145B and 0x3C18-0x3C60, inside the hashed spans; the model must refuse it
+   if(name==="P13-G00.bin"){assert.equal(await p.evaluate(()=>altKnown(S.cur)),false,name);continue;}
    await p.evaluate(()=>{
     const b=S.cur,check=(v,s)=>{if(!v)throw Error(S.name+" "+s)};
     check(altKnown(b),"signature");
@@ -81,6 +83,6 @@ const {chromium}=require("playwright-core");
    }
    await p.evaluate(()=>document.querySelector("#romTools").close());
   }
-  assert.deepEqual(errors,[]);console.log("PASS alternator 12 P13");
+  assert.deepEqual(errors,[]);console.log("PASS alternator 13 P13, P13-G00 refused");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

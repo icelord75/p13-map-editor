@@ -170,10 +170,13 @@ assert.equal(restarted.crank.teeth.at(-1).rpm,teeth.at(-1).rpm);
 console.log("PASS ROM N → 1 → 2 with wheel load, stall, repeat from RESET");
 
 const images=fs.readdirSync(testRomDir).filter(file=>/p13.*\.bin$/i.test(file));
-assert.equal(images.length,12);
+assert.equal(images.length,14);
 const angles=[];
+// HondaOLD archive (30.12.2026): not among the hashed reference images of the continuous trace, so it must refuse them
+const notReference=new Set(["P13-Q00.bin","P13-G00.bin"]);
 for(const file of images){
   const image=fs.readFileSync(path.join(testRomDir,file));
+  if(notReference.has(file)){assert.throws(()=>run(image),/проверенных образов P13/,file);continue;}
   const imageRun=file==="P13.bin"?cpu:run(image);
   checkSynchronizedRun(imageRun,file);
   // The ignition angle 02B8 = base 02AA + signed corrections (EXTND), clamped to 0…FFh.
@@ -187,5 +190,5 @@ for(const file of images){
 const modified=Buffer.from(rom);
 modified[0x6000]^=1;
 assert.throws(()=>run(modified),/проверенных образов P13/);
-console.log("PASS RESET → injection and spark on all",images.length,"local P13 images; 02B8 matches okiSlice,",
+console.log("PASS RESET → injection and spark on all",angles.length,"reference P13 images ("+notReference.size+" others refused); 02B8 matches okiSlice,",
   Math.min(...angles),"…",Math.max(...angles));

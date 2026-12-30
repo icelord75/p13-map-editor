@@ -6,6 +6,8 @@ const boot=vm.runInNewContext(html.slice(html.indexOf("function resetInputCodes(
 let n=0;
 for(const f of fs.readdirSync(testRomDir).filter(f=>/13.*\.bin$/i.test(f))){
  const b=fs.readFileSync(testRomDir+"/"+f), c=boot(b),m=c.m;
+ // P13-G00 (HondaOLD archive) codes only variant 20 in 0x6D56: the stock P13 input codes read FF there, 0x0FAD stores reset code 0x56
+ if(f==="P13-G00.bin"){assert.equal(c.pc,0x758);assert.equal(m[0xd4],0x56);console.log(f,"reset 0x56, no variant for the stock input codes");n++;continue;}
  const inputCodes=()=>Array.from(m.slice(0x3d0,0x3e0));
  assert.equal(c.pc,0x1116);assert.equal(c.checked,509);assert.equal(c.words,16384);
  assert.equal(m[0x300],0x5a);
@@ -105,4 +107,4 @@ for(const f of fs.readdirSync(testRomDir).filter(f=>/13.*\.bin$/i.test(f))){
  bad[0]=bad[1]=255;assert.throws(()=>boot(bad));
  console.log(f,c.steps);n++;
 }
-assert.equal(n,12);
+assert.equal(n,14);

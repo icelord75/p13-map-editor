@@ -16,12 +16,12 @@ const {step,start,defaults,cfg}=vm.runInNewContext(
   '({step:idleLoadStep,start:altStart,defaults:ALT_DEFAULT,cfg:idleConfig})',
   {rd:(b,a,w)=>w===2?b.readUInt16LE(a):b[a],_t:(s,...a)=>s.replace(/\{(\d+)\}/g,(m,i)=>String(a[i]))});
 const dir=process.argv[2] || fileURLToPath(new URL("../../ROM/", import.meta.url)),files=fs.readdirSync(dir).filter(n=>/13.*\.bin$/i.test(n)).sort();
-assert.equal(files.length,12);
+assert.equal(files.length,14);
 console.log('rom,step,ac,ps,eld,2F7,2F8,clutch,244_signed,24A,284,26A,252,254,29F,23C,26E');
 for(const name of files){
   const b=fs.readFileSync(path.join(dir,name)),before=Buffer.from(b);
   const run=(x={},m=start(),tick=1)=>step(b,m,{...defaults,...x},tick);
-  const us=/ORG50751|SKU85005|13_xs/i.test(name),e6=name.includes('J51');
+  const us=/ORG50751|SKU85005|13_xs|P13-Q00|P13-G00/i.test(name),e6=name.includes('J51');  // Q00, G00: HondaOLD archive, USDM A/C idle steps
   for(let v=0;v<256;v++){
     assert.equal(cfg(b,v).psMode,(v>=32&&v<=95)||(v>=160&&v<=223));
     assert.equal(cfg(b,v).auto,v>=96);
