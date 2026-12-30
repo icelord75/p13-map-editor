@@ -215,6 +215,20 @@ async function check(browser, editor) {
   assert.equal(await page.evaluate(() => CATALOG.length), nP13);
   assert.equal(await page.evaluate(() => ignZero(S.cur)), 21);
   assert(!await page.locator("#faults").isDisabled());
+  // P0C-Q00 and P0J-M51 (HondaOLD archive, 30.12.2026): the same program N7Y9403G as P0L-G00 with other calibrations and
+  // 37 / 100 changed code bytes below 0x5000. They open as G50 with the G00 catalogue; the code run refuses them (hash differs).
+  await page.setInputFiles("#fileIn", path.join(rel, "P0L-G00.bin"));
+  await page.waitForFunction(() => S.name === "P0L-G00.bin");
+  const g00ids = await page.evaluate(() => CATALOG.map(t => t.id).join());
+  for (const [name, variants] of [["P0C-Q00.bin", [11]], ["P0J-M51.bin", [4, 8]]]) {
+    const file = path.join(rel, name);
+    if (!fs.existsSync(file)) continue;
+    await page.setInputFiles("#fileIn", file);
+    await page.waitForFunction(n => S.name === n, name);
+    assert.equal(await page.locator("#pane .msg.err").count(), 0, name + ": opens");
+    const r = await page.evaluate(() => ({kind: S.kind, build: p0lBuild(S.cur), ids: CATALOG.map(t => t.id).join(), variants: boardInfo(S.cur).variants, run: p0lRun(S.cur)?.known}));
+    assert.deepEqual([r.kind, r.build, r.ids === g00ids, r.variants, r.run], ["P0L", "G50", true, variants, false], name);
+  }
   // a corrupted P0L is still refused
   const bad = Buffer.from(fs.readFileSync(path.join(rel, "P0L-G00.bin"))); bad[0x2A81] = 0;
   assert.equal(await page.evaluate(b => checkRom(new Uint8Array(b)) !== null, Array.from(bad)), true);
