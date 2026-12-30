@@ -229,6 +229,19 @@ async function check(browser, editor) {
     const r = await page.evaluate(() => ({kind: S.kind, build: p0lBuild(S.cur), ids: CATALOG.map(t => t.id).join(), variants: boardInfo(S.cur).variants, run: p0lRun(S.cur)?.known}));
     assert.deepEqual([r.kind, r.build, r.ids === g00ids, r.variants, r.run], ["P0L", "G50", true, variants, false], name);
   }
+  // P2E-900 (JDM Odyssey, N7Y9501F): G10 code, but the board variants are at 0x7E10 (16, as in G50), read from the operand
+  // of ADD X1,#imm at 0x0F12. Variant 13 has no VTEC; the M/T pairs of 0x57F9…0x57FF are FF (A/T only) and raise no warning.
+  if (fs.existsSync(path.join(rel, "P2E-900.bin"))) {
+    await page.setInputFiles("#fileIn", path.join(rel, "P2E-900.bin"));
+    await page.waitForFunction(() => S.name === "P2E-900.bin");
+    assert.equal(await page.locator("#pane .msg.err").count(), 0, "P2E-900: opens");
+    const r = await page.evaluate(() => { const b = S.cur, bi = boardInfo(b), t = CATALOG.find(t => t.p13a === 0x6CFF);
+      return {kind: S.kind, build: p0lBuild(b), key: p0lCatalogKey(b), cfg: bi.cfg, variants: bi.variants, vtec: bi.vtec, t: [t.a, t.n], warn: inspectRom(b), run: p0lRun(b)?.known}; });
+    assert.deepEqual(r, {kind: "P0L", build: "G10", key: "G10_7E10", cfg: 0x7E10, variants: [13], vtec: false, t: [0x7E10, 80], warn: [], run: false});
+    // the same image with the operand pointing at 0x7B50 is read as a stock G10 table again
+    const g = await page.evaluate(() => { const b = S.cur.slice(); b[0x0F14] = 0x50; b[0x0F15] = 0x7B; return [p0lCatalogKey(b), boardInfo(b).cfg]; });
+    assert.deepEqual(g, ["G10", 0x7B50]);
+  }
   // a corrupted P0L is still refused
   const bad = Buffer.from(fs.readFileSync(path.join(rel, "P0L-G00.bin"))); bad[0x2A81] = 0;
   assert.equal(await page.evaluate(b => checkRom(new Uint8Array(b)) !== null, Array.from(bad)), true);

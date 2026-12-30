@@ -1661,6 +1661,7 @@ table.hex td input{width:30px;height:24px;border:0;text-align:center;background:
 "Детонация":"Knock",
 "Лимит скорости":"Speed limit",
 "<div class=\"egrTimers\">{0}</div>\n    <h3>Какие функции разрешены</h3><p>{1}</p><div class=\"scroll\"><table class=\"pts\"><thead><tr>{2}</tr></thead>\n    <tbody>{3}</tbody></table></div>\n    <p class=\"sparkHint\">«Да» означает, что прошивка разрешает функцию. Наличие оборудования нужно проверить на машине. Для ограничения скорости важны также пороги скорости и оборотов.</p>":"<div class=\"egrTimers\">{0}</div>\n    <h3>Which features are enabled</h3><p>{1}</p><div class=\"scroll\"><table class=\"pts\"><thead><tr>{2}</tr></thead>\n    <tbody>{3}</tbody></table></div>\n    <p class=\"sparkHint\">\"Yes\" means the ROM enables the feature. Whether the hardware is present must be checked on the car. For the speed limiter, the speed and RPM thresholds also matter.</p>",
+", варианты платы в 0x7E10 (как у P2E-900)":", board variants at 0x7E10 (as on P2E-900)",
 "Контроль детонации":"Knock control",
 "Нет в коде":"Not in the code",
 "Программа Honda":"Honda program",
@@ -3945,8 +3946,20 @@ function boardInfo(buf){
 // byte 2 & 5Dh (+ M/T–A/T bit) → 0x222, byte 3 & 7 → 0x223, byte 4 & BFh → 0x224. 0x223.0 is VTEC (codes 21/22, as 0x221.0
 // on P13); 0x223.1 is never read and the knock retard block of P13 (0x261C) has no counterpart: no knock control.
 const P0L_CFG = {G50:{a:0x7E10,n:16}, G10:{a:0x7B50,n:32}, idx:0x7E62, idxN:25};
+// The table start is the operand of ADD X1,#imm right after MOV X1,A (50 90 80 ll hh): 0x0F00 in G50, 0x0F12 in G10.
+// 37820-P2E-900 (JDM Odyssey, program N7Y9501F) runs G10 code but keeps the 16 variants at 0x7E10, as G50 does.
+const P0L_CFG_SITE = {G50:0x0F00, G10:0x0F12};
+function p0lCfg(buf){
+  const b=p0lBuild(buf), s=P0L_CFG_SITE[b];
+  if(buf[s-1]===0x50&&buf[s]===0x90&&buf[s+1]===0x80){
+    const a=buf[s+2]|buf[s+3]<<8;
+    if(a===P0L_CFG.G50.a) return P0L_CFG.G50;
+    if(a===P0L_CFG.G10.a) return P0L_CFG.G10;
+  }
+  return P0L_CFG[b];
+}
 function p0lBoard(buf){
-  const c=P0L_CFG[p0lBuild(buf)];
+  const c=p0lCfg(buf);
   const raw=buf[0x7FF1]===0 ? [buf[0x7FF2]&0x3F] : [...new Set(Array.from(buf.slice(P0L_CFG.idx,P0L_CFG.idx+P0L_CFG.idxN)).filter(v=>v!==0xFF).map(v=>v&0x3F))];
   const vs=raw.filter(v=>v<c.n).sort((a,b)=>a-b), e=vs.map(v=>buf.slice(c.a+5*v,c.a+5*v+5));
   return {variants:vs, models:1, model:"P0L", vtec:e.some(x=>x[3]&1), knock:false, p0l:true, cfg:c.a, stride:5};
@@ -4759,7 +4772,7 @@ const P0L_EXTRA2 = {
 const P0L_G10 = {0x7E10:0x7B50,0x0BBB:0x0BCD,0x0BC0:0x0BD2,0x2BE3:0x2C6B,0x2BEB:0x2C73,0x5E4D:0x5E57,0x5E51:0x5E5B,0x5E56:0x5E64,0x5E5C:0x5E6A,0x5E6C:0x5E76,0x5E84:0x5E8E};
 // P0L tables with their own layout: text and size of their own, not the P13 ones
 const P0L_OWN = {
-  "6CFF": g10 => ({n:5*P0L_CFG[g10?"G10":"G50"].n, c:"✔", t:_t("Варианты конфигурации ECU (по 5 байт)"),
+  "6CFF": (g10,e10) => ({n:5*P0L_CFG[g10&&!e10?"G10":"G50"].n, c:"✔", t:_t("Варианты конфигурации ECU (по 5 байт)"),
     d:_t("P0L: {0} вариантов по 5 байт (у P13 — по 4 байта в 0x6CFF). Код 0x0EB0–0x0F98 (G50): байт 1 & AFh → 0x221, байт 2 & 5Dh → 0x222 (бит 0 — МКПП/АКПП со входа или из 0x7FF3), байт 3 & 7 → 0x223 (бит 0 — VTEC, как 0x221.0 у P13), байт 4 & BFh → 0x224. Номер варианта выбирает таблица 0x7E62 по кодирующим входам или 0x7FF2, если 0x7FF1 = 0. Стоковая кодировка допускает один вариант: G50 — 7, G10 — 15, оба без VTEC",P0L_CFG[g10?"G10":"G50"].n)}),
   "6D56": () => ({n:25, c:"✔", t:_t("Таблица «код входа → номер варианта» (0xFF = недопустимо → останов с кодом 0x56)"),
     d:_t("P0L: устроена как у P13 (номер = 5·k1 + k2 по двум кодирующим входам АЦП, 5 ступеней), сток допускает только комбинацию (5 В, 3.75 В): G50 → вариант 7, G10 → вариант 15. Если 0x7FF1 = 0, таблица не используется: номер варианта берётся из 0x7FF2")}),
@@ -4767,20 +4780,21 @@ const P0L_OWN = {
 const P0L_MAIN = ["6000","6050","605A","606E","60AA","623A","62A8","63F2","63F8","64C0","652E","6740","67AE"];
 // First rpm row of the 11-row EGR maps: P0L code subtracts ROM byte 0x681C (3 in both builds), P13 a constant 4
 const P0L_EGR_ROW0=3;
-function p0lCatalog(g10){
+function p0lCatalog(g10,e10=false){   // e10: G10 code with the variant table at 0x7E10 (P2E-900)
   const out=[];
   for(const t of CATALOG_P13){
     if(P0L_MAIN.includes(t.id)){ out.push({...t, p13a:t.a, t:P0L_TITLES[t.id]||t.t, d:(t.f==="grid11"?P0L_NOTE_EGR+p0lEgrRows(t.d):P0L_NOTE+t.d)+(P0L_EXTRA[t.id]||""), ...(t.f==="grid11"?{row0:P0L_EGR_ROW0}:{})}); continue; }
     const a0=P0L_ADDR[t.id]; if(a0==null||HICAM.has(t.id)) continue; // high-cam tables: read only with VTEC
-    const a=g10&&P0L_G10[a0]!=null?P0L_G10[a0]:a0, id=a.toString(16).toUpperCase().padStart(4,"0");
-    if(P0L_OWN[t.id]){ const o=P0L_OWN[t.id](g10); out.push({...t, a, id, p13a:t.a, ...o}); continue; }
+    const a=g10&&P0L_G10[a0]!=null&&!(e10&&a0===P0L_CFG.G50.a)?P0L_G10[a0]:a0, id=a.toString(16).toUpperCase().padStart(4,"0");
+    if(P0L_OWN[t.id]){ const o=P0L_OWN[t.id](g10,e10); out.push({...t, a, id, p13a:t.a, ...o}); continue; }
     out.push({...t, a, id, p13a:t.a, n:P0L_N[t.id]??t.n, c:P0L_INFERRED.has(t.id)?"~":t.c, bytes:t.bytes?t.bytes.map(x=>x-t.a+a):t.bytes,
       d:_t("P0L: адрес 0x{0}, у P13 — 0x{1}. ",id,t.id)+(P0L_INFERRED.has(t.id)?_t("Код P0L, как и P13, читает эту таблицу по индексу от начала группы; место — по началу группы и тому же размеру группы. "):_t("Обращение кода P0L к таблице сопоставлено с P13 по дизассемблеру. "))+(P0L_EXTRA2[t.id]||"")+_t("Подробности ниже — по коду P13; адреса RAM у P0L другие. ")+t.d});
   }
   return out;
 }
-const CATALOG_P0L = {G50:p0lCatalog(false), G10:p0lCatalog(true)};
+const CATALOG_P0L = {G50:p0lCatalog(false), G10:p0lCatalog(true), G10_7E10:p0lCatalog(true,true)};
 const p0lBuild = buf => sigOk(buf,SIG_P0L[1]) ? "G10" : "G50";
+const p0lCatalogKey = buf => p0lBuild(buf)==="G10"&&p0lCfg(buf)===P0L_CFG.G50 ? "G10_7E10" : p0lBuild(buf);
 
 /* P0L quick settings and panels (slice 2 of docs/plan-20261218-p0l-tools.md). Code bytes: P13 address → P0L address of the
    same byte in the aligned instruction of the same form (operand values and RAM may differ; the bytes before an operand
@@ -4896,7 +4910,7 @@ function p0lFeatures(build){
   }
   return out;
 }
-CATALOG_P0L.G50.unshift(...p0lFeatures("G50")); CATALOG_P0L.G10.unshift(...p0lFeatures("G10"));
+CATALOG_P0L.G50.unshift(...p0lFeatures("G50")); CATALOG_P0L.G10.unshift(...p0lFeatures("G10")); CATALOG_P0L.G10_7E10.unshift(...p0lFeatures("G10"));
 const fullRom = () => S.kind!=="P0L";
 const COLLAPSE_KEY = "p13-editor-collapsed";
 function loadCollapsed(){
@@ -5691,7 +5705,7 @@ async function loadMain(file){
   const kind=romKind(buf);
   if(S.ref&&romKind(S.ref)!==kind){ S.ref=null; S.refName=""; }
   const cat0=CATALOG;
-  S.kind=kind; CATALOG = kind==="P0L" ? CATALOG_P0L[p0lBuild(buf)] : CATALOG_P13;
+  S.kind=kind; CATALOG = kind==="P0L" ? CATALOG_P0L[p0lCatalogKey(buf)] : CATALOG_P13;
   featProfile(kind, kind==="P0L"?p0lBuild(buf):null);
   if(CATALOG!==cat0 && typeof LV!=="undefined" && LV.sess) liveCatalog();
   if(!S.sel||!CATALOG.some(t=>t.id===S.sel)) S.sel="63F8";
@@ -7877,7 +7891,8 @@ function inspectRom(b){
   if(!bi.p0l)for(const m of foreignCode(b))issues.push(m);
   for(const t of CATALOG){
     if(t.feat||(!bi.vtec&&HICAM.has(t.id)))continue;
-    if(t.f==="x2"&&b[t.a]<=b[t.a+2])warn(t.a,t.t+_t(" · верхний порог должен быть больше нижнего"));
+    // FF/FF: a pair Honda left unfilled (P2E-900 has only the A/T pairs of 0x57F9…0x57FF; the JDM Odyssey is A/T only)
+    if(t.f==="x2"&&b[t.a]<=b[t.a+2]&&!(b[t.a]===255&&b[t.a+2]===255))warn(t.a,t.t+_t(" · верхний порог должен быть больше нижнего"));
     const pts=layout(t).pts;
     if(!pts)continue;
     for(let i=1;i<pts.length;i++){
@@ -7950,7 +7965,7 @@ function p0lBoardReport(b){
   const bi=boardInfo(b),cs=crcState(b),changed=b.reduce((n,x,i)=>n+(x!==S.orig[i]),0);
   const rows=bi.variants.map(v=>{ const e=Array.from(b.slice(bi.cfg+5*v,bi.cfg+5*v+5));
     return [v,"0x"+hex(bi.cfg+5*v),e.map(x=>hex(x,2)).join(" "),e[3]&1?_t("Да"):_t("Нет")]; });
-  const stats=[[_t("Модель ЭБУ"),"P0L "+p0lBuild(b)],
+  const stats=[[_t("Модель ЭБУ"),"P0L "+p0lBuild(b)+(p0lCatalogKey(b)==="G10_7E10"?_t(", варианты платы в 0x7E10 (как у P2E-900)"):"")],
     [_t("Как выбран вариант"),b[CKSUM_FLAG]===0?_t("Задан в файле"):_t("По сигналам платы")],
     [_t("Изменённых байтов"),changed],[_t("Сумма до и после экспорта"),hex(sum(b),2)+" → "+hex(S.fixCk?0:sum(b),2)],
     [_t("Проверка суммы в ЭБУ"),cs.flagOff?_t("Выключена флагом"):cs.unknown?_t("Код изменён"):cs.allOff?_t("Выключена"):cs.anyOff?_t("Частичная"):_t("Включена")],

@@ -1283,6 +1283,7 @@
  "Детонация": "Knock",
  "Лимит скорости": "Speed limit",
  "<div class=\"egrTimers\">{0}</div>\n    <h3>Какие функции разрешены</h3><p>{1}</p><div class=\"scroll\"><table class=\"pts\"><thead><tr>{2}</tr></thead>\n    <tbody>{3}</tbody></table></div>\n    <p class=\"sparkHint\">«Да» означает, что прошивка разрешает функцию. Наличие оборудования нужно проверить на машине. Для ограничения скорости важны также пороги скорости и оборотов.</p>": "<div class=\"egrTimers\">{0}</div>\n    <h3>Which features are enabled</h3><p>{1}</p><div class=\"scroll\"><table class=\"pts\"><thead><tr>{2}</tr></thead>\n    <tbody>{3}</tbody></table></div>\n    <p class=\"sparkHint\">\"Yes\" means the ROM enables the feature. Whether the hardware is present must be checked on the car. For the speed limiter, the speed and RPM thresholds also matter.</p>",
+ ", варианты платы в 0x7E10 (как у P2E-900)": ", board variants at 0x7E10 (as on P2E-900)",
  "Контроль детонации": "Knock control",
  "Нет в коде": "Not in the code",
  "Программа Honda": "Honda program",

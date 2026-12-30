@@ -134,10 +134,10 @@ function check({file, opts}, {generate, buildPatches}, images) {
   assert.equal(byAddr.size, wanted.length, "every visible catalogue entry is one XDF item");
 
   let cells = 0, axisPts = 0, knownIgn = 0;
-  // Known divergence (ROM/related-code/README.md, 30.12.2026): on P0J-M51 the editor derives the ignition zero from the idle
-  // cells of 0x63F8 ("15° at idle with SCS") and gets 76, while P0L-G50.xdf keeps the stock zero 29. By the code the zero of
-  // P0J is the same as G00 (same angle chain, SCS point and 0x5646); its idle calibration differs. Checked as an exact shift.
-  const KNOWN_IGN_ZERO = {"P0J-M51.bin": 76}, XDF_IGN_ZERO = 29;
+  // Known divergence (ROM/related-code/README.md, 30.12.2026): on P0J-M51 and P2E-900 the editor derives the ignition zero
+  // from the idle cells of 0x63F8 ("15° at idle with SCS") and gets 76 / 74, while the P0L XDFs keep the stock zero 29. By the
+  // code the zero is the same as G00/G10 (same angle chain, SCS point and 0x5646); their idle calibration differs. Exact shift.
+  const KNOWN_IGN_ZERO = {"P0J-M51.bin": 76, "P2E-900.bin": 74}, XDF_IGN_ZERO = 29;
   for (const t of wanted) {
     const it = byAddr.get(t.a);
     assert(it, `catalogue ${t.id} is missing from the XDF`);
@@ -227,12 +227,17 @@ function check({file, opts}, {generate, buildPatches}, images) {
     assert.deepEqual(plain(xp.entries.map(e => [e.a, e.base, e.patch])), plain(p.entries.map(e => [e.a, e.base, e.patch])), `patch ${p.key}`);
     xp.entries.forEach(e => assert.equal(e.size, e.patch.length));
     const is = (buf, key) => xp.entries.every(e => e[key].every((v, i) => buf[e.a + i] === v));
-    if (p0l) for (const {f, buf} of roms) assert(is(buf, "base"), `${f}: patch ${p.key} does not find the stock bytes`);
+    // P2E-900: the G10 EGR patch edits byte 4 of the stock G10 variant (0x7B9F), but P2E keeps its variants at 0x7E10 (FF there);
+    // the editor's EGR setting follows the table found in the code, the XDF patch does not apply to this image
+    if (p0l) for (const {f, buf} of roms) {
+      if (f === "P2E-900.bin" && p.key === "EGR") { assert(!is(buf, "base") && buf[0x7B9F] === 0xFF, `${f}: G10 EGR patch must not match`); continue; }
+      assert(is(buf, "base"), `${f}: patch ${p.key} does not find the stock bytes`);
+    }
     report.push(`${p.key}: stock ${roms.filter(r => is(r.buf, "base")).length}, patched ${roms.filter(r => is(r.buf, "patch")).length}, other ${roms.filter(r => !is(r.buf, "base") && !is(r.buf, "patch")).length}`);
   });
 
   console.log(`${file}: ${X.tables.length} tables, ${X.consts.length} constants, ${X.flags.length} flags, ${X.patches.length} patches; ` +
-    `${roms.length} ROMs, ${cells} cells and ${axisPts} axis points match the editor` + (knownIgn ? ` (${knownIgn} P0J-M51 angle cells: known zero 76 vs 29)` : ""));
+    `${roms.length} ROMs, ${cells} cells and ${axisPts} axis points match the editor` + (knownIgn ? ` (${knownIgn} angle cells of ${roms.filter(r => r.f in KNOWN_IGN_ZERO).map(r => r.f).join(", ")}: known zero vs 29)` : ""));
   console.log("  patches on these ROMs — " + report.join("; "));
 }
 
