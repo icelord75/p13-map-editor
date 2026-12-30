@@ -133,7 +133,11 @@ function check({file, opts}, {generate, buildPatches}, images) {
   const wanted = E.CATALOG.filter(t => t.c !== "?" && !t.feat);
   assert.equal(byAddr.size, wanted.length, "every visible catalogue entry is one XDF item");
 
-  let cells = 0, axisPts = 0;
+  let cells = 0, axisPts = 0, knownIgn = 0;
+  // Known divergence (ROM/related-code/README.md, 30.12.2026): on P0J-M51 the editor derives the ignition zero from the idle
+  // cells of 0x63F8 ("15° at idle with SCS") and gets 76, while P0L-G50.xdf keeps the stock zero 29. By the code the zero of
+  // P0J is the same as G00 (same angle chain, SCS point and 0x5646); its idle calibration differs. Checked as an exact shift.
+  const KNOWN_IGN_ZERO = {"P0J-M51.bin": 76}, XDF_IGN_ZERO = 29;
   for (const t of wanted) {
     const it = byAddr.get(t.a);
     assert(it, `catalogue ${t.id} is missing from the XDF`);
@@ -169,7 +173,11 @@ function check({file, opts}, {generate, buildPatches}, images) {
     for (const {f, buf} of roms) {
       ex.cells.forEach((c, k) => {
         const got = evalEq(z.eq, readVal(buf, c.a, 8 * c.w));
-        const want = rpmTop(z.eq, readVal(buf, c.a, 8 * c.w), c.v(buf));
+        let want = rpmTop(z.eq, readVal(buf, c.a, 8 * c.w), c.v(buf));
+        if (t.u === "ign" && E.kind === "P0L" && f in KNOWN_IGN_ZERO) {
+          assert.equal(E.ignZero(buf), KNOWN_IGN_ZERO[f], `${f}: editor ignition zero`);
+          want += (KNOWN_IGN_ZERO[f] - XDF_IGN_ZERO) * 60 / 256; knownIgn++;
+        }
         assert(close(got, want, c.rpm || ex.rounded), `${f} ${t.id} cell ${k}: XDF ${got} vs editor ${want}`);
         cells++;
       });
@@ -224,7 +232,7 @@ function check({file, opts}, {generate, buildPatches}, images) {
   });
 
   console.log(`${file}: ${X.tables.length} tables, ${X.consts.length} constants, ${X.flags.length} flags, ${X.patches.length} patches; ` +
-    `${roms.length} ROMs, ${cells} cells and ${axisPts} axis points match the editor`);
+    `${roms.length} ROMs, ${cells} cells and ${axisPts} axis points match the editor` + (knownIgn ? ` (${knownIgn} P0J-M51 angle cells: known zero 76 vs 29)` : ""));
   console.log("  patches on these ROMs — " + report.join("; "));
 }
 
